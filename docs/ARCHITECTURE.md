@@ -168,7 +168,8 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 | Códecs H.264/AAC en esa instalación | **Verificado: no disponibles** (`isTypeSupported` = false; hls.js aborta con `manifestIncompatibleCodecsError`) |
 | Script que fuerza `isTypeSupported` (`--forzar`) | **No surtió efecto**; causa sin determinar. Resolver antes de la 2c |
 | Ayuda y versión de yt-dlp | **Verificado**: 2026.11.23, volcado en `docs/yt-dlp-help.txt` |
-| Banco A, URLs 1-11 con `curl -sI` / yt-dlp | Pendiente: sin red |
+| Banco A, 8 (YouTube) y 10 (Wikimedia): **análisis** (28/11, Windows, yt-dlp 2026.11.23) | **Verificado**; descarga pendiente. YouTube devolvió calidades hasta 2160p; avisos sobre runtime JS sin revisar |
+| Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
 | Banco B, URL con login | Pendiente: la aporta Kev antes de la 2c |
