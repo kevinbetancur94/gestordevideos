@@ -161,9 +161,13 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 5. Las URLs de manifiesto con token se redactan en logs y `.info.json`.
 6. Con contenedor mp4 se prefieren H.264 y AAC, siempre después de la resolución.
 
-Decisión posterior, **pendiente de tu aprobación**: la verificación de duración
+7. (28/11) La verificación de duración
 usa 2 % con un mínimo de 0,5 s y, si hay recorte, admite hasta 10 s de más,
 porque sin recodificar el corte cae en fotogramas clave.
+
+Límites conocidos de la cola: el bloqueo de direcciones privadas solo revisa la
+URL entregada (yt-dlp sigue sus redirecciones por su cuenta); los directos se
+rechazan hasta la Fase 3; no se descarga la miniatura para la carátula.
 
 ## 8. Estado de la verificación
 
@@ -177,6 +181,7 @@ porque sin recodificar el corte cae en fotogramas clave.
 | Cancelar y reanudar en Windows (Wikimedia 1080p) | **Verificado**: sin procesos huérfanos, reanudó desde el parcial |
 | Preferencia H.264/AAC en mp4 (28/11) | **Sin validar en el PC de Kev**; solo pruebas unitarias |
 | Verificación y remux con ffmpeg (28/11) | Probado en Linux con ffmpeg 6.1.1; **sin validar** en Windows (ffmpeg 9.1) |
+| Cola: concurrencia, dominio, pausa, reintentos, duplicados (28/11) | Probada en Linux con motor simulado; **sin validar** con descargas reales ni en Windows |
 | Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
