@@ -103,7 +103,12 @@ def test_presets() -> None:
     audio = format_args(DownloadSpec(url="u", preset=Preset.AUDIO, audio_format="mp3"))
     assert audio[-2:] == ["--audio-format", "mp3"]
     capped = format_args(DownloadSpec(url="u", preset=Preset.P720))
-    assert capped[:2] == ["-S", "res:720"]
+    assert capped[:2] == ["-S", "lang,res:720,fps,hdr:12,vcodec:h264,acodec:aac"]
+    best = format_args(DownloadSpec(url="u"))
+    assert best[1].startswith("lang,res,") and "vcodec:h264" in best[1]
+    mkv = format_args(DownloadSpec(url="u", preset=Preset.P720, container="mkv"))
+    assert mkv[:2] == ["-S", "res:720"]
+    assert "-S" not in format_args(DownloadSpec(url="u", container="mkv"))
     chosen = format_args(DownloadSpec(url="u", variant_id="137", container="webm"))
     assert "137+ba/137" in chosen and "--remux-video" not in chosen
 

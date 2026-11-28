@@ -34,11 +34,24 @@ def _safe(value: str) -> str:
     return value
 
 
+def _sort_args(spec: DownloadSpec) -> list[str]:
+    """Orden de preferencia: tope de resolución y, en mp4, códecs compatibles."""
+    height = None
+    if not spec.variant_id:
+        height = {Preset.P1080: 1080, Preset.P720: 720}.get(spec.preset)
+    # "res:720" prefiere la mayor que no supere 720; si no hay, la más cercana.
+    resolution = f"res:{height}" if height else "res"
+    if spec.container != "mp4":
+        return ["-S", resolution] if height else []
+    # Los códecs van después de la resolución para no perder calidad por ellos.
+    return ["-S", f"lang,{resolution},fps,hdr:12,vcodec:h264,acodec:aac"]
+
+
 def format_args(spec: DownloadSpec) -> list[str]:
     """Selector de formato, contenedor y conversión de audio."""
     if spec.preset is Preset.AUDIO:
         return ["-f", "ba/b", "-x", "--audio-format", spec.audio_format]
-    args: list[str] = []
+    args = _sort_args(spec)
     if spec.variant_id:
         video = _safe(spec.variant_id)
         if spec.audio_ids:
@@ -53,10 +66,6 @@ def format_args(spec: DownloadSpec) -> list[str]:
         selector = f"bv{_NOT_MANIFEST}/bv*{_NOT_MANIFEST}"
     else:
         selector = f"bv*{_NOT_MANIFEST}+ba/b{_NOT_MANIFEST}"
-        height = {Preset.P1080: 1080, Preset.P720: 720}.get(spec.preset)
-        if height:
-            # Prefiere la mayor que no supere el tope; si no hay, la más cercana.
-            args += ["-S", f"res:{height}"]
     args += ["-f", selector, "--merge-output-format", f"{spec.container}/mkv"]
     if spec.container != "webm":
         args += ["--remux-video", spec.container]

@@ -159,6 +159,7 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 3. GUI y CLI envían `Origin: app://descargador` (§5).
 4. `core/contracts.py` y `core/api_schema.py` quedan congelados.
 5. Las URLs de manifiesto con token se redactan en logs y `.info.json`.
+6. Con contenedor mp4 se prefieren H.264 y AAC, siempre después de la resolución.
 
 ## 8. Estado de la verificación
 
@@ -168,7 +169,8 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 | Códecs H.264/AAC en esa instalación | **Verificado: no disponibles** (`isTypeSupported` = false; hls.js aborta con `manifestIncompatibleCodecsError`) |
 | Script que fuerza `isTypeSupported` (`--forzar`) | **No surtió efecto**; causa sin determinar. Resolver antes de la 2c |
 | Ayuda y versión de yt-dlp | **Verificado**: 2026.11.23, volcado en `docs/yt-dlp-help.txt` |
-| Banco A, 8 (YouTube) y 10 (Wikimedia): **análisis** (28/11, Windows, yt-dlp 2026.11.23) | **Verificado**; descarga pendiente. YouTube devolvió calidades hasta 2160p; avisos sobre runtime JS sin revisar |
+| Banco A, 8 (YouTube, 720p) y 10 (Wikimedia, 480p y 1080p): análisis y descarga (28/11, Windows, yt-dlp 2026.11.23, deno) | **Verificado**; audio y video comprobados |
+| Cancelar y reanudar en Windows (Wikimedia 1080p) | **Verificado**: sin procesos huérfanos, reanudó desde el parcial |
 | Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
