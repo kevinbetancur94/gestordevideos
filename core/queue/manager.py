@@ -83,6 +83,7 @@ class QueueManager:
         except (DownloadCanceled, RemuxCanceled):
             self._stopped(job_id, stop.reason)
         except Duplicate:
+            self.worker.note(job_id, "omitida por duplicada")
             self.db.set_state(job_id, JobState.CANCELED, error_detail="duplicate")
         except EngineError as error:
             self._failed(job_id, error.code, error.detail)
@@ -106,6 +107,7 @@ class QueueManager:
                 continue  # una entrada con URL inválida no anula las demás
 
     def _stopped(self, job_id: str, reason: str) -> None:
+        self.worker.note(job_id, f"detenida: {reason}")
         if reason == "cancel":
             self.db.set_state(job_id, JobState.CANCELED)
         elif reason == "disk":
@@ -118,6 +120,7 @@ class QueueManager:
     def _failed(self, job_id: str, code: ErrorCode, detail: str) -> None:
         attempts = self.db.get(job_id).attempts + 1
         self.db.update(job_id, attempts=attempts)
+        self.worker.note(job_id, f"fallo {attempts}: {code} {detail}")
         if code in _RETRYABLE and attempts < MAX_ATTEMPTS:
             self._not_before[job_id] = time.monotonic() + self.delay(attempts)
             self.db.set_state(job_id, JobState.QUEUED)

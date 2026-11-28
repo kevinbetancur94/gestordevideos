@@ -167,7 +167,8 @@ porque sin recodificar el corte cae en fotogramas clave.
 
 Límites conocidos de la cola: el bloqueo de direcciones privadas solo revisa la
 URL entregada (yt-dlp sigue sus redirecciones por su cuenta); los directos se
-rechazan hasta la Fase 3; no se descarga la miniatura para la carátula.
+rechazan hasta la Fase 3; el límite de velocidad general se aplica a cada
+descarga, no a la suma de todas.
 
 ## 8. Estado de la verificación
 
@@ -182,6 +183,7 @@ rechazan hasta la Fase 3; no se descarga la miniatura para la carátula.
 | Preferencia H.264/AAC en mp4 (28/11) | **Sin validar en el PC de Kev**; solo pruebas unitarias |
 | Verificación y remux con ffmpeg (28/11) | Probado en Linux con ffmpeg 6.1.1; **sin validar** en Windows (ffmpeg 9.1) |
 | Cola: concurrencia, dominio, pausa, reintentos, duplicados (28/11) | Probada en Linux con motor simulado; **sin validar** con descargas reales ni en Windows |
+| Registros, proxy y límite generales, carátula (28/11) | Probados en Linux; carátula con miniaturas reales **sin validar** |
 | Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |

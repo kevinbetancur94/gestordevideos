@@ -81,6 +81,10 @@ def download_args(
     args = [
         *format_args(spec),
         "--no-playlist",
+        # Miniatura para la carátula; el post-proceso la incrusta y la descarta.
+        "--write-thumbnail",
+        "--convert-thumbnails",
+        "jpg",
         "--newline",
         "--progress-template",
         PROGRESS_TEMPLATE,

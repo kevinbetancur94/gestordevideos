@@ -28,8 +28,10 @@ from core.postprocess.ffmpeg import remux
 from core.postprocess.verify import ProbeResult, verify
 from core.queue.urls import Resolver, check_public, system_resolver
 from core.storage.database import Database, JobRecord
+from core.storage.joblog import JobLog
 
 MARGIN_BYTES = 500 * 1024 * 1024
+_COVERS = (".jpg", ".png")
 _SIDECARS = (".vtt", ".srt", ".ass", ".lrc", ".jpg", ".png", ".webp", ".json")
 
 ProgressSink = Callable[[str, Progress], None]
@@ -99,10 +101,26 @@ class Worker:
         jar: CookieJar | None = None,
         resolve: Resolver = system_resolver,
         free_bytes: Callable[[Path], int] = lambda p: shutil.disk_usage(p).free,
+        log: JobLog | None = None,
     ) -> None:
+        self.log = log
         self.db, self.engine, self.settings = db, engine, settings
         self.secrets, self.jar = secrets, jar
         self.resolve, self.free_bytes = resolve, free_bytes
+
+    def note(self, job_id: str, message: str) -> None:
+        """Anota en el registro, si hay."""
+        if self.log:
+            self.log.write(job_id, message)
+
+    def _with_defaults(self, spec: DownloadSpec) -> DownloadSpec:
+        """Proxy y límite generales, si el pedido no trae los suyos."""
+        own = spec.context
+        update = {
+            "proxy": own.proxy if own.proxy is not None else self.settings.proxy,
+            "rate_limit_bps": own.rate_limit_bps or self.settings.rate_limit_bps,
+        }
+        return spec.model_copy(update={"context": own.model_copy(update=update)})
 
     def work_dir(self, job: JobRecord) -> Path:
         """Carpeta de parciales, en el mismo disco que el destino."""
@@ -117,14 +135,16 @@ class Worker:
     ) -> None:
         """De `queued` a `completed`. Una playlist se convierte en varios."""
         stored = DownloadSpec.model_validate_json(job.spec_json)
-        spec = self.secrets.restore(job.id, stored)
+        original = self.secrets.restore(job.id, stored)
+        spec = self._with_defaults(original)
+        self.note(job.id, f"analizando {spec.url}")
         self.db.set_state(job.id, JobState.RESOLVING)
         check_public(spec.url, self.settings.allow_private_networks, self.resolve)
         info = self.engine.analyze(spec.url, spec.context)
         self._check_stop(stop)
         if info.entries:
             chosen = playlist_selection(spec.playlist_items, len(info.entries))
-            expand(spec, [e.url for e in info.entries if e.index in chosen])
+            expand(original, [e.url for e in info.entries if e.index in chosen])
             self.secrets.delete(job.id)
             self.db.delete(job.id)
             return
@@ -134,11 +154,13 @@ class Worker:
         self.db.update(job.id, work_dir=str(folder))
         self._check_space(folder, estimate_bytes(info, spec) * 2)
         self.db.set_state(job.id, JobState.DOWNLOADING)
+        self.note(job.id, f"descargando con {info.engine}, preset {spec.preset}")
         files = self.engine.download(
             spec, folder, self._watch(job.id, folder, stop, sink), stop
         )
         self._check_stop(stop)
         self.db.set_state(job.id, JobState.PROCESSING)
+        self.note(job.id, "verificando y procesando")
         self._finish(job, spec, info, files, folder, stop)
 
     def _describe(self, job: JobRecord, spec: DownloadSpec, info: MediaInfo) -> None:
@@ -215,21 +237,25 @@ class Worker:
                 (folder / "rechazado").mkdir(exist_ok=True)
                 main.replace(folder / "rechazado" / main.name)
             raise
-        tagged = self._tag(main, info, stop)
-        self._place(job, spec, info, result, tagged, [f for f in files if f != main])
+        cover = next((f for f in files if f.suffix.lower() in _COVERS), None)
+        tagged = self._tag(main, info, stop, cover)
+        others = [f for f in files if f not in (main, cover)]
+        self._place(job, spec, info, result, tagged, others)
         shutil.rmtree(folder, ignore_errors=True)
 
-    def _tag(self, main: Path, info: MediaInfo, stop: Stop) -> Path:
+    def _tag(self, main: Path, info: MediaInfo, stop: Stop, cover: Path | None) -> Path:
         """Añade metadatos; si el contenedor no deja, se queda el original."""
         tags = {"title": info.title, "comment": public_url(info.url)}
         if info.uploader:
             tags["artist"] = info.uploader
-        try:
-            return remux([main], main.parent / "salida" / main.name, tags, cancel=stop)
-        except EngineError as error:
-            if error.code is ErrorCode.DISK_FULL:
-                raise
-            return main
+        output = main.parent / "salida" / main.name
+        for image in dict.fromkeys([cover, None]):  # sin carátula si con ella falla
+            try:
+                return remux([main], output, tags, image, cancel=stop)
+            except EngineError as error:
+                if error.code is ErrorCode.DISK_FULL:
+                    raise
+        return main
 
     def _place(
         self,
@@ -267,4 +293,5 @@ class Worker:
             quality=height,
         )
         self.db.set_state(job.id, JobState.COMPLETED)
+        self.note(job.id, f"completada: {placed[0]}")
         self.secrets.delete(job.id)
