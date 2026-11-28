@@ -1,0 +1,200 @@
+"""Descarga con yt-dlp: proceso, progreso, cancelación y archivos resultantes.
+
+Prueba manual: `python -m core.engine.download URL [ID_DE_CALIDAD]`.
+"""
+
+import hashlib
+import os
+import queue
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+from collections import deque
+from pathlib import Path
+from typing import Any
+
+from core.auth.cookies import CookieJar
+from core.auth.redact import redact
+from core.contracts import (
+    CancelToken,
+    DownloadSpec,
+    EngineError,
+    ErrorCode,
+    Preset,
+    Progress,
+    ProgressCallback,
+)
+from core.engine.options import download_args, parse_progress
+from core.engine.parse import classify_error
+from core.engine.ytdlp import YtDlpAnalyzer, context_args
+
+_PARTIAL = (".part", ".ytdl", ".temp")
+
+
+class DownloadCanceled(Exception):
+    """Se pidió parar. Los archivos parciales quedan en el directorio."""
+
+
+def kill_tree(process: "subprocess.Popen[str]") -> None:
+    """Detiene yt-dlp y sus hijos (ffmpeg, deno) para no dejar huérfanos."""
+    if process.poll() is not None:
+        return
+    if sys.platform == "win32":
+        subprocess.run(
+            ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+            capture_output=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    else:
+        os.killpg(process.pid, signal.SIGKILL)
+    process.wait(timeout=15)
+
+
+def result_files(work_dir: Path) -> list[Path]:
+    """Archivos terminados, el más grande primero."""
+    files = [
+        path
+        for path in work_dir.iterdir()
+        if path.is_file()
+        and path.suffix not in _PARTIAL
+        and ".part-Frag" not in path.name
+    ]
+    return sorted(files, key=lambda path: path.stat().st_size, reverse=True)
+
+
+class YtDlpEngine(YtDlpAnalyzer):
+    """Motor yt-dlp completo (interfaz `DownloadEngine`)."""
+
+    name = "yt-dlp"
+
+    def __init__(
+        self,
+        command: list[str] | None = None,
+        jar: CookieJar | None = None,
+        ffmpeg: str | None = None,
+        fragments: int = 4,
+        retries: int = 3,
+    ) -> None:
+        super().__init__(command, jar)
+        self.ffmpeg = ffmpeg or shutil.which("ffmpeg")
+        self.fragments = fragments
+        self.retries = retries
+
+    def download(
+        self,
+        spec: DownloadSpec,
+        work_dir: Path,
+        on_progress: ProgressCallback,
+        cancel: CancelToken,
+    ) -> list[Path]:
+        """Descarga a `work_dir` (uno por trabajo, para poder reanudar)."""
+        if not self.ffmpeg:
+            raise EngineError(ErrorCode.FFMPEG_MISSING)
+        if spec.context.cookie and not self.jar:
+            raise ValueError("una cookie manual necesita la jarra")
+        work_dir.mkdir(parents=True, exist_ok=True)
+        with self._cookie_args(spec.url, spec.context) as cookies:
+            args = [
+                *self.command,
+                "--ignore-config",
+                "--no-plugin-dirs",
+                "--encoding",
+                "utf-8",
+                "--ffmpeg-location",
+                self.ffmpeg,
+                "--paths",
+                str(work_dir.resolve()),
+                "--output",
+                "media.%(ext)s",
+                *download_args(spec, self.fragments, self.retries),
+                *context_args(spec.context),
+                *cookies,
+                spec.url,
+            ]
+            self._follow(args, on_progress, cancel)
+        files = result_files(work_dir)
+        if not files:
+            raise EngineError(ErrorCode.UNKNOWN, "yt-dlp no generó ningún archivo")
+        return files
+
+    def _follow(
+        self, args: list[str], on_progress: ProgressCallback, cancel: CancelToken
+    ) -> None:
+        if cancel.is_set():
+            raise DownloadCanceled
+        # Grupo propio en Linux para poder matar también a los hijos.
+        options: dict[str, Any] = {
+            "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            "start_new_session": sys.platform != "win32",
+        }
+        try:
+            process = subprocess.Popen(
+                args,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                encoding="utf-8",
+                errors="replace",
+                **options,
+            )
+        except FileNotFoundError:
+            raise EngineError(ErrorCode.YTDLP_MISSING, self.command[0]) from None
+        lines: queue.Queue[str | None] = queue.Queue()
+
+        def read() -> None:
+            assert process.stdout
+            for line in process.stdout:
+                lines.put(line)
+            lines.put(None)
+
+        threading.Thread(target=read, daemon=True).start()
+        tail: deque[str] = deque(maxlen=60)
+        try:
+            while True:
+                if cancel.is_set():
+                    raise DownloadCanceled
+                try:
+                    line = lines.get(timeout=0.2)
+                except queue.Empty:
+                    continue
+                if line is None:
+                    break
+                progress = parse_progress(line)
+                if progress:
+                    on_progress(progress)
+                else:
+                    tail.append(line.rstrip())
+            code = process.wait()
+        finally:
+            kill_tree(process)
+        if code:
+            output = "\n".join(tail)
+            raise EngineError(classify_error(output), redact(output[-2000:]))
+
+
+def _main() -> None:
+    url = sys.argv[1]
+    variant = sys.argv[2] if len(sys.argv) > 2 else None
+    spec = DownloadSpec(url=url, variant_id=variant, preset=Preset.P720)
+
+    def show(progress: Progress) -> None:
+        total = progress.total_bytes
+        percent = f"{progress.downloaded_bytes / total:.0%}" if total else "?"
+        speed = (progress.speed_bps or 0) / 1_000_000
+        print(f"{percent:>5}  {speed:6.1f} MB/s", flush=True)
+
+    # Una carpeta por pedido: así no se confunden y repetir el comando reanuda.
+    key = hashlib.sha1(f"{url}|{variant}".encode()).hexdigest()[:8]
+    folder = Path("downloads") / "prueba" / key
+    try:
+        for path in YtDlpEngine().download(spec, folder, show, threading.Event()):
+            print("LISTO:", path.resolve())
+    except KeyboardInterrupt:
+        print("Cancelado; los parciales quedan en", folder.resolve())
+    except EngineError as error:
+        sys.exit(f"{error.code}: {error.detail}")
+
+
+if __name__ == "__main__":
+    _main()
