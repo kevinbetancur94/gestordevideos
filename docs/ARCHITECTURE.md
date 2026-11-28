@@ -1,4 +1,4 @@
-# Arquitectura (Fase 0, pendiente de aprobación)
+# Arquitectura (Fase 0, aprobada el 28/11/2026)
 
 ## 1. Capas
 
@@ -152,16 +152,13 @@ Contrastado con `docs/yt-dlp-help.txt` (versión 2026.11.23, Windows):
 ejecución recibe una copia temporal con permisos restringidos, que se borra al
 terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 
-## 7. Cambios que propongo (necesitan tu visto bueno)
+## 7. Cambios aprobados (28/11/2026)
 
-1. **`.info.json` y cookies.** El prompt pide guardar las "cookies usadas" junto
-   al video. Eso deja sesiones en texto plano fuera del directorio protegido.
-   Recomiendo guardar solo dominios y nombres de cookie, nunca valores.
-2. **Python.** Pides 3.12; este entorno tiene 3.13. Recomiendo mantener 3.12
-   como objetivo y validar en tu PC.
-3. **URLs con token.** La base de datos y el `.info.json` guardan la URL de la
-   página; las URLs de manifiesto con token se redactan en logs y `.info.json`.
-4. **Origin.** Exigirlo también a GUI y CLI, como describe §5.
+1. `.info.json` guarda dominios y nombres de las cookies usadas, nunca valores.
+2. Python 3.12 como objetivo.
+3. GUI y CLI envían `Origin: app://descargador` (§5).
+4. `core/contracts.py` y `core/api_schema.py` quedan congelados.
+5. Las URLs de manifiesto con token se redactan en logs y `.info.json`.
 
 ## 8. Estado de la verificación
 
