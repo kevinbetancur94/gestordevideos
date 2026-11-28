@@ -171,6 +171,7 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 | Ayuda y versión de yt-dlp | **Verificado**: 2026.11.23, volcado en `docs/yt-dlp-help.txt` |
 | Banco A, 8 (YouTube, 720p) y 10 (Wikimedia, 480p y 1080p): análisis y descarga (28/11, Windows, yt-dlp 2026.11.23, deno) | **Verificado**; audio y video comprobados |
 | Cancelar y reanudar en Windows (Wikimedia 1080p) | **Verificado**: sin procesos huérfanos, reanudó desde el parcial |
+| Preferencia H.264/AAC en mp4 (28/11) | **Sin validar en el PC de Kev**; solo pruebas unitarias |
 | Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
