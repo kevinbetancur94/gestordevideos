@@ -131,11 +131,26 @@ Prefijo `/api/v1`. Los errores devuelven `ApiError`.
 ## 6. yt-dlp
 
 Binario oficial en el directorio de datos, invocado con lista de argumentos.
-**Sin verificar:** no hay binario aquí, así que no existe `docs/yt-dlp-help.txt`
-ni se ha confirmado ninguna opción. Es lo primero de la Fase 1. Hay que
-comprobar también si yt-dlp reescribe el archivo de `--cookies`; si lo hace, se
-le pasa una copia temporal. El runtime JS ausente se informa con
-`js_runtime_missing`.
+Contrastado con `docs/yt-dlp-help.txt` (versión 2026.11.23, Windows):
+
+| Uso | Opción | Línea |
+|---|---|---|
+| No leer configuraciones ajenas | `--ignore-config` | 44 |
+| Runtime JS (solo `deno` activo por defecto) | `--js-runtimes` | 67 |
+| Proxy | `--proxy` | 151 |
+| Rango de playlist | `-I, --playlist-items` | 183 |
+| Fragmentos concurrentes (1 por defecto) | `-N, --concurrent-fragments` | 259 |
+| Límite de velocidad | `-r, --limit-rate` | 262 |
+| Cookies | `--cookies` | 422 |
+| Análisis | `-J, --dump-single-json` | 501 |
+| Progreso | `--newline`, `--progress-template` | 510, 514 |
+| Sin verificar certificado | `--no-check-certificates` | 538 |
+| Cabeceras | `--add-headers` | 541 |
+| Pausas de resolución | `--sleep-requests` | 547 |
+
+`--cookies` lee **y vuelca** la jarra en el archivo (líneas 422-423): cada
+ejecución recibe una copia temporal con permisos restringidos, que se borra al
+terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 
 ## 7. Cambios que propongo (necesitan tu visto bueno)
 
@@ -155,9 +170,10 @@ le pasa una copia temporal. El runtime JS ausente se informa con
 | Spike QtWebEngine: captura (28/11, Windows, PySide6 6.12.0, Python 3.14) | **Verificado**: el interceptor registró el maestro de Mux en la demo de hls.js |
 | Códecs H.264/AAC en esa instalación | **Verificado: no disponibles** (`isTypeSupported` = false; hls.js aborta con `manifestIncompatibleCodecsError`) |
 | Script que fuerza `isTypeSupported` (`--forzar`) | **No surtió efecto**; causa sin determinar. Resolver antes de la 2c |
+| Ayuda y versión de yt-dlp | **Verificado**: 2026.11.23, volcado en `docs/yt-dlp-help.txt` |
 | Banco A, URLs 1-11 con `curl -sI` / yt-dlp | Pendiente: sin red |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
-| Banco B, URLs yt-dlp | Pendiente: sin red ni yt-dlp |
+| Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
 | Banco B, URL con login | Pendiente: la aporta Kev antes de la 2c |
 | Cobertura mínima del banco B | Incompleta: falta login y `blob:` confirmado |
 | `requirements.txt`, `scripts/check.py` | Pendiente: no puedo fijar versiones sin instalarlas |
