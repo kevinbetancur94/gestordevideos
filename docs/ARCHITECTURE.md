@@ -160,8 +160,10 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 4. `core/contracts.py` y `core/api_schema.py` quedan congelados.
 5. Las URLs de manifiesto con token se redactan en logs y `.info.json`.
 6. Con contenedor mp4 se prefieren H.264 y AAC, siempre después de la resolución.
-7. Integridad: tolerancia del 2 % (mínimo 0,5 s); con recorte se admiten hasta
-   10 s de más, porque sin recodificar el corte cae en fotogramas clave.
+
+Decisión posterior, **pendiente de tu aprobación**: la verificación de duración
+usa 2 % con un mínimo de 0,5 s y, si hay recorte, admite hasta 10 s de más,
+porque sin recodificar el corte cae en fotogramas clave.
 
 ## 8. Estado de la verificación
 
