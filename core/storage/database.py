@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from core.auth.secrets import strip_secrets
 from core.contracts import (
     DownloadSpec,
     ErrorCode,
@@ -153,7 +154,7 @@ class Database:
             return self._db.execute(sql, params).rowcount
 
     def add(self, spec: DownloadSpec, url_normalized: str, domain: str) -> JobRecord:
-        """Encola una descarga. La cookie nunca se guarda en la base."""
+        """Encola una descarga sin secretos; ver `SecretStore`."""
         job_id, now = uuid.uuid4().hex, _now()
         self._execute(
             "INSERT INTO downloads (id,url,url_normalized,domain,state,spec_json,"
@@ -164,7 +165,7 @@ class Database:
                 url_normalized,
                 domain,
                 JobState.QUEUED,
-                spec.model_dump_json(exclude={"context": {"cookie"}}),
+                strip_secrets(spec).model_dump_json(exclude={"context": {"cookie"}}),
                 now,
                 now,
             ),
