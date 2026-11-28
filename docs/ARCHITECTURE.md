@@ -1,0 +1,184 @@
+# Arquitectura (Fase 0, pendiente de aprobación)
+
+## 1. Capas
+
+```
+ui/ (PySide6)   CLI (typer)   extensión
+        \            |            /
+         API local 127.0.0.1 (FastAPI)
+                     |
+                   core/
+   queue -> engine (yt-dlp) | generic -> postprocess -> storage
+   sniffer · auth (cookies) · metadata
+```
+
+`core/` no importa Qt. La GUI solo habla con la API y nunca importa el motor.
+Orden de resolución: yt-dlp → genérico/sniffer → error con `ErrorCode`.
+
+| Módulo | Responsabilidad |
+|---|---|
+| `core/contracts.py` | Estados, errores, modelos, interfaz `DownloadEngine` |
+| `core/api_schema.py` | Contrato REST y WebSocket |
+| `core/engine/` | yt-dlp por subprocess |
+| `core/generic/` | URL directa, HLS, DASH, directos |
+| `core/sniffer/` | Clasificación, sondeo httpx, caducidad, DRM (sin Qt) |
+| `core/queue/` | Concurrencia, 1 job por dominio, reintentos |
+| `core/postprocess/` | ffmpeg, verificación con ffprobe |
+| `core/metadata/` | Nombres seguros, `.info.json` |
+| `core/auth/` | Jarra de cookies compartida, redacción de secretos |
+| `core/storage/` | SQLite, config TOML |
+| `strings.py` | Todos los textos visibles |
+
+## 2. Estructura de `ui/` (anexo §4)
+
+```
+ui/theme.py qss.py icons.py anim.py api_client.py state.py shell.py
+ui/widgets/  CommandBar DownloadCard ProgressBar Sparkline QualityChip StatusPill
+             CandidateRow ErrorActions EmptyState Toast Sidebar
+ui/views/    downloads capture history settings onboarding analysis_panel
+ui/browser/  vista QtWebEngine, interceptor, cookies de Qt
+tools/fake_api.py
+assets/fonts  assets/icons  assets/app-icon.svg  assets/app-icon-neutral.svg
+```
+
+División del sniffer: `ui/browser/` observa peticiones y cookies y envía
+`CandidateIn`; `core/sniffer/` clasifica, sondea y decide.
+
+## 3. Estados
+
+`queued → resolving → downloading → processing → completed | failed | canceled`.
+Pausa es un indicador (`paused`), no un estado. `downloading → resolving` sirve
+para re-resolver un token caducado. Al arrancar, los estados activos vuelven a
+`queued`. `failed` y `canceled` vuelven a `queued` al reintentar. La tabla
+completa es `TRANSITIONS` en `core/contracts.py`.
+
+## 4. Esquema SQL (`PRAGMA user_version = 1`)
+
+```sql
+CREATE TABLE downloads (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  url_normalized TEXT NOT NULL,
+  engine TEXT,
+  extractor TEXT,
+  media_id TEXT,
+  title TEXT,
+  uploader TEXT,
+  site TEXT,
+  domain TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('queued','resolving','downloading',
+    'processing','completed','failed','canceled')),
+  paused INTEGER NOT NULL DEFAULT 0 CHECK (paused IN (0,1)),
+  dismissed INTEGER NOT NULL DEFAULT 0 CHECK (dismissed IN (0,1)),
+  is_live INTEGER NOT NULL DEFAULT 0 CHECK (is_live IN (0,1)),
+  spec_json TEXT NOT NULL,
+  quality TEXT,
+  path TEXT,
+  work_dir TEXT,
+  thumbnail_url TEXT,
+  size_bytes INTEGER,
+  duration_s REAL,
+  avg_speed_bps REAL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  error_code TEXT,
+  error_detail TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  finished_at TEXT
+);
+CREATE INDEX idx_downloads_state ON downloads(state, created_at);
+CREATE INDEX idx_downloads_url ON downloads(url_normalized);
+CREATE INDEX idx_downloads_media ON downloads(extractor, media_id);
+```
+
+Una sola tabla sirve de cola e historial. `spec_json` no guarda la cookie: va a
+la jarra (archivo con permisos restringidos). Los candidatos viven en memoria,
+los ajustes en TOML y la reanudación en el sidecar JSON junto al `.part`.
+
+## 5. API local
+
+Escucha solo en 127.0.0.1. Toda petición lleva `X-Auth-Token`; se validan `Host`
+y `Origin`. GUI y CLI envían `Origin: app://descargador`; el origen de la
+extensión se registra en la Fase 4. Sin `Origin` esperado se rechaza.
+Prefijo `/api/v1`. Los errores devuelven `ApiError`.
+
+| Método y ruta | Entrada | Salida |
+|---|---|---|
+| GET `/health` | | `Health` |
+| POST `/analyze` | `AnalyzeRequest` | `MediaInfo` |
+| POST `/downloads` | `CreateDownloads` | `CreateResult` |
+| GET `/downloads?state&offset&limit` | | `DownloadList` |
+| POST `/downloads/{id}/pause` | | `Download` |
+| POST `/downloads/{id}/resume` | | `Download` |
+| POST `/downloads/{id}/cancel?delete_part=false` | | `Download` |
+| POST `/downloads/{id}/retry` | | `Download` |
+| POST `/downloads/{id}/dismiss` | | `Download` |
+| POST `/downloads/{id}/stop` (directo: cerrar y remuxar) | | `Download` |
+| GET `/downloads/{id}/log` | | texto redactado |
+| GET `/history?q&state&site&sort&offset&limit` | | `DownloadList` |
+| DELETE `/history/{id}?delete_file=false` | | 204 |
+| GET, PUT `/settings` | `Settings` | `Settings` |
+| POST `/settings/reset` | | `Settings` |
+| GET `/cookies` | | `list[CookieDomain]` |
+| POST `/cookies/import` | `CookieImport` | `list[CookieDomain]` |
+| DELETE `/cookies/{domain}` | | 204 |
+| GET `/candidates` | | `list[Candidate]` |
+| POST `/candidates` | `CandidateIn` | `Candidate` |
+| DELETE `/candidates` | | 204 |
+| POST `/candidates/{id}/download` | | `Download` |
+| WS `/events` | | `ProgressEvent`, `DownloadEvent`, `RemovedEvent`, `CandidateEvent` |
+
+## 6. yt-dlp
+
+Binario oficial en el directorio de datos, invocado con lista de argumentos.
+**Sin verificar:** no hay binario aquí, así que no existe `docs/yt-dlp-help.txt`
+ni se ha confirmado ninguna opción. Es lo primero de la Fase 1. Hay que
+comprobar también si yt-dlp reescribe el archivo de `--cookies`; si lo hace, se
+le pasa una copia temporal. El runtime JS ausente se informa con
+`js_runtime_missing`.
+
+## 7. Cambios que propongo (necesitan tu visto bueno)
+
+1. **`.info.json` y cookies.** El prompt pide guardar las "cookies usadas" junto
+   al video. Eso deja sesiones en texto plano fuera del directorio protegido.
+   Recomiendo guardar solo dominios y nombres de cookie, nunca valores.
+2. **Python.** Pides 3.12; este entorno tiene 3.13. Recomiendo mantener 3.12
+   como objetivo y validar en tu PC.
+3. **URLs con token.** La base de datos y el `.info.json` guardan la URL de la
+   página; las URLs de manifiesto con token se redactan en logs y `.info.json`.
+4. **Origin.** Exigirlo también a GUI y CLI, como describe §5.
+
+## 8. Estado de la verificación
+
+| Punto | Estado |
+|---|---|
+| Spike QtWebEngine: captura (28/11, Windows, PySide6 6.12.0, Python 3.14) | **Verificado**: el interceptor registró el maestro de Mux en la demo de hls.js |
+| Códecs H.264/AAC en esa instalación | **Verificado: no disponibles** (`isTypeSupported` = false; hls.js aborta con `manifestIncompatibleCodecsError`) |
+| Script que fuerza `isTypeSupported` (`--forzar`) | **No surtió efecto**; causa sin determinar. Resolver antes de la 2c |
+| Banco A, URLs 1-11 con `curl -sI` / yt-dlp | Pendiente: sin red |
+| Banco A, 12 (token caducado) | Pendiente: Fase 3 |
+| Banco B, URLs yt-dlp | Pendiente: sin red ni yt-dlp |
+| Banco B, URL con login | Pendiente: la aporta Kev antes de la 2c |
+| Cobertura mínima del banco B | Incompleta: falta login y `blob:` confirmado |
+| `requirements.txt`, `scripts/check.py` | Pendiente: no puedo fijar versiones sin instalarlas |
+
+**Decisión:** se mantiene QtWebEngine; no hace falta el plan B (Playwright).
+Límites: solo se probó una página; el video H.264/AAC no se reproduce en el
+navegador embebido, y un sitio que compruebe códecs antes de pedir el manifiesto
+o que solo lo pida durante la reproducción podría no capturarse.
+
+## 9. Plan
+
+1. **Fase 1:** storage y config; auth; engine yt-dlp; queue; postprocess; CLI.
+   Incluye `check.py`, `requirements.txt` y tests con servidor HTTP local.
+2. **Fase 2:** 2.0 a 2e según el anexo §17.
+3. **Fase 3:** genérico HLS/DASH, re-resolución, AES-128, directos.
+4. **Fase 4:** extensión y portapapeles.
+5. **Fase 5:** actualizador de yt-dlp y empaquetado.
+
+## 10. Fuera de alcance
+
+DRM (Widevine, PlayReady, FairPlay): se detecta y se avisa. Captchas, torrents,
+paywalls y controles de acceso. Solo cookies y sesiones propias. El usuario es
+responsable de descargar contenido propio, de dominio público, con licencia o
+autorización, respetando términos de cada sitio y derechos de autor.

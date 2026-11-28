@@ -1,0 +1,182 @@
+"""Contrato de la API local (REST y WebSocket). Congelado en la Fase 0."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import Field, SecretStr
+
+from core.contracts import (
+    DownloadSpec,
+    ErrorCode,
+    JobState,
+    Model,
+    Progress,
+    RequestContext,
+)
+
+AUTH_HEADER = "X-Auth-Token"
+CLIENT_ORIGIN = "app://descargador"
+API_PREFIX = "/api/v1"
+
+
+class Health(Model):
+    """Salud y versiones."""
+
+    app_version: str
+    ytdlp_version: str | None
+    ffmpeg_version: str | None
+    ffprobe_version: str | None
+    js_runtime: str | None
+    free_bytes: int
+
+
+class ApiError(Model):
+    """Cuerpo de cualquier respuesta de error."""
+
+    code: ErrorCode
+    detail: str = ""
+
+
+class AnalyzeRequest(Model):
+    """Petición de análisis."""
+
+    url: str
+    context: RequestContext = RequestContext()
+
+
+class CreateDownloads(Model):
+    """Alta de una o varias descargas."""
+
+    items: list[DownloadSpec] = Field(min_length=1, max_length=500)
+
+
+class Download(Model):
+    """Descarga vista por los clientes; no incluye cabeceras ni cookies."""
+
+    id: str
+    url: str
+    title: str | None
+    site: str | None
+    state: JobState
+    paused: bool
+    dismissed: bool
+    is_live: bool
+    quality: str | None
+    path: str | None
+    size_bytes: int | None
+    duration_s: float | None
+    thumbnail_url: str | None
+    error: ApiError | None
+    progress: Progress | None
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class CreateResult(Model):
+    """Altas realizadas y URLs omitidas por duplicado."""
+
+    created: list[Download]
+    skipped_urls: list[str]
+
+
+class DownloadList(Model):
+    """Página de descargas o de historial."""
+
+    items: list[Download]
+    total: int
+
+
+class Settings(Model):
+    """Ajustes editables desde los clientes."""
+
+    download_dir: str
+    filename_template: str = "{autor_o_estudio}/{titulo} [{id}]"
+    duplicate_policy: Literal["skip", "rename", "overwrite"] = "skip"
+    max_concurrent: int = Field(default=3, ge=1, le=10)
+    fragment_concurrency: int = Field(default=4, ge=1, le=16)
+    segment_retries: int = Field(default=3, ge=1, le=10)
+    manifest_max_age_min: int = Field(default=10, ge=1)
+    live_max_hours: float = Field(default=4, gt=0)
+    live_max_gb: float = Field(default=20, gt=0)
+    live_stale_cycles: int = Field(default=6, ge=2)
+    rate_limit_bps: int | None = Field(default=None, gt=0)
+    proxy: str | None = None
+    allow_private_networks: bool = False
+    clipboard_monitor: bool = False
+    notifications: bool = True
+    close_to_tray: bool = False
+    low_disk_gb: float = Field(default=5, ge=0)
+    discreet_level: Literal["mosaico", "oculto", "off"] = "mosaico"
+    cache_thumbnails: bool = True
+
+
+class CookieImport(Model):
+    """Contenido de un cookies.txt en formato Netscape."""
+
+    content: SecretStr
+
+
+class CookieDomain(Model):
+    """Dominio con cookies; los valores nunca salen del núcleo."""
+
+    domain: str
+    count: int
+    expires_at: datetime | None
+
+
+class CandidateIn(Model):
+    """Petición de media observada por el navegador o la extensión."""
+
+    url: str
+    page_url: str
+    context: RequestContext
+
+
+class Candidate(Model):
+    """Candidato del sniffer tras clasificarlo."""
+
+    id: str
+    url: str
+    page_url: str
+    kind: Literal["hls", "dash", "mp4", "webm"]
+    status: Literal["probing", "valid", "forbidden", "drm", "expired"]
+    max_height: int | None
+    bandwidth_bps: int | None
+    variant_count: int
+    captured_at: datetime
+    expires_at: datetime | None
+
+
+class ProgressEvent(Model):
+    """Progreso de un job (máximo 4 por segundo)."""
+
+    type: Literal["progress"] = "progress"
+    id: str
+    progress: Progress
+
+
+class DownloadEvent(Model):
+    """Alta o cambio de estado."""
+
+    type: Literal["download"] = "download"
+    download: Download
+
+
+class RemovedEvent(Model):
+    """Descarga eliminada del historial."""
+
+    type: Literal["removed"] = "removed"
+    id: str
+
+
+class CandidateEvent(Model):
+    """Candidato nuevo o actualizado."""
+
+    type: Literal["candidate"] = "candidate"
+    candidate: Candidate
+
+
+Event = Annotated[
+    ProgressEvent | DownloadEvent | RemovedEvent | CandidateEvent,
+    Field(discriminator="type"),
+]
