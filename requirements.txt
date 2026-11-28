@@ -1,0 +1,8 @@
+# Versiones fijadas. yt-dlp NO va aquí: se gestiona como binario aparte.
+# Se añaden más a medida que cada módulo las necesite.
+pydantic==2.13.5
+
+# Desarrollo y pruebas
+mypy==2.3.1
+pytest==9.1.1
+ruff==0.16.9
