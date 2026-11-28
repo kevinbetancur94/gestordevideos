@@ -1,7 +1,8 @@
 """Verificación de integridad con ffprobe.
 
 La cabecera de un archivo cortado puede seguir declarando la duración completa,
-así que se mide hasta dónde llegan los paquetes reales de cada pista.
+así que se mide hasta dónde llegan los paquetes reales de cada pista. Si el
+sitio no da duración, esa cabecera sirve de referencia.
 """
 
 import json
@@ -15,6 +16,8 @@ from core.contracts import EngineError, ErrorCode, Model
 TOLERANCE = 0.02
 _FLOOR_S = 0.5  # en clips muy cortos el 2 % es menos que un par de fotogramas
 _TRIM_SLACK_S = 10.0  # sin recodificar, el recorte se ajusta a fotogramas clave
+# Solo en estos contenedores la duración va escrita; en otros ffprobe la estima.
+_DECLARING = ("mp4", "matroska")
 
 
 class ProbeResult(Model):
@@ -24,6 +27,8 @@ class ProbeResult(Model):
     has_video: bool
     has_audio: bool
     height: int | None
+    declared_s: float | None  # la de la cabecera, si el contenedor la escribe
+    reach_s: float  # hasta dónde llegan los datos de cualquier pista
 
 
 def find_tool(name: str) -> str:
@@ -59,10 +64,15 @@ def probe(path: Path, ffprobe: str | None = None) -> ProbeResult:
     tool = ffprobe or find_tool("ffprobe")
     base = [tool, "-v", "error"]
     target = str(path.resolve())
-    header = "".join(_lines([*base, "-show_streams", "-of", "json", target]))
+    query = [*base, "-show_format", "-show_streams", "-of", "json", target]
+    header = json.loads("".join(_lines(query)))
+    container = header.get("format", {})
+    declared = None
+    if any(kind in container.get("format_name", "") for kind in _DECLARING):
+        declared = float(container.get("duration", 0)) or None
     tracks: dict[int, str] = {}
     height = None
-    for stream in json.loads(header).get("streams", []):
+    for stream in header.get("streams", []):
         kind = stream.get("codec_type")
         cover = stream.get("disposition", {}).get("attached_pic")
         if kind in ("video", "audio") and not cover:
@@ -100,6 +110,10 @@ def probe(path: Path, ffprobe: str | None = None) -> ProbeResult:
         has_video="video" in tracks.values(),
         has_audio="audio" in tracks.values(),
         height=height,
+        declared_s=declared,
+        # Desde el origen: la cabecera incluye el retardo de las pistas.
+        reach_s=max(last for _, last in spans.values())
+        - min(0.0, *(first for first, _ in spans.values())),
     )
 
 
@@ -131,5 +145,12 @@ def verify(
         if not expected - margin <= result.duration_s <= expected + margin + extra:
             raise _failed(
                 f"duración {result.duration_s:.1f} s; se esperaban {expected:.1f} s"
+            )
+    elif not trimmed and result.declared_s:
+        margin = max(result.declared_s * TOLERANCE, _FLOOR_S)
+        if result.reach_s < result.declared_s - margin:
+            raise _failed(
+                f"los datos llegan a {result.reach_s:.1f} s; "
+                f"la cabecera declara {result.declared_s:.1f} s"
             )
     return result

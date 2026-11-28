@@ -111,3 +111,40 @@ def test_failure_and_cancel_leave_nothing(
     with pytest.raises(RemuxCanceled):
         remux([media["full"]], out / "x.mp4", cancel=cancel)
     assert list(out.iterdir()) == [] and media["full"].exists()
+
+
+def test_truncated_without_known_duration(
+    media: dict[str, Path], tmp_path: Path
+) -> None:
+    with pytest.raises(EngineError) as error:
+        verify(media["cut"])  # la cabecera declara 6 s y los datos no llegan
+    assert error.value.code is ErrorCode.INTEGRITY_FAILED
+    mkv = remux([media["full"]], tmp_path / "entero.mkv")
+    data = mkv.read_bytes()
+    (tmp_path / "cortado.mkv").write_bytes(data[: len(data) // 2])
+    with pytest.raises(EngineError):
+        verify(tmp_path / "cortado.mkv")
+
+
+def test_complete_files_pass_without_known_duration(
+    media: dict[str, Path], tmp_path: Path
+) -> None:
+    for name in ("full", "video", "audio"):
+        verify(media[name])
+    verify(remux([media["full"]], tmp_path / "entero.mkv"))
+    # Pistas de distinta duración y una que empieza tarde: no están cortados.
+    tone = ("-f", "lavfi", "-i", "sine=duration=2")
+    video = ("-f", "lavfi", "-i", "testsrc=size=64x48:duration=6")
+    for suffix, codec in (("mp4", "mpeg4"), ("mkv", "mpeg4"), ("webm", "libvpx")):
+        short = tmp_path / f"corto.{suffix}"
+        sound = "libopus" if suffix == "webm" else "aac"
+        verify(make(short, *video, *tone, "-c:v", codec, "-c:a", sound))
+        late = tmp_path / f"tarde.{suffix}"
+        offset = ("-itsoffset", "3")
+        verify(make(late, *video, *offset, *tone, "-c:v", codec, "-c:a", sound))
+    subtitles = tmp_path / "s.srt"
+    subtitles.write_text("1\n00:00:09,000 --> 00:00:12,000\nfin\n")
+    verify(
+        make(tmp_path / "subs.mkv", "-i", str(media["full"]), "-i", str(subtitles),
+             "-map", "0", "-map", "1", "-c", "copy")
+    )  # fmt: skip

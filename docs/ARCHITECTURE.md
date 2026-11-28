@@ -185,7 +185,7 @@ y los mensajes del registro siguen escritos en `core/`.
   como argumento.
 - Ctrl+C, SIGTERM o cerrar la terminal dejan lo activo en cola, con parciales.
 
-### Cambios de comportamiento del 28/11 (pendientes de tu visto bueno)
+### Cambios de comportamiento aprobados (28/11/2026)
 
 - Con el extractor genérico (URL directa, HLS, DASH), el ID es un resumen de la
   URL normalizada. Antes era el nombre del archivo, así que un segundo
@@ -193,12 +193,15 @@ y los mensajes del registro siguen escritos en `core/`.
   `titulo [a1b2c3d4e5]`.
 - Un fallo provocado por la propia parada (yt-dlp o ffmpeg interrumpidos) ya no
   marca la descarga como fallida: vuelve a la cola.
+- Sin duración del sitio y sin recorte, en mp4 y mkv/webm los datos deben
+  llegar a la duración que declara la cabecera (mismo margen: 2 %, mínimo
+  0,5 s).
 
 ### Límites hallados al probar (sin resolver)
 
-- Si ni el sitio ni yt-dlp dan duración (p. ej. un MP4 directo), no hay con qué
-  comparar: un archivo cortado en origen que aún se pueda leer se completa.
-  Propuesta: comparar entonces con la duración de la cabecera del contenedor.
+- La comparación con la cabecera no sirve si yt-dlp convierte el contenedor
+  (p. ej. un MP4 cortado pedido como mkv): la cabecera se reescribe y el archivo
+  se completa. Tampoco aplica a contenedores que no declaran duración.
 - La verificación mide del primer al último paquete: no ve huecos intermedios.
   Se depende de `--abort-on-unavailable-fragments`. Un yt-dlp sin
   `pycryptodomex` delega el HLS AES-128 en ffmpeg, que salta segmentos
@@ -220,9 +223,10 @@ y los mensajes del registro siguen escritos en `core/`.
 | Verificación y remux con ffmpeg (28/11) | Probado en Linux con ffmpeg 6.1.1; **sin validar** en Windows (ffmpeg 9.1) |
 | Cola: concurrencia, dominio, pausa, reintentos, duplicados (28/11) | Probada en Linux con motor simulado; **sin validar** con descargas reales ni en Windows |
 | Registros, proxy y límite generales, carátula (28/11) | Probados en Linux; carátula con miniaturas reales **sin validar** |
-| `requirements.txt` y `scripts/check.py` (28/11) | **Verificado** en Linux, Python 3.12.3: ruff, mypy estricto y 142 pruebas |
+| `requirements.txt` y `scripts/check.py` (28/11) | **Verificado** en Linux, Python 3.12.3: ruff, mypy estricto y 144 pruebas |
 | CLI con yt-dlp 2026.11.23 (paquete de PyPI) y servidor local (28/11, Linux, ffmpeg 6.1.1) | Probados MP4, HLS, HLS AES-128, DASH, audio MP3, duplicados, segmento ausente, cerrojo, Ctrl+C y SIGTERM; **sin validar** en Windows ni con el binario oficial |
 | Reanudación desde el parcial vía CLI | **Sin validar**: el servidor de prueba no admite rangos |
+| Archivo cortado sin duración conocida (28/11) | Detectado en mp4 con yt-dlp y servidor local en Linux; **sin validar** en Windows |
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
 | Banco A, resto de URLs 1-11 | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
