@@ -1,0 +1,135 @@
+"""Verificación de integridad con ffprobe.
+
+La cabecera de un archivo cortado puede seguir declarando la duración completa,
+así que se mide hasta dónde llegan los paquetes reales de cada pista.
+"""
+
+import json
+import shutil
+import subprocess
+from collections.abc import Iterator
+from pathlib import Path
+
+from core.contracts import EngineError, ErrorCode, Model
+
+TOLERANCE = 0.02
+_FLOOR_S = 0.5  # en clips muy cortos el 2 % es menos que un par de fotogramas
+_TRIM_SLACK_S = 10.0  # sin recodificar, el recorte se ajusta a fotogramas clave
+
+
+class ProbeResult(Model):
+    """Lo que contiene realmente un archivo."""
+
+    duration_s: float
+    has_video: bool
+    has_audio: bool
+    height: int | None
+
+
+def find_tool(name: str) -> str:
+    """Ruta de `ffmpeg` o `ffprobe`."""
+    path = shutil.which(name)
+    if not path:
+        raise EngineError(ErrorCode.FFMPEG_MISSING, name)
+    return path
+
+
+def _failed(reason: str) -> EngineError:
+    return EngineError(ErrorCode.INTEGRITY_FAILED, reason)
+
+
+def _lines(args: list[str]) -> Iterator[str]:
+    """Salida línea a línea: un video largo tiene cientos de miles de paquetes."""
+    with subprocess.Popen(
+        args,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    ) as process:
+        assert process.stdout
+        yield from process.stdout
+    if process.returncode:
+        raise _failed("ffprobe no pudo leer el archivo")
+
+
+def probe(path: Path, ffprobe: str | None = None) -> ProbeResult:
+    """Analiza pistas y duración real (la de la pista más corta)."""
+    tool = ffprobe or find_tool("ffprobe")
+    base = [tool, "-v", "error"]
+    target = str(path.resolve())
+    header = "".join(_lines([*base, "-show_streams", "-of", "json", target]))
+    tracks: dict[int, str] = {}
+    height = None
+    for stream in json.loads(header).get("streams", []):
+        kind = stream.get("codec_type")
+        cover = stream.get("disposition", {}).get("attached_pic")
+        if kind in ("video", "audio") and not cover:
+            tracks[stream["index"]] = kind
+            if kind == "video":
+                height = stream.get("height")
+    if not tracks:
+        raise _failed("el archivo no tiene video ni audio")
+
+    spans: dict[int, tuple[float, float]] = {}
+    packets = [
+        *base,
+        "-show_entries",
+        "packet=stream_index,pts_time,duration_time",
+        "-of",
+        "compact=p=0",
+        target,
+    ]
+    for line in _lines(packets):
+        fields = dict(f.split("=", 1) for f in line.strip().split("|") if "=" in f)
+        try:
+            index, start = int(fields["stream_index"]), float(fields["pts_time"])
+        except (KeyError, ValueError):
+            continue
+        try:
+            end = start + float(fields.get("duration_time", 0))
+        except ValueError:
+            end = start
+        first, last = spans.get(index, (start, end))
+        spans[index] = (min(first, start), max(last, end))
+    if any(index not in spans for index in tracks):
+        raise _failed("hay una pista sin datos")
+    return ProbeResult(
+        duration_s=min(spans[i][1] - spans[i][0] for i in tracks),
+        has_video="video" in tracks.values(),
+        has_audio="audio" in tracks.values(),
+        height=height,
+    )
+
+
+def verify(
+    path: Path,
+    expected_s: float | None = None,
+    need_video: bool = False,
+    need_audio: bool = False,
+    trim: tuple[float | None, float | None] = (None, None),
+    ffprobe: str | None = None,
+) -> ProbeResult:
+    """Lanza `EngineError(INTEGRITY_FAILED)` si el resultado está incompleto."""
+    if not path.is_file() or path.stat().st_size == 0:
+        raise _failed("archivo ausente o vacío")
+    result = probe(path, ffprobe)
+    if need_video and not result.has_video:
+        raise _failed("falta la pista de video")
+    if need_audio and not result.has_audio:
+        raise _failed("falta la pista de audio")
+    start, end = trim
+    trimmed = start is not None or end is not None
+    expected = expected_s
+    if trimmed:
+        stops = [x for x in (end, expected_s) if x is not None]
+        expected = min(stops) - (start or 0) if stops else None
+    if expected:
+        margin = max(expected * TOLERANCE, _FLOOR_S)
+        extra = _TRIM_SLACK_S if trimmed else 0
+        if not expected - margin <= result.duration_s <= expected + margin + extra:
+            raise _failed(
+                f"duración {result.duration_s:.1f} s; se esperaban {expected:.1f} s"
+            )
+    return result

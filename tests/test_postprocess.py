@@ -1,0 +1,113 @@
+"""Pruebas con ffmpeg y ffprobe reales sobre clips generados."""
+
+import json
+import shutil
+import subprocess
+import threading
+from pathlib import Path
+
+import pytest
+
+from core.contracts import EngineError, ErrorCode
+from core.postprocess.ffmpeg import RemuxCanceled, remux
+from core.postprocess.verify import probe, verify
+
+pytestmark = pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="sin ffmpeg"
+)
+
+
+def make(path: Path, *args: str) -> Path:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args, str(path)], check=True)
+    return path
+
+
+@pytest.fixture(scope="module")
+def media(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
+    folder = tmp_path_factory.mktemp("media ñ")
+    video = ("-f", "lavfi", "-i", "testsrc=size=128x96:rate=25:duration=6")
+    audio = ("-f", "lavfi", "-i", "sine=duration=6")
+    clips = {
+        "video": make(folder / "v.mp4", *video, "-c:v", "mpeg4"),
+        "audio": make(folder / "a.m4a", *audio, "-c:a", "aac"),
+        "full": make(
+            folder / "full.mp4", *video, *audio, "-c:v", "mpeg4", "-c:a", "aac",
+            "-movflags", "+faststart",
+        ),
+        "cover": make(folder / "c.jpg", *video, "-frames:v", "1"),
+    }  # fmt: skip
+    data = clips["full"].read_bytes()
+    clips["cut"] = folder / "cut.mp4"
+    clips["cut"].write_bytes(data[: len(data) // 2])
+    return clips
+
+
+def test_complete_file_passes(media: dict[str, Path]) -> None:
+    result = verify(media["full"], 6.0, need_video=True, need_audio=True)
+    assert result.height == 96 and abs(result.duration_s - 6) < 0.2
+
+
+def test_truncated_file_fails(media: dict[str, Path]) -> None:
+    with pytest.raises(EngineError) as error:
+        verify(media["cut"], 6.0)
+    assert error.value.code is ErrorCode.INTEGRITY_FAILED
+
+
+def test_missing_track_empty_and_garbage(
+    media: dict[str, Path], tmp_path: Path
+) -> None:
+    with pytest.raises(EngineError):
+        verify(media["video"], need_audio=True)
+    for name, content in (("vacio.mp4", b""), ("basura.mp4", b"<html>403</html>")):
+        (tmp_path / name).write_bytes(content)
+        with pytest.raises(EngineError):
+            verify(tmp_path / name)
+
+
+def test_trim_expectations(media: dict[str, Path]) -> None:
+    verify(media["full"], 100.0, trim=(94.0, None))
+    verify(media["full"], None, trim=(1.0, 7.0))
+    with pytest.raises(EngineError):
+        verify(media["full"], 100.0, trim=(10.0, 90.0))
+
+
+def test_mux_with_metadata_and_cover(media: dict[str, Path], tmp_path: Path) -> None:
+    output = remux(
+        [media["video"], media["audio"]],
+        tmp_path / "Título ñ [1].mp4",
+        {"title": 'Con "comillas"; $(no)', "artist": "Autor"},
+        media["cover"],
+    )
+    result = verify(output, 6.0, need_video=True, need_audio=True)
+    assert result.height == 96  # la carátula no cuenta como pista de video
+    shown = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json",
+         str(output)],
+        capture_output=True, encoding="utf-8", check=True,
+    )  # fmt: skip
+    data = json.loads(shown.stdout)
+    assert data["format"]["tags"]["title"] == 'Con "comillas"; $(no)'
+    assert any(s["disposition"]["attached_pic"] for s in data["streams"])
+    assert list(tmp_path.iterdir()) == [output]
+
+
+def test_mkv_cover_and_audio_only(media: dict[str, Path], tmp_path: Path) -> None:
+    mkv = remux([media["full"]], tmp_path / "x.mkv", cover=media["cover"])
+    assert probe(mkv).has_video
+    m4a = remux([media["audio"]], tmp_path / "x.m4a", cover=media["cover"])
+    assert not probe(m4a).has_video and probe(m4a).has_audio
+
+
+def test_failure_and_cancel_leave_nothing(
+    media: dict[str, Path], tmp_path: Path
+) -> None:
+    broken = tmp_path / "roto.mp4"
+    broken.write_bytes(b"no es video")
+    out = tmp_path / "salida"
+    with pytest.raises(EngineError):
+        remux([broken], out / "x.mp4")
+    cancel = threading.Event()
+    cancel.set()
+    with pytest.raises(RemuxCanceled):
+        remux([media["full"]], out / "x.mp4", cancel=cancel)
+    assert list(out.iterdir()) == [] and media["full"].exists()

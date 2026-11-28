@@ -160,6 +160,8 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 4. `core/contracts.py` y `core/api_schema.py` quedan congelados.
 5. Las URLs de manifiesto con token se redactan en logs y `.info.json`.
 6. Con contenedor mp4 se prefieren H.264 y AAC, siempre después de la resolución.
+7. Integridad: tolerancia del 2 % (mínimo 0,5 s); con recorte se admiten hasta
+   10 s de más, porque sin recodificar el corte cae en fotogramas clave.
 
 ## 8. Estado de la verificación
 
@@ -172,6 +174,7 @@ terminar. El runtime JS ausente se informa con `js_runtime_missing`.
 | Banco A, 8 (YouTube, 720p) y 10 (Wikimedia, 480p y 1080p): análisis y descarga (28/11, Windows, yt-dlp 2026.11.23, deno) | **Verificado**; audio y video comprobados |
 | Cancelar y reanudar en Windows (Wikimedia 1080p) | **Verificado**: sin procesos huérfanos, reanudó desde el parcial |
 | Preferencia H.264/AAC en mp4 (28/11) | **Sin validar en el PC de Kev**; solo pruebas unitarias |
+| Verificación y remux con ffmpeg (28/11) | Probado en Linux con ffmpeg 6.1.1; **sin validar** en Windows (ffmpeg 9.1) |
 | Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
