@@ -1,0 +1,12 @@
+# Banco A (contenido neutro). URL | escenario | extractor esperado | notas
+https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_320x180.mp4 | directo | yt-dlp | A1 MP4 directo
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8 | hls | yt-dlp | A2 maestro con variantes
+https://playertest.longtailvideo.com/adaptive/oceans_aes/oceans_aes.m3u8 | hls | yt-dlp | A3 AES-128
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8 | hls | yt-dlp | A4 fMP4 con subtítulos
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8 | hls | yt-dlp | A5 audio separado
+https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8 | hls | yt-dlp | A6 otro CDN
+https://dash.akamaized.net/akamai/bbb_30fps/bbb_30fps.mpd | dash | yt-dlp | A7 DASH
+https://www.youtube.com/watch?v=dQw4w9WgXcQ | video | yt-dlp | A8 puede requerir runtime JS
+https://vimeo.com/76979871 | video | yt-dlp | A9 Vimeo
+https://commons.wikimedia.org/wiki/File:Big_Buck_Bunny_4K.webm | video | yt-dlp | A10 webm
+https://archive.org/details/BigBuckBunny_124 | video | yt-dlp | A11 servidor lento

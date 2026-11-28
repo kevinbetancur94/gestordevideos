@@ -1,6 +1,7 @@
 # Versiones fijadas. yt-dlp NO va aquí: se gestiona como binario aparte.
 # Se añaden más a medida que cada módulo las necesite.
 pydantic==2.13.5
+typer==0.29.3
 
 # Desarrollo y pruebas
 mypy==2.3.1

@@ -4,13 +4,14 @@ Límite conocido: solo se comprueba la URL que entrega el usuario. yt-dlp sigue
 sus propias redirecciones, así que ahí no se puede revalidar cada salto.
 """
 
+import hashlib
 import ipaddress
 import re
 import socket
 from collections.abc import Callable
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from core.contracts import EngineError, ErrorCode
+from core.contracts import EngineError, ErrorCode, MediaInfo
 
 _TRACKING = re.compile(r"(?i)^(utm_\w+|fbclid|gclid)$")
 _SECOND_LEVEL = {"co", "com", "net", "org", "gov", "edu", "ac"}
@@ -46,6 +47,18 @@ def normalize_url(url: str) -> str:
     query = parse_qsl(parts.query, keep_blank_values=True)
     kept = sorted((k, v) for k, v in query if not _TRACKING.match(k))
     return urlunsplit((scheme, netloc, parts.path or "/", urlencode(kept), ""))
+
+
+def unique_id(info: MediaInfo, url: str) -> MediaInfo:
+    """El extractor genérico usa como ID el nombre del archivo, que se repite.
+
+    Dos `master.m3u8` de sitios distintos no son el mismo video: se usa un
+    resumen de la URL normalizada.
+    """
+    if info.extractor != "Generic":
+        return info
+    digest = hashlib.sha1(normalize_url(url).encode()).hexdigest()[:10]
+    return info.model_copy(update={"media_id": digest})
 
 
 def domain_of(url: str) -> str:

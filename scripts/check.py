@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LINTED = ["core", "tools", "tests", "scripts"]
-# `tools` queda fuera de mypy mientras PySide6 no esté en requirements.txt.
-TYPED = ["core", "tests", "scripts"]
+LINTED = ["core", "cli", "strings.py", "tools", "tests", "scripts"]
+# El spike queda fuera de mypy mientras PySide6 no esté en requirements.txt.
+TYPED = ["core", "cli", "strings.py", "tools/probar_banco.py", "tests", "scripts"]
 STEPS = [
     ["ruff", "check", *LINTED],
     ["ruff", "format", "--check", *LINTED],

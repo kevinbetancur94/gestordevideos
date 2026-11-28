@@ -1,0 +1,190 @@
+"""Textos visibles de la aplicación, en español y sin sistema de traducciones."""
+
+from core.contracts import ErrorCode, JobState
+
+APP_HELP = "Descarga video y audio desde URLs. Uso personal."
+
+# Los errores son serios y accionables: dicen qué pasó y qué hacer.
+ERRORS: dict[ErrorCode, str] = {
+    ErrorCode.GEO_BLOCKED: "El contenido no está disponible en tu país. "
+    "Prueba con un proxy propio (--proxy).",
+    ErrorCode.LOGIN_REQUIRED: "Este video pide inicio de sesión. "
+    "Importa tus cookies con `cookies importar`.",
+    ErrorCode.DRM: "El contenido está protegido con DRM y no se puede descargar.",
+    ErrorCode.FORBIDDEN_REFERER: "El servidor rechazó la petición (403). "
+    "Prueba con --referer, tus cookies u otro --user-agent.",
+    ErrorCode.TOKEN_EXPIRED: "El enlace caducó. Reintenta para obtener uno nuevo.",
+    ErrorCode.TIMEOUT: "El servidor tardó demasiado. Reintenta más tarde.",
+    ErrorCode.DISK_FULL: "No hay espacio suficiente en el disco. "
+    "Libera espacio o cambia la carpeta con --carpeta.",
+    ErrorCode.EXTRACTOR_OUTDATED: "yt-dlp no pudo leer la página. "
+    "Actualiza yt-dlp y reintenta.",
+    ErrorCode.FFMPEG_MISSING: "Falta ffmpeg o ffprobe. Instálalos y asegúrate "
+    "de que estén en el PATH (Windows: `winget install ffmpeg`; "
+    "Linux: el paquete `ffmpeg` de tu distribución).",
+    ErrorCode.INTEGRITY_FAILED: "El archivo descargado no pasó la verificación "
+    "de integridad. No se marcó como completado; reintenta.",
+    ErrorCode.YTDLP_MISSING: "No se encontró yt-dlp. Descarga el binario oficial "
+    "y colócalo en la ruta que muestra `comprobar`.",
+    ErrorCode.JS_RUNTIME_MISSING: "Este sitio necesita un runtime de JavaScript. "
+    "Instala deno y reintenta.",
+    ErrorCode.UNSUPPORTED_URL: "No se puede descargar esta URL.",
+    ErrorCode.BLOCKED_ADDRESS: "La URL apunta a este equipo o a una red privada. "
+    "Si es intencional, activa `allow_private_networks`.",
+    ErrorCode.NETWORK: "Fallo de red. Revisa la conexión y reintenta.",
+    ErrorCode.UNKNOWN: "Fallo no reconocido. Revisa el registro de la descarga.",
+}
+
+STATES: dict[JobState, str] = {
+    JobState.QUEUED: "en cola",
+    JobState.RESOLVING: "analizando",
+    JobState.DOWNLOADING: "descargando",
+    JobState.PROCESSING: "procesando",
+    JobState.COMPLETED: "completada",
+    JobState.FAILED: "fallida",
+    JobState.CANCELED: "cancelada",
+}
+PAUSED = "pausada"
+DISMISSED = "descartada"
+UNKNOWN_VALUE = "?"
+
+# Ayuda de comandos y opciones
+H_ANALYZE = "Analiza una URL y muestra las calidades, sin descargar."
+H_DOWNLOAD = "Encola una o varias URLs y procesa la cola."
+H_DOCTOR = "Comprueba ffmpeg, ffprobe, yt-dlp, deno y el espacio libre."
+H_QUEUE = "Controla las descargas en cola."
+H_RUN = "Procesa lo que haya en la cola."
+H_PAUSE = "Pausa una descarga en cola."
+H_RESUME = "Quita la pausa. Se procesa con `cola ejecutar`."
+H_CANCEL = "Cancela una descarga."
+H_RETRY = "Vuelve a encolar una descarga fallida o cancelada."
+H_DISMISS = "Marca una descarga fallida como descartada."
+H_HISTORY = "Consulta el historial."
+H_LIST = "Lista las descargas, las más recientes primero."
+H_REMOVE = "Elimina una descarga del historial."
+H_LOG = "Muestra el registro de una descarga o lo exporta a un archivo."
+H_OPEN = "Abre la carpeta de una descarga completada."
+H_PLAY = "Reproduce una descarga completada."
+H_COOKIES = "Gestiona la jarra de cookies."
+H_COOKIES_IMPORT = "Importa un cookies.txt en formato Netscape."
+H_COOKIES_LIST = "Muestra los dominios con cookies, sin valores."
+H_COOKIES_DELETE = "Borra las cookies de un dominio."
+H_CONFIG = "Consulta y cambia los ajustes."
+H_CONFIG_SHOW = "Muestra los ajustes actuales."
+H_CONFIG_SET = "Cambia un ajuste. Usa `ninguno` para vaciar uno opcional."
+H_CONFIG_RESET = "Restaura los ajustes de fábrica."
+
+O_URLS = "Una o varias URLs."
+O_FILE = "Archivo de texto con una URL por línea."
+O_PRESET = "Calidad: best, 1080p, 720p, audio o video."
+O_AUDIO_FORMAT = "Formato al extraer audio: m4a, mp3 u opus."
+O_CONTAINER = "Contenedor de salida: mp4, mkv o webm."
+O_VARIANT = "ID de calidad que muestra `analizar`."
+O_AUDIO_ID = "ID de pista de audio (repetible; requiere --variante)."
+O_SUBS = "Idioma de subtítulos (repetible)."
+O_START = "Inicio del recorte (segundos o HH:MM:SS)."
+O_END = "Fin del recorte (segundos o HH:MM:SS)."
+O_NAME = "Título para el nombre del archivo."
+O_DIR = "Carpeta de destino."
+O_DUPLICATES = "Duplicados: skip, rename u overwrite."
+O_ITEMS = "Elementos de una playlist, p. ej. 1,3,5-8."
+O_REFERER = "Cabecera Referer."
+O_ORIGIN = "Cabecera Origin."
+O_USER_AGENT = "Cabecera User-Agent."
+O_ASK_COOKIE = "Pide la cookie sin mostrarla ni dejarla en el historial."
+O_PROXY = "Proxy HTTP o SOCKS5."
+O_RATE = "Límite de velocidad por descarga, p. ej. 500K o 2M (bytes/s)."
+O_NO_CERT = "No verificar el certificado TLS de esta descarga."
+O_JSON = "Salida en JSON."
+O_DELETE_PART = "Borra también los archivos parciales."
+O_SEARCH = "Texto a buscar en el título o la URL."
+O_STATE = "Filtra por estado."
+O_SITE = "Filtra por sitio (dominio)."
+O_LIMIT = "Máximo de filas."
+O_DELETE_FILE = "Borra también el archivo, sus acompañantes y los parciales."
+O_YES = "No pedir confirmación."
+O_EXPORT = "Guarda el registro en este archivo."
+
+# Mensajes de la línea de comandos
+PROMPT_COOKIE = "Cookie (nombre=valor; ...)"
+NO_URLS = "No hay URLs: pásalas como argumento o con --archivo."
+CANNOT_READ = "No se pudo leer {path}: {reason}"
+CANNOT_WRITE = "No se pudo escribir {path}: {reason}"
+BAD_TIME = "Tiempo no válido: {value}"
+BAD_TRIM = "El final del recorte debe ser posterior al inicio."
+BAD_RATE = "Límite de velocidad no válido: {value}"
+BAD_ITEMS = "Selección de elementos no válida: {value}"
+BAD_VALUE = "Valor no válido en: {fields}"
+AUDIO_NEEDS_VARIANT = "--audio requiere --variante."
+BAD_ID_VALUE = "ID de calidad, audio o idioma no válido: {value}"
+BAD_CONFIG = "El archivo de ajustes no es válido ({reason}). "
+BAD_CONFIG += "Corrígelo o usa `config restablecer`."
+UNKNOWN_SETTING = "Ajuste desconocido: {key}"
+BAD_TEMPLATE = "Plantilla no válida: {reason}"
+BUSY = "Otra instancia está procesando descargas. Espera a que termine "
+BUSY += "o deténla con Ctrl+C."
+NOT_FOUND = "No hay ninguna descarga con el ID {job}."
+AMBIGUOUS = "El ID {job} coincide con varias descargas; escribe más caracteres."
+SKIPPED = "Omitida por duplicada: {url}"
+INVALID_URL = "URL no válida: {url}. {reason}"
+QUEUED = "{job}  en cola  {url}"
+STATE_LINE = "{job}  {state}  {title}"
+PROGRESS_LINE = "{job}  {percent:>5}  {speed:>11}  ETA {eta}  {size}"
+SAVED = "{job}  guardada en {path}"
+DUPLICATE = "{job}  omitida: ya estaba descargada"
+FAILED_LINE = "{job}  ERROR: {message}"
+DETAIL_LINE = "          {detail}"
+LOG_HINT = "          Detalle: registro {job}"
+INTERRUPTED = "Detenido. Los parciales se conservan; sigue con `cola ejecutar`."
+SUMMARY = "Completadas: {done} · fallidas: {failed} · omitidas: {skipped}"
+EMPTY_QUEUE = "No hay nada pendiente en la cola."
+EMPTY_HISTORY = "El historial está vacío."
+TOTAL = "{shown} de {total}"
+DONE_PAUSE = "{job}  pausada"
+DONE_RESUME = "{job}  reanudada; procésala con `cola ejecutar`"
+DONE_CANCEL = "{job}  cancelada"
+DONE_RETRY = "{job}  en cola; procésala con `cola ejecutar`"
+DONE_DISMISS = "{job}  descartada"
+DONE_REMOVE = "{job}  eliminada del historial"
+WRONG_STATE = "No se puede: la descarga está {state}."
+CONFIRM_REMOVE = "¿Borrar del historial y también los archivos de «{title}»?"
+ABORTED = "No se borró nada."
+NO_FILE = "La descarga no tiene un archivo disponible."
+NOT_PLAYABLE = "El archivo no es de audio ni de video reconocido."
+CANNOT_OPEN = "No se pudo abrir: {reason}"
+EMPTY_LOG = "Sin registro."
+EXPORTED = "Registro guardado en {path}"
+NO_COOKIES = "La jarra está vacía."
+COOKIE_LINE = "{domain}  {count} cookies  caduca: {expires}"
+SESSION = "sesión"
+COOKIES_DELETED = "Cookies de {domain} borradas."
+BAD_COOKIES = "cookies.txt no válido: {reason}"
+SETTING_SAVED = "{key} = {value}"
+SETTINGS_RESET = "Ajustes restaurados."
+NONE_VALUE = "ninguno"
+
+# Análisis
+A_TITLE = "Título:    {value}"
+A_UPLOADER = "Autor:     {value}"
+A_DURATION = "Duración:  {value}"
+A_EXTRACTOR = "Extractor: {value}"
+A_LIVE = "Es un directo: la grabación aún no está disponible."
+A_GUEST = "Hay una calidad mayor tras iniciar sesión."
+A_SUBS = "Subtítulos: {value}"
+A_ENTRIES = "Lista con {count} elementos:"
+A_VARIANTS = "Calidades:"
+A_VIDEO_AUDIO = "video+audio"
+A_VIDEO = "video"
+A_AUDIO = "audio"
+
+# Comprobación del entorno
+D_FOUND = "{name:<8} {value}"
+D_MISSING = "{name:<8} NO ENCONTRADO"
+D_EXPECTED = "{name:<8} NO ENCONTRADO (se espera en {path})"
+D_FREE = "libre    {size} en {path}"
+D_CONFIG = "ajustes  {path}"
+LEGAL = (
+    "Eres responsable de descargar solo contenido propio, de dominio público, "
+    "con licencia que lo permita o con autorización, respetando los términos "
+    "de cada sitio y la ley de derechos de autor."
+)

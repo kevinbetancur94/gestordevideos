@@ -13,6 +13,8 @@ ui/ (PySide6)   CLI (typer)   extensión
 ```
 
 `core/` no importa Qt. La GUI solo habla con la API y nunca importa el motor.
+En la Fase 1 la CLI (`cli/`) llama al núcleo directamente, porque la API se
+implementa en la 2.0.
 Orden de resolución: yt-dlp → genérico/sniffer → error con `ErrorCode`.
 
 | Módulo | Responsabilidad |
@@ -170,6 +172,40 @@ URL entregada (yt-dlp sigue sus redirecciones por su cuenta); los directos se
 rechazan hasta la Fase 3; el límite de velocidad general se aplica a cada
 descarga, no a la suma de todas.
 
+### Línea de comandos (Fase 1)
+
+`python -m cli` desde la raíz del proyecto; `--help` lista los comandos. Los
+textos visibles de la CLI están en `strings.py`; los detalles técnicos de error
+y los mensajes del registro siguen escritos en `core/`.
+
+- Un cerrojo (`cola.lock`) permite un solo proceso que cambie la cola: crear el
+  gestor devuelve a la cola lo que esté a medias. Mientras uno descarga, los
+  demás solo consultan (tampoco pueden añadir URLs).
+- La cookie manual se pide oculta (`--pedir-cookie`); no hay opción para pasarla
+  como argumento.
+- Ctrl+C, SIGTERM o cerrar la terminal dejan lo activo en cola, con parciales.
+
+### Cambios de comportamiento del 28/11 (pendientes de tu visto bueno)
+
+- Con el extractor genérico (URL directa, HLS, DASH), el ID es un resumen de la
+  URL normalizada. Antes era el nombre del archivo, así que un segundo
+  `master.m3u8` de otro sitio se omitía como duplicado. El nombre queda como
+  `titulo [a1b2c3d4e5]`.
+- Un fallo provocado por la propia parada (yt-dlp o ffmpeg interrumpidos) ya no
+  marca la descarga como fallida: vuelve a la cola.
+
+### Límites hallados al probar (sin resolver)
+
+- Si ni el sitio ni yt-dlp dan duración (p. ej. un MP4 directo), no hay con qué
+  comparar: un archivo cortado en origen que aún se pueda leer se completa.
+  Propuesta: comparar entonces con la duración de la cabecera del contenedor.
+- La verificación mide del primer al último paquete: no ve huecos intermedios.
+  Se depende de `--abort-on-unavailable-fragments`. Un yt-dlp sin
+  `pycryptodomex` delega el HLS AES-128 en ffmpeg, que salta segmentos
+  perdidos y la descarga se daba por completada. **Sin validar** que el binario
+  oficial de cada plataforma lo incluya (`yt-dlp -v` lista las librerías).
+- Un 404 se informa como fallo de red y un fragmento ausente como desconocido.
+
 ## 8. Estado de la verificación
 
 | Punto | Estado |
@@ -184,17 +220,32 @@ descarga, no a la suma de todas.
 | Verificación y remux con ffmpeg (28/11) | Probado en Linux con ffmpeg 6.1.1; **sin validar** en Windows (ffmpeg 9.1) |
 | Cola: concurrencia, dominio, pausa, reintentos, duplicados (28/11) | Probada en Linux con motor simulado; **sin validar** con descargas reales ni en Windows |
 | Registros, proxy y límite generales, carátula (28/11) | Probados en Linux; carátula con miniaturas reales **sin validar** |
-| Banco A, resto de URLs 1-11 | Pendiente: ejecutar en el PC de Kev |
+| `requirements.txt` y `scripts/check.py` (28/11) | **Verificado** en Linux, Python 3.12.3: ruff, mypy estricto y 142 pruebas |
+| CLI con yt-dlp 2026.11.23 (paquete de PyPI) y servidor local (28/11, Linux, ffmpeg 6.1.1) | Probados MP4, HLS, HLS AES-128, DASH, audio MP3, duplicados, segmento ausente, cerrojo, Ctrl+C y SIGTERM; **sin validar** en Windows ni con el binario oficial |
+| Reanudación desde el parcial vía CLI | **Sin validar**: el servidor de prueba no admite rangos |
+| Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
+| Banco A, resto de URLs 1-11 | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
-| Banco B, URLs yt-dlp | Pendiente: ejecutar en el PC de Kev |
+| Banco B, URLs yt-dlp | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |
+| Banco B, filas sniffer (`--list-extractors`, 28/11) | **Verificado**: yt-dlp 2026.11.23 tiene extractor Beeg, Chaturbate y Stripchat |
 | Banco B, URL con login | Pendiente: la aporta Kev antes de la 2c |
 | Cobertura mínima del banco B | Incompleta: falta login y `blob:` confirmado |
-| `requirements.txt`, `scripts/check.py` | Pendiente: no puedo fijar versiones sin instalarlas |
 
 **Decisión:** se mantiene QtWebEngine; no hace falta el plan B (Playwright).
 Límites: solo se probó una página; el video H.264/AAC no se reproduce en el
 navegador embebido, y un sitio que compruebe códecs antes de pedir el manifiesto
 o que solo lo pida durante la reproducción podría no capturarse.
+
+### Para validar en el PC (desde la raíz, con el entorno activado)
+
+```
+python scripts/check.py
+python -m cli comprobar
+python tools/probar_banco.py docs/banco-a.txt --descargar downloads/banco-a
+python tools/probar_banco.py docs/banco-urls.txt
+```
+
+El banco B solo simula; las filas `sniffer` quedan para la Fase 2.
 
 ## 9. Plan
 

@@ -86,13 +86,14 @@ class QueueManager:
             self.worker.note(job_id, "omitida por duplicada")
             self.db.set_state(job_id, JobState.CANCELED, error_detail="duplicate")
         except EngineError as error:
-            self._failed(job_id, error.code, error.detail)
+            self._failed(job_id, stop, error.code, error.detail)
         except OSError as error:
             full = error.errno == 28
             code = ErrorCode.DISK_FULL if full else ErrorCode.UNKNOWN
-            self._failed(job_id, code, str(error))
+            self._failed(job_id, stop, code, str(error))
         except Exception as error:  # un trabajo roto no debe tumbar la cola
-            self._failed(job_id, ErrorCode.UNKNOWN, f"{type(error).__name__}: {error}")
+            detail = f"{type(error).__name__}: {error}"
+            self._failed(job_id, stop, ErrorCode.UNKNOWN, detail)
         finally:
             with self._lock:
                 self._running.pop(job_id, None)
@@ -117,7 +118,10 @@ class QueueManager:
             if reason == "pause":
                 self.db.update(job_id, paused=True)
 
-    def _failed(self, job_id: str, code: ErrorCode, detail: str) -> None:
+    def _failed(self, job_id: str, stop: Stop, code: ErrorCode, detail: str) -> None:
+        if stop.is_set():  # la propia parada hizo morir a yt-dlp o a ffmpeg
+            self._stopped(job_id, stop.reason)
+            return
         attempts = self.db.get(job_id).attempts + 1
         self.db.update(job_id, attempts=attempts)
         self.worker.note(job_id, f"fallo {attempts}: {code} {detail}")

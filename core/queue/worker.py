@@ -26,7 +26,7 @@ from core.metadata.files import place_files, public_url, write_info
 from core.metadata.naming import NamingError, build_stem, resolve_duplicate
 from core.postprocess.ffmpeg import remux
 from core.postprocess.verify import ProbeResult, verify
-from core.queue.urls import Resolver, check_public, system_resolver
+from core.queue.urls import Resolver, check_public, system_resolver, unique_id
 from core.storage.database import Database, JobRecord
 from core.storage.joblog import JobLog
 
@@ -148,6 +148,7 @@ class Worker:
             self.secrets.delete(job.id)
             self.db.delete(job.id)
             return
+        info = unique_id(info, spec.url)
         self._describe(job, spec, info)
         folder = self.work_dir(job)
         folder.mkdir(parents=True, exist_ok=True)
@@ -232,6 +233,7 @@ class Worker:
                 trim=(spec.trim_start_s, spec.trim_end_s),
             )
         except EngineError as error:
+            self._check_stop(stop)  # ffprobe interrumpido no es un archivo roto
             if error.code is ErrorCode.INTEGRITY_FAILED:
                 # Se conserva, pero apartado para que el reintento vuelva a bajar.
                 (folder / "rechazado").mkdir(exist_ok=True)
@@ -253,6 +255,7 @@ class Worker:
             try:
                 return remux([main], output, tags, image, cancel=stop)
             except EngineError as error:
+                self._check_stop(stop)
                 if error.code is ErrorCode.DISK_FULL:
                     raise
         return main
