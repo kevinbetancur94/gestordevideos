@@ -274,3 +274,6 @@ UI_ERRORS: dict[ErrorCode, str] = {
     ErrorCode.NETWORK: "Fallo de red. Revisa la conexión.",
     ErrorCode.UNKNOWN: "Fallo no reconocido. Revisa el registro.",
 }
+UI_COMMAND_PLACEHOLDER = "Pega algo jugoso…"
+UI_COMMAND_NAME = "Barra de comando"
+UI_ANALYZE = "Analizar"

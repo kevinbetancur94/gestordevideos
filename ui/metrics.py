@@ -32,3 +32,5 @@ class Metrics:
     ACTION_BTN = 28
     ROW_TITLE, ROW_META, ROW_BAR, ROW_FOOT = 28, 18, 16, 22
     REC_DOT, REC_MS = 8, 1200
+    COMMAND_H = 44
+    COMMAND_BUTTON_W = 112

@@ -292,6 +292,21 @@ y los mensajes del registro siguen escritos en `core/`.
   llegar a la duración que declara la cabecera (mismo margen: 2 %, mínimo
   0,5 s).
 
+### Implementación (Fase 2b, paso 4, 29/11/2026): barra de comando
+
+Hecho: `ui/urls.py` (extraer y validar URLs), `ui/widgets/command_bar.py` y
+`tests/test_ui_command_bar.py`; reglas de `QLineEdit` y botón primario en
+`ui/qss.py`. La vista Descargas aún no la usa.
+
+- Una URL emite `analyze`; varias (pegadas con Ctrl+V, arrastradas o leídas de
+  un .txt) emiten `bulk` y no se insertan en el campo. Lo que no parece una URL
+  se marca en ámbar y no se envía.
+- El pegado desde el menú contextual del campo no pasa por `keyPressEvent`: se
+  inserta tal cual y se reparte al pulsar Analizar.
+- El botón primario lleva texto `text_primary` sobre el degradado: el anexo no
+  fija el color del texto y no se ha medido el contraste. Revisar en capturas.
+- Sin hacer: el diálogo de pegado masivo con duplicados marcados.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

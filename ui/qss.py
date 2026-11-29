@@ -41,6 +41,33 @@ QToolButton[role="action"]:hover, QPushButton[role="action"]:hover {{
 QToolButton[role="action"]:focus, QPushButton[role="action"]:focus {{
     border-color: {theme.accent};
 }}
+QLineEdit {{
+    background: {theme.bg_surface};
+    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border-radius: {radius}px;
+    padding: 0 {Metrics.M}px;
+    selection-background-color: {theme.accent_pressed};
+}}
+QLineEdit:focus {{ border-color: {theme.accent}; }}
+QLineEdit[invalid="true"] {{ border-color: {theme.warning}; }}
+QPushButton[role="primary"] {{
+    border: none;
+    border-radius: {radius}px;
+    color: {theme.text_primary};
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {theme.accent}, stop:1 {theme.violet});
+}}
+QPushButton[role="primary"]:hover {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {theme.accent_hover}, stop:1 {theme.violet});
+}}
+QPushButton[role="primary"]:pressed {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {theme.accent_pressed}, stop:1 {theme.violet});
+}}
+QPushButton[role="primary"]:focus {{
+    border: {Metrics.FOCUS_W}px solid {theme.text_primary};
+}}
 QToolTip {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};
