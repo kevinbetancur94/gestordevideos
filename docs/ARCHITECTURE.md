@@ -328,7 +328,10 @@ y los mensajes del registro siguen escritos en `core/`.
 | API falsa y snapshot de OpenAPI (29/11) | **Verificado** con pruebas en Linux |
 | Archivo cortado sin duración conocida (28/11) | Detectado en mp4 con yt-dlp y servidor local en Linux; **sin validar** en Windows |
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
-| Banco A, resto de URLs 1-11 | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |
+| `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7542485`) | **Verificado**: 221 pruebas, 3 omitidas |
+| Banco A: A2, A3, A4, A5 y A7 (29/11, Windows, descarga) | Completadas según la herramienta (1080p, 528p, 1080p, 750p, 2160p); reproducción **sin comprobar** |
+| Banco A: A1 (`network`) y A6 (`forbidden_referer`) (29/11, Windows) | **Fallan**; causa sin determinar |
+| Banco A: A8 a A11 (29/11) | Pendiente de resultado |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |
 | Banco B, filas sniffer (`--list-extractors`, 28/11) | **Verificado**: yt-dlp 2026.11.23 tiene extractor Beeg, Chaturbate y Stripchat |
