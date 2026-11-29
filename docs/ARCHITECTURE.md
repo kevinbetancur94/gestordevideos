@@ -268,6 +268,7 @@ y los mensajes del registro siguen escritos en `core/`.
 | CLI con yt-dlp 2026.11.23 (paquete de PyPI) y servidor local (28/11, Linux, ffmpeg 6.1.1) | Probados MP4, HLS, HLS AES-128, DASH, audio MP3, duplicados, segmento ausente, cerrojo, Ctrl+C y SIGTERM; **sin validar** en Windows ni con el binario oficial |
 | Reanudación desde el parcial vía CLI | **Sin validar**: el servidor de prueba no admite rangos |
 | API real (29/11): HLS con yt-dlp real y servidor local, eventos y rechazos | **Verificado** en Linux; **sin validar** en Windows |
+| `scripts/check.py` con Python 3.12, 3.13 y 3.14 (29/11) | **Verificado** en Linux: 179 pruebas; **sin validar** en Windows |
 | API falsa y snapshot de OpenAPI (29/11) | **Verificado** con pruebas en Linux |
 | Archivo cortado sin duración conocida (28/11) | Detectado en mp4 con yt-dlp y servidor local en Linux; **sin validar** en Windows |
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
@@ -290,6 +291,7 @@ python scripts/check.py
 python -m cli comprobar
 python tools/probar_banco.py docs/banco-a.txt --descargar downloads/banco-a
 python tools/probar_banco.py docs/banco-urls.txt
+python -m app
 ```
 
 El banco B solo simula; las filas `sniffer` quedan para la Fase 2.

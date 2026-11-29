@@ -11,6 +11,24 @@ línea de comandos (Fase 1), API local (2.0) y la ventana todavía sin funciones
 - El binario oficial de yt-dlp; `python -m cli comprobar` indica dónde ponerlo
 - `deno`, que algunos extractores (YouTube entre ellos) necesitan
 
+## Instalación en Windows (PowerShell)
+
+```
+git clone -b fase-2 https://github.com/kevinbetancur94/gestordevideos
+cd gestordevideos
+py -m venv .venv
+Set-ExecutionPolicy -Scope Process RemoteSigned
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+winget install ffmpeg
+winget install DenoLand.Deno
+$bin = "$env:LOCALAPPDATA\descargador\bin"
+New-Item -ItemType Directory -Force $bin
+curl.exe -L -o "$bin\yt-dlp.exe" https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+```
+
+Tras instalar ffmpeg o deno, abre otra terminal y vuelve a activar el entorno.
+
 ## Uso
 
 ```

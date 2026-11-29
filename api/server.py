@@ -42,9 +42,12 @@ def _error(status: int, code: ErrorCode, detail: str) -> JSONResponse:
 
 def _routes(backend: Backend) -> APIRouter:
     statuses = (401, 403, 404, 409, 422, 501)
-    api = APIRouter(
-        prefix=API_PREFIX, responses={s: {"model": ApiError} for s in statuses}
-    )
+    responses: dict[int | str, dict[str, object]] = {
+        s: {"model": ApiError} for s in statuses
+    }
+    # Python 3.13 renombró la frase del 422; fijarla mantiene el esquema estable.
+    responses[422]["description"] = "Unprocessable Entity"
+    api = APIRouter(prefix=API_PREFIX, responses=responses)
 
     @api.get("/health")
     def health() -> Health:
