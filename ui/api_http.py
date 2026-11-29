@@ -148,6 +148,8 @@ class Transport(QObject):
         self._http = httpx.Client(
             base_url=config.base_url + API_PREFIX,
             headers={AUTH_HEADER: config.token, "Origin": CLIENT_ORIGIN},
+            # Sin los proxies del sistema: la API es local y el token no debe salir.
+            trust_env=False,
         )
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(WORKERS)

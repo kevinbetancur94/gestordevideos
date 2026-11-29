@@ -187,6 +187,8 @@ Hecho: `ui/api_http.py`, `ui/api_client.py` y `ui/api_events.py`. Pruebas en
   avisa con `connected` en cada reconexión para volver a pedir la lista.
 - La cookie de `RequestContext` se envía en claro (`context_body`):
   `model_dump` la enmascara.
+- El cliente ignora los proxies del sistema (`trust_env=False`): con uno
+  configurado, las peticiones locales y el token salían hacia él.
 - Sin validar: Windows, y la caída y reconexión con un servidor que se apaga y
   vuelve (solo se probó el reintento con token erróneo).
 
