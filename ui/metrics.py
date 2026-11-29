@@ -34,3 +34,5 @@ class Metrics:
     REC_DOT, REC_MS = 8, 1200
     COMMAND_H = 44
     COMMAND_BUTTON_W = 112
+    CHIP_H = 32
+    LIST_PAGE = 50

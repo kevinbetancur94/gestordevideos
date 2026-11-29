@@ -68,6 +68,19 @@ QPushButton[role="primary"]:pressed {{
 QPushButton[role="primary"]:focus {{
     border: {Metrics.FOCUS_W}px solid {theme.text_primary};
 }}
+QScrollArea {{ background: transparent; border: none; }}
+QWidget#cardList {{ background: transparent; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
+QScrollBar::handle:vertical {{
+    background: {theme.border_strong};
+    border-radius: {Metrics.XS}px;
+    min-height: {Metrics.XXL}px;
+}}
+QScrollBar::handle:vertical:hover {{ background: {theme.text_muted}; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
+    background: transparent;
+}}
 QToolTip {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};

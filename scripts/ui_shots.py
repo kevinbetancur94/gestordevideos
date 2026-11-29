@@ -6,6 +6,7 @@ QT_SCALE_FACTOR=2 python scripts/ui_shots.py
 import os
 import sys
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -13,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from card_samples import STATES, failed  # noqa: E402
+from card_samples import STATES, download, failed  # noqa: E402
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
@@ -23,9 +24,10 @@ from PySide6.QtWidgets import (  # noqa: E402
 )
 
 from core.api_schema import Download  # noqa: E402
-from core.contracts import ErrorCode  # noqa: E402
+from core.contracts import ErrorCode, JobState  # noqa: E402
 from ui import fonts, shell  # noqa: E402
 from ui.anim import AnimationClock  # noqa: E402
+from ui.state import Filter  # noqa: E402
 from ui.widgets.download_card import DownloadCard  # noqa: E402
 
 NAMES = ("descargas", "capturar", "historial", "ajustes")
@@ -55,6 +57,27 @@ def cards(path: Path, items: list[Download], width: int) -> None:
     board.close()
 
 
+def listing() -> list[Download]:
+    """Una lista variada para la vista Descargas, la más reciente primero."""
+    base = [
+        download("a", title="Paseo por la montaña"),
+        download("b", state=JobState.PROCESSING, title="Concierto en vivo 2026"),
+        download(
+            "c", state=JobState.QUEUED, progress=None, title="Documental de volcanes"
+        ),
+        download("d", state=JobState.QUEUED, paused=True, title="Entrevista completa"),
+        failed(ErrorCode.LOGIN_REQUIRED, "e"),
+        failed(ErrorCode.DISK_FULL, "f"),
+        download(
+            "g", state=JobState.COMPLETED, progress=None, title="Receta de arepas"
+        ),
+    ]
+    return [
+        item.model_copy(update={"created_at": item.created_at + timedelta(minutes=n)})
+        for n, item in enumerate(reversed(base))
+    ]
+
+
 def main() -> int:
     app = QApplication([])
     fonts.load()
@@ -81,6 +104,15 @@ def main() -> int:
         window.status.update_values(0, 0, 3, 3 * 10**9, "2026.11.23")
         window.sidebar.buttons[2].setFocus()
         shot("2a-minimo-poco-espacio-insignia-foco", 1024, 640)
+        window.model.load(listing())
+        window.sidebar.select(0)
+        shot("2b-descargas-lista", 1280, 800)
+        shot("2b-descargas-lista-minimo", 1024, 640)
+        window.downloads.chips.chips[Filter.FAILED].click()
+        shot("2b-descargas-fallidas", 1280, 800)
+        window.downloads.bar.field.setText("esto no es una url")
+        window.downloads.chips.chips[Filter.ALL].click()
+        shot("2b-descargas-url-invalida", 1280, 800)
     errors = [failed(code) for code in ErrorCode]
     for width in (588, 800):
         cards(out / f"2b-tarjetas-{width}.png", list(STATES.values()), width)

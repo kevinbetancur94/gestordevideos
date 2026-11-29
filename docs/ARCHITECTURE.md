@@ -307,6 +307,27 @@ Hecho: `ui/urls.py` (extraer y validar URLs), `ui/widgets/command_bar.py` y
   fija el color del texto y no se ha medido el contraste. Revisar en capturas.
 - Sin hacer: el diálogo de pegado masivo con duplicados marcados.
 
+### Implementación (Fase 2b, paso 5, 29/11/2026): vista Descargas
+
+Hecho: `ui/views/downloads.py`, `ui/widgets/filter_chips.py`, la vista dentro
+de `ui/shell.py` (con su `DownloadListModel`) y `tests/test_ui_downloads.py`.
+Capturas nuevas en `docs/ui-shots/2b-descargas-*.png` (**pendientes de que Kev
+las revise**).
+
+- La vista solo muestra y avisa: emite `analyze`, `bulk` y `action(id, acción)`.
+  Nada llama aún a la API; eso lo hará un controlador en el paso siguiente.
+- Las tarjetas se reutilizan: solo se crean las que faltan y se quitan las que
+  sobran. Con más de 50 en el filtro, «Ver más» suma otras 50.
+- Teclado: Espacio pausa o reanuda la tarjeta enfocada, Supr la cancela y
+  Ctrl+L enfoca la barra de comando. Si el foco está en un botón de la tarjeta,
+  Espacio lo pulsa, como siempre.
+- Orden: lo más reciente primero (el anexo no fija uno).
+- QSS nuevo: el área de la lista y la barra de desplazamiento toman el tema;
+  sin él, Qt pintaba el gris claro por defecto detrás de las tarjetas.
+- Sin hacer: diálogo de pegado masivo, confirmación al cancelar, barra de estado
+  alimentada por el modelo, toasts y panel de análisis. Las capturas no muestran
+  el sparkline porque el modelo solo tiene una muestra de velocidad.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

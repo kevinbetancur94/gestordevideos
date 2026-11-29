@@ -16,6 +16,7 @@ from ui import qss, theme
 from ui.anim import AnimationClock
 from ui.fonts import ASSETS, text
 from ui.metrics import Metrics
+from ui.state import DownloadListModel
 from ui.views.capture import CaptureView
 from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
@@ -52,9 +53,11 @@ class Shell(QMainWindow):
         self.setWindowIcon(QIcon(str(ASSETS / "app-icon-neutral.svg")))
         self.setMinimumSize(Metrics.MIN_W, Metrics.MIN_H)
 
+        self.model = DownloadListModel(self)
         self.sidebar = Sidebar()
         self.views = QStackedWidget()
-        for view in (DownloadsView(), CaptureView(), HistoryView(), SettingsView()):
+        self.downloads = DownloadsView(self.model, self.clock)
+        for view in (self.downloads, CaptureView(), HistoryView(), SettingsView()):
             self.views.addWidget(view)
         self.status = StatusBar()
 
