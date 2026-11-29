@@ -227,3 +227,50 @@ UI_STATE_FAILED = "Fallida"
 UI_STATE_CANCELED = "Cancelada"
 UI_STATE_PAUSED = "Pausada"
 UI_STATE_LIVE = "En vivo"
+
+# Tarjeta de descarga
+UI_CARD_RESOLVING = "Analizando…"
+UI_CARD_QUEUED = "En cola"
+UI_CARD_PAUSED = "En pausa. Aquí te espero."
+UI_CARD_PROCESSING = "Procesando"
+UI_CARD_CANCELED = "Cancelada"
+UI_CARD_COMPLETED = "Completada"
+UI_CARD_NAME = "{title}: {state}"
+UI_PERCENT = "{value:.0f}%"
+UI_ETA = "ETA {time}"
+UI_STOP = "Detener"
+UI_ACTION_PAUSE = "Pausar"
+UI_ACTION_RESUME = "Reanudar"
+UI_ACTION_CANCEL = "Cancelar"
+UI_ACTION_OPEN_FOLDER = "Abrir carpeta"
+UI_ACTION_PLAY = "Reproducir"
+UI_ACTION_RETRY = "Reintentar"
+UI_ACTION_DISMISS = "Descartar"
+UI_ACTION_IMPORT_COOKIES = "Importar cookies"
+UI_ACTION_LOGIN_IN_CAPTURE = "Iniciar sesión en Capturar"
+UI_ACTION_EDIT_HEADERS = "Reintentar editando headers"
+UI_ACTION_RERESOLVE = "Re-resolver y reintentar"
+UI_ACTION_SHOW_INSTRUCTIONS = "Ver instrucciones"
+UI_ACTION_CHANGE_FOLDER = "Cambiar carpeta"
+UI_ACTION_UPDATE_YTDLP = "Actualizar yt-dlp"
+UI_ACTION_KEEP_PARTIAL = "Conservar parcial"
+
+# Errores en la tarjeta: una línea corta, sin chistes ni opciones de la CLI.
+UI_ERRORS: dict[ErrorCode, str] = {
+    ErrorCode.GEO_BLOCKED: "No está disponible en tu país.",
+    ErrorCode.LOGIN_REQUIRED: "Este video pide inicio de sesión.",
+    ErrorCode.DRM: "Protegido con DRM: no se puede descargar.",
+    ErrorCode.FORBIDDEN_REFERER: "El servidor rechazó la petición (403).",
+    ErrorCode.TOKEN_EXPIRED: "El enlace caducó.",
+    ErrorCode.TIMEOUT: "El servidor tardó demasiado.",
+    ErrorCode.DISK_FULL: "No hay espacio suficiente en el disco.",
+    ErrorCode.EXTRACTOR_OUTDATED: "yt-dlp no pudo leer la página.",
+    ErrorCode.FFMPEG_MISSING: "Falta ffmpeg o ffprobe.",
+    ErrorCode.INTEGRITY_FAILED: "El archivo no pasó la verificación.",
+    ErrorCode.YTDLP_MISSING: "No se encontró yt-dlp.",
+    ErrorCode.JS_RUNTIME_MISSING: "Este sitio necesita deno.",
+    ErrorCode.UNSUPPORTED_URL: "No se puede descargar esta URL.",
+    ErrorCode.BLOCKED_ADDRESS: "La URL apunta a una red privada.",
+    ErrorCode.NETWORK: "Fallo de red. Revisa la conexión.",
+    ErrorCode.UNKNOWN: "Fallo no reconocido. Revisa el registro.",
+}

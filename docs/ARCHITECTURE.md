@@ -207,6 +207,24 @@ modelo (`ui/state.py`) y la tarjeta, que los usarán.
 - Sin validar: el aspecto. Las pruebas comprueban colores y geometría, no el
   diseño; hay que revisarlo en las capturas de la tarjeta.
 
+### Implementación (Fase 2b, paso 3, 29/11/2026): modelo y tarjeta
+
+Hecho: `ui/state.py`, `ui/widgets/download_card.py`, `error_actions.py` y
+`card_parts.py`, más `ui/formatting.py`. **Pendiente de que Kev revise las
+capturas** `docs/ui-shots/2b-*.png`. La vista Descargas aún no los usa.
+
+- El modelo agrupa el progreso: avisa como mucho 4 veces por segundo y por
+  descarga. El requisito de repintados con 20 descargas está sin medir.
+- La tarjeta no lleva `StatusPill`: el estado va como texto en la fila 4, para
+  respetar las filas del anexo §8.
+- Miniatura: solo el hueco; imagen y modo discreto en la 2d.
+- Acciones que el anexo no fijaba: reintentar para red, tiempo agotado y fallo
+  desconocido; ver instrucciones si falta yt-dlp o deno; solo descartar para
+  país no disponible, URL no válida o red privada.
+- "Actualizar yt-dlp" no tiene endpoint en el contrato y "Conservar parcial"
+  tampoco: se decide al conectar las acciones.
+- Textos de error propios (`UI_ERRORS`): los de la CLI citan opciones de la CLI.
+
 ## 6. yt-dlp
 
 Binario oficial en el directorio de datos, invocado con lista de argumentos.
@@ -305,6 +323,8 @@ y los mensajes del registro siguen escritos en `core/`.
 | Reanudación desde el parcial vía CLI | **Sin validar**: el servidor de prueba no admite rangos |
 | API real (29/11): HLS con yt-dlp real y servidor local, eventos y rechazos | **Verificado** en Linux; **sin validar** en Windows |
 | `scripts/check.py` con Python 3.12, 3.13 y 3.14 (29/11) | **Verificado** en Linux: 179 pruebas; **sin validar** en Windows |
+| `scripts/check.py` en el PC de Kev (29/11, Windows, commit `09fba1e`) | **Verificado**: 202 pruebas, 3 omitidas |
+| `python -m cli comprobar` (29/11, Windows) | **Verificado**: yt-dlp 2026.11.23, ffmpeg y ffprobe 9.1, deno 2.9.8 |
 | API falsa y snapshot de OpenAPI (29/11) | **Verificado** con pruebas en Linux |
 | Archivo cortado sin duración conocida (28/11) | Detectado en mp4 con yt-dlp y servidor local en Linux; **sin validar** en Windows |
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |

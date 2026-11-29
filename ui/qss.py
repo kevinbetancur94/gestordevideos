@@ -17,6 +17,30 @@ QWidget#statusBar {{
     background: {theme.bg_surface};
     border-top: 1px solid {theme.border};
 }}
+QFrame#downloadCard {{
+    background: {theme.bg_surface};
+    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border-radius: {Metrics.RADIUS_CARD}px;
+}}
+QFrame#downloadCard:focus {{ border-color: {theme.accent}; }}
+QLabel[role="chip"] {{
+    background: {theme.bg_elevated};
+    color: {theme.text_secondary};
+    border-radius: {Metrics.XS}px;
+    padding: 0 {Metrics.S}px;
+}}
+QToolButton[role="action"], QPushButton[role="action"] {{
+    background: {theme.bg_elevated};
+    border: {Metrics.FOCUS_W}px solid {theme.bg_elevated};
+    border-radius: {Metrics.XS}px;
+}}
+QPushButton[role="action"] {{ padding: 0 {Metrics.XS}px; }}
+QToolButton[role="action"]:hover, QPushButton[role="action"]:hover {{
+    border-color: {theme.border_strong};
+}}
+QToolButton[role="action"]:focus, QPushButton[role="action"]:focus {{
+    border-color: {theme.accent};
+}}
 QToolTip {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};

@@ -3,6 +3,7 @@
 from PySide6.QtCore import QElapsedTimer, QObject, QTimer
 from PySide6.QtGui import QHideEvent, QShowEvent
 from PySide6.QtWidgets import QWidget
+from shiboken6 import isValid
 
 from ui.metrics import Metrics
 
@@ -76,7 +77,9 @@ class AnimationClock(QObject):
     def _forget(self, key: int) -> None:
         self._tracked.discard(key)
         self._widgets.pop(key, None)
-        self._update()
+        # Al cerrar, el reloj puede destruirse antes que los widgets.
+        if isValid(self) and isValid(self._timer):
+            self._update()
 
     def _update(self) -> None:
         wanted = bool(self._widgets) and not self._paused

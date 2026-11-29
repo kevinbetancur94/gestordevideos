@@ -4,17 +4,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 import strings
+from ui import formatting
 from ui.fonts import mono
 from ui.metrics import Metrics
 
 LOW_SPACE_BYTES = 5 * 10**9
-
-
-def _scaled(value: float, units: tuple[str, ...]) -> tuple[float, str]:
-    index = 0
-    while value >= 1000 and index < len(units) - 1:
-        value, index = value / 1000, index + 1
-    return value, units[index]
 
 
 class StatusBar(QWidget):
@@ -46,14 +40,11 @@ class StatusBar(QWidget):
         ytdlp_version: str | None = None,
     ) -> None:
         """Lo que aún no se conoce se muestra con un guion."""
-        value, unit = _scaled(speed_bps, ("B", "KB", "MB", "GB"))
-        speed = strings.UI_SPEED if unit != "B" else strings.UI_SPEED_BYTES
-        self.speed.setText(speed.format(value=value, unit=unit))
+        self.speed.setText(formatting.speed(speed_bps))
         self.active.setText(strings.UI_STATUS_ACTIVE.format(active=active, limit=limit))
         size = strings.UI_STATUS_UNKNOWN
         if free_bytes is not None:
-            value, unit = _scaled(free_bytes, ("B", "KB", "MB", "GB", "TB"))
-            size = strings.UI_SIZE.format(value=value, unit=unit)
+            size = formatting.size(free_bytes)
         self.free.setText(strings.UI_STATUS_FREE.format(size=size))
         low = free_bytes is not None and free_bytes < self.low_space_bytes
         self.free.setProperty("level", "warning" if low else "")
