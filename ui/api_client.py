@@ -1,0 +1,258 @@
+"""Cliente de la API local: una operación por endpoint del contrato.
+
+Solo implementa `core.api_schema`; todas las operaciones vuelven de inmediato y
+llaman a `on_ok` / `on_error` en el hilo de la interfaz (ver `ui/api_http.py`).
+Los eventos en vivo están en `ui/api_events.py`.
+"""
+
+from typing import Any
+
+from pydantic import TypeAdapter
+
+from core.api_schema import (
+    Candidate,
+    CandidateIn,
+    CookieDomain,
+    CreateResult,
+    Download,
+    DownloadList,
+    Health,
+    Settings,
+)
+from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
+from ui.api_http import (
+    SLOW_TIMEOUT_S,
+    TEXT,
+    ApiConfig,
+    ApiFailure,
+    OnError,
+    OnOk,
+    Transport,
+    context_body,
+    spec_body,
+)
+
+__all__ = ["ApiClient", "ApiConfig", "ApiFailure"]
+
+
+def _adapter(kind: Any) -> TypeAdapter[Any]:
+    return TypeAdapter(kind)
+
+
+_HEALTH = _adapter(Health)
+_MEDIA = _adapter(MediaInfo)
+_CREATE = _adapter(CreateResult)
+_DOWNLOAD = _adapter(Download)
+_LIST = _adapter(DownloadList)
+_SETTINGS = _adapter(Settings)
+_COOKIES = _adapter(list[CookieDomain])
+_CANDIDATES = _adapter(list[Candidate])
+_CANDIDATE = _adapter(Candidate)
+
+
+class ApiClient(Transport):
+    """Un método por operación del contrato."""
+
+    def _act(
+        self, id: str, verb: str, on_ok: OnOk | None, on_error: OnError | None
+    ) -> None:
+        self._send("POST", f"/downloads/{id}/{verb}", _DOWNLOAD, on_ok, on_error)
+
+    # Salud y análisis
+    def health(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`Health`."""
+        self._send("GET", "/health", _HEALTH, on_ok, on_error)
+
+    def analyze(
+        self,
+        url: str,
+        context: RequestContext,
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+    ) -> None:
+        """`MediaInfo` de una URL."""
+        body = {"url": url, "context": context_body(context)}
+        self._send(
+            "POST",
+            "/analyze",
+            _MEDIA,
+            on_ok,
+            on_error,
+            body=body,
+            timeout=SLOW_TIMEOUT_S,
+        )
+
+    # Descargas
+    def create(
+        self,
+        specs: list[DownloadSpec],
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+    ) -> None:
+        """`CreateResult`: altas y URLs omitidas por duplicado."""
+        body = {"items": [spec_body(spec) for spec in specs]}
+        self._send("POST", "/downloads", _CREATE, on_ok, on_error, body=body)
+
+    def downloads(
+        self,
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+        state: JobState | None = None,
+        limit: int = 500,
+    ) -> None:
+        """`DownloadList` de la cola y los recientes."""
+        params: dict[str, Any] = {"limit": limit}
+        if state is not None:
+            params["state"] = state.value
+        self._send("GET", "/downloads", _LIST, on_ok, on_error, params=params)
+
+    def pause(
+        self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Pausa una descarga."""
+        self._act(id, "pause", on_ok, on_error)
+
+    def resume(
+        self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Reanuda una descarga."""
+        self._act(id, "resume", on_ok, on_error)
+
+    def retry(
+        self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Vuelve a encolar una fallida o cancelada."""
+        self._act(id, "retry", on_ok, on_error)
+
+    def dismiss(
+        self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Descarta una fallida: deja de mostrarse en Descargas."""
+        self._act(id, "dismiss", on_ok, on_error)
+
+    def stop(
+        self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Detiene un directo conservando lo grabado."""
+        self._act(id, "stop", on_ok, on_error)
+
+    def cancel(
+        self,
+        id: str,
+        on_ok: OnOk | None = None,
+        on_error: OnError | None = None,
+        delete_part: bool = False,
+    ) -> None:
+        """Cancela; el parcial se conserva salvo `delete_part`."""
+        self._send(
+            "POST",
+            f"/downloads/{id}/cancel",
+            _DOWNLOAD,
+            on_ok,
+            on_error,
+            params={"delete_part": delete_part},
+        )
+
+    def log(self, id: str, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """Registro de la descarga, con secretos redactados."""
+        self._send("GET", f"/downloads/{id}/log", TEXT, on_ok, on_error)
+
+    # Historial
+    def history(
+        self,
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+        q: str = "",
+        state: JobState | None = None,
+        site: str | None = None,
+        sort: str = "-created_at",
+        offset: int = 0,
+        limit: int = 100,
+    ) -> None:
+        """Una página del historial."""
+        params: dict[str, Any] = {
+            "q": q,
+            "sort": sort,
+            "offset": offset,
+            "limit": limit,
+        }
+        if state is not None:
+            params["state"] = state.value
+        if site:
+            params["site"] = site
+        self._send("GET", "/history", _LIST, on_ok, on_error, params=params)
+
+    def delete_history(
+        self,
+        id: str,
+        on_ok: OnOk | None = None,
+        on_error: OnError | None = None,
+        delete_file: bool = False,
+    ) -> None:
+        """Quita una entrada; con `delete_file` borra también el archivo."""
+        self._send(
+            "DELETE",
+            f"/history/{id}",
+            None,
+            on_ok,
+            on_error,
+            params={"delete_file": delete_file},
+        )
+
+    # Ajustes y cookies
+    def settings(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`Settings` vigentes."""
+        self._send("GET", "/settings", _SETTINGS, on_ok, on_error)
+
+    def save_settings(
+        self, settings: Settings, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """Guarda y devuelve los ajustes."""
+        body = settings.model_dump(mode="json")
+        self._send("PUT", "/settings", _SETTINGS, on_ok, on_error, body=body)
+
+    def reset_settings(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """Vuelve a los valores por defecto."""
+        self._send("POST", "/settings/reset", _SETTINGS, on_ok, on_error)
+
+    def cookies(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """Dominios con sesión (nunca los valores)."""
+        self._send("GET", "/cookies", _COOKIES, on_ok, on_error)
+
+    def import_cookies(
+        self, content: str, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """Importa un cookies.txt y devuelve los dominios resultantes."""
+        body = {"content": content}
+        self._send("POST", "/cookies/import", _COOKIES, on_ok, on_error, body=body)
+
+    def delete_cookies(
+        self, domain: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Borra las cookies de un dominio."""
+        self._send("DELETE", f"/cookies/{domain}", None, on_ok, on_error)
+
+    # Sniffer
+    def candidates(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """Candidatos vigentes."""
+        self._send("GET", "/candidates", _CANDIDATES, on_ok, on_error)
+
+    def add_candidate(
+        self, candidate: CandidateIn, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """Registra media vista por el navegador embebido."""
+        body = candidate.model_dump(mode="json")
+        body["context"] = context_body(candidate.context)
+        self._send("POST", "/candidates", _CANDIDATE, on_ok, on_error, body=body)
+
+    def clear_candidates(
+        self, on_ok: OnOk | None = None, on_error: OnError | None = None
+    ) -> None:
+        """Descarta todos los candidatos."""
+        self._send("DELETE", "/candidates", None, on_ok, on_error)
+
+    def download_candidate(
+        self, id: str, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """Descarga un candidato con sus cabeceras y cookies."""
+        self._send("POST", f"/candidates/{id}/download", _DOWNLOAD, on_ok, on_error)

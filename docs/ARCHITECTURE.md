@@ -171,6 +171,25 @@ barra de estado y las cuatro vistas vacías. Capturas en `docs/ui-shots/`
   chips se añaden cuando existan (2b).
 - Sin validar en Windows ni en una pantalla real.
 
+### Implementación (Fase 2b, paso 1, 29/11/2026): cliente de la API
+
+Hecho: `ui/api_http.py`, `ui/api_client.py` y `ui/api_events.py`. Pruebas en
+`tests/test_ui_api.py`, contra la API falsa servida por uvicorn en un hilo.
+
+- El anexo §4 prevé un solo `api_client.py`; se dividió por el límite de 300
+  líneas: transporte (`api_http.py`), una operación por endpoint
+  (`api_client.py`) y WebSocket (`api_events.py`).
+- REST con httpx en un `QThreadPool` de 4 hilos; `on_ok` y `on_error` se llaman
+  siempre en el hilo de la interfaz. `analyze` espera hasta 120 s; el resto 20 s.
+- WebSocket con `QWebSocket`: el `Origin` se fija en el constructor y el token
+  va como cabecera de `QNetworkRequest`. Verificado: el `Guard` real lo acepta
+  y rechaza un token distinto. Reintenta con espera creciente (0,5 a 5 s) y
+  avisa con `connected` en cada reconexión para volver a pedir la lista.
+- La cookie de `RequestContext` se envía en claro (`context_body`):
+  `model_dump` la enmascara.
+- Sin validar: Windows, y la caída y reconexión con un servidor que se apaga y
+  vuelve (solo se probó el reintento con token erróneo).
+
 ## 6. yt-dlp
 
 Binario oficial en el directorio de datos, invocado con lista de argumentos.
