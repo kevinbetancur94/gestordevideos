@@ -340,7 +340,9 @@ y los mensajes del registro siguen escritos en `core/`.
 | Banco A: A2, A3, A4, A5 y A7 (29/11, Windows, descarga) | Completadas según la herramienta (1080p, 528p, 1080p, 750p, 2160p); reproducción **sin comprobar** |
 | Banco A: A1 (`network`) y A6 (`forbidden_referer`) (29/11, Windows) | **Fallan**: A1 da 404 (el enlace ya no existe); A6 da 403 también con `curl` |
 | Banco A: A8 (YouTube, 2160p) y A11 (archive.org, 720p) (29/11, Windows, descarga) | Completadas según la herramienta; reproducción **sin comprobar** |
-| Banco A: A9 (`login_required`) y A10 (`unknown`) (29/11, Windows) | **Fallan**: A9 exige sesión (yt-dlp); A10 fue la conversión a mp4, corregida y **pendiente de repetir** en Windows |
+| Banco A: A9 (`login_required`) y A10 (`unknown`) (29/11, Windows) | **Fallan**: A9 exige sesión (yt-dlp); A10 fue la conversión a mp4, corregida |
+| Banco A: A10 tras la corrección (29/11, Windows, commit `7e8b090`) | Completada según la herramienta: 2250p, 2965,2 MB |
+| `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7e8b090`) | **Verificado**: 224 pruebas, 3 omitidas |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp (29/11, Windows, solo simulación) | 7 correctas; **fallan** las líneas 7 (`extractor_outdated`) y 9 (`network`) de la herramienta |
 | Banco B, filas sniffer (`--list-extractors`, 28/11) | **Verificado**: yt-dlp 2026.11.23 tiene extractor Beeg, Chaturbate y Stripchat |
