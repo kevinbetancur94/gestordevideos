@@ -1,0 +1,121 @@
+"""API real sobre el núcleo, con motor simulado."""
+
+import shutil
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from test_api import HEADERS, TOKEN, V1, WS_HEADERS
+from test_queue import FakeEngine, clip  # noqa: F401  (clip es un fixture)
+
+from api.real import RealBackend
+from api.server import create_app
+from core.api_schema import ApiError, CreateResult, Download, DownloadList, Health
+from core.storage import config
+from core.storage.paths import Paths, try_lock
+
+pytestmark = pytest.mark.skipif(
+    not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="sin ffmpeg"
+)
+
+
+@pytest.fixture
+def paths(tmp_path: Path) -> Paths:
+    paths = Paths(tmp_path)
+    settings = config.default_settings()
+    settings.download_dir = str(tmp_path / "salida")
+    config.save(settings, paths.settings)
+    return paths
+
+
+@pytest.fixture
+def client(paths: Paths, clip: Path) -> Iterator[TestClient]:  # noqa: F811
+    backend = RealBackend(
+        paths,
+        lambda s, j: FakeEngine(clip),
+        resolver=lambda host: ["93.184.216.34"],
+        tick_s=0.02,
+    )
+    app = create_app(backend, TOKEN)
+    with TestClient(app, base_url="http://127.0.0.1", headers=HEADERS) as client:
+        yield client
+
+
+def wait(check: Callable[[], bool]) -> None:
+    deadline = time.monotonic() + 20
+    while not check():
+        assert time.monotonic() < deadline, "tiempo agotado"
+        time.sleep(0.02)
+
+
+def add(client: TestClient, url: str, **extra: object) -> CreateResult:
+    body = {"items": [{"url": url} | extra]}
+    response = client.post(f"{V1}/downloads", json=body)
+    assert response.status_code == 200, response.text
+    return CreateResult.model_validate(response.json())
+
+
+def state(client: TestClient, job: str) -> Download:
+    items = client.get(f"{V1}/history").json()
+    found = DownloadList.model_validate(items).items
+    return next(d for d in found if d.id == job)
+
+
+def test_download_events_history_and_delete(client: TestClient, paths: Paths) -> None:
+    Health.model_validate(client.get(f"{V1}/health").json())
+    with client.websocket_connect(f"{V1}/events", headers=WS_HEADERS) as socket:
+        job = add(client, "https://a.test/uno").created[0].id
+        states: list[str] = []
+        while not states or states[-1] != "completed":
+            event = socket.receive_json()
+            if event["type"] == "download":
+                states.append(event["download"]["state"])
+        assert {"queued", "downloading", "processing"} <= set(states)
+    done = state(client, job)
+    assert done.path and Path(done.path).exists()
+    assert add(client, "https://a.test/uno").skipped_urls
+    assert "analizando" in client.get(f"{V1}/downloads/{job}/log").text
+    assert client.post(f"{V1}/downloads/{job}/pause").status_code == 409
+    assert client.delete(f"{V1}/history/{job}?delete_file=true").status_code == 204
+    assert not Path(done.path).exists()
+    assert client.get(f"{V1}/downloads/{job}/log").status_code == 404
+
+
+def test_failure_persists_until_dismissed(client: TestClient) -> None:
+    job = add(client, "https://a.test/drm").created[0].id
+    wait(lambda: state(client, job).state == "failed")
+    error = state(client, job).error
+    assert error and error.code == "drm"
+    client.post(f"{V1}/downloads/{job}/dismiss")
+    assert client.get(f"{V1}/downloads").json()["total"] == 0
+    assert client.get(f"{V1}/history").json()["total"] == 1
+
+
+def test_invalid_url_adds_nothing(client: TestClient) -> None:
+    body = {"items": [{"url": "https://a.test/v"}, {"url": "ftp://x"}]}
+    response = client.post(f"{V1}/downloads", json=body)
+    assert response.status_code == 422
+    assert ApiError.model_validate(response.json()).code == "unsupported_url"
+    assert client.get(f"{V1}/history").json()["total"] == 0
+
+
+def test_settings_cookies_and_pending_sniffer(client: TestClient, paths: Paths) -> None:
+    settings = client.get(f"{V1}/settings").json()
+    changed = client.put(f"{V1}/settings", json=settings | {"max_concurrent": 5})
+    assert changed.status_code == 200
+    assert config.load(paths.settings).max_concurrent == 5
+    for bad in ({"filename_template": "../{titulo}"}, {"download_dir": "relativa"}):
+        assert client.put(f"{V1}/settings", json=settings | bad).status_code == 422
+    assert client.post(f"{V1}/settings/reset").json()["max_concurrent"] == 3
+    content = ".a.test\tTRUE\t/\tFALSE\t0\tsid\tSECRETO\n"
+    imported = client.post(f"{V1}/cookies/import", json={"content": content})
+    assert imported.json()[0]["domain"] == "a.test" and "SECRETO" not in imported.text
+    assert client.delete(f"{V1}/cookies/a.test").status_code == 204
+    assert client.get(f"{V1}/candidates").json() == []
+    assert client.post(f"{V1}/candidates/x/download").status_code == 501
+
+
+def test_server_owns_the_queue(client: TestClient, paths: Paths) -> None:
+    assert try_lock(paths.lock) is None

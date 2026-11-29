@@ -4,11 +4,8 @@
 un proceso puede tenerlo a la vez: de lo contrario pisaría descargas en marcha.
 """
 
-import sys
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
-from pathlib import Path
 from typing import NoReturn
 
 import typer
@@ -23,6 +20,7 @@ from core.queue.worker import ProgressSink, Worker
 from core.storage import config
 from core.storage.database import Database, JobRecord
 from core.storage.joblog import JobLog
+from core.storage.paths import Paths, try_lock, user_paths
 
 
 def fail(message: str, code: int = 1) -> NoReturn:
@@ -31,38 +29,9 @@ def fail(message: str, code: int = 1) -> NoReturn:
     raise typer.Exit(code)
 
 
-@dataclass(frozen=True)
-class Paths:
-    """Archivos de la aplicación dentro del directorio de configuración."""
-
-    base: Path
-
-    @property
-    def settings(self) -> Path:
-        """Ajustes en TOML."""
-        return self.base / "config.toml"
-
-    @property
-    def database(self) -> Path:
-        """Cola e historial."""
-        return self.base / "descargas.db"
-
-    @property
-    def cookies(self) -> Path:
-        """Jarra compartida."""
-        return self.base / "cookies.txt"
-
-    @property
-    def lock(self) -> Path:
-        """Cerrojo de la cola."""
-        return self.base / "cola.lock"
-
-
 def paths() -> Paths:
-    """Rutas del usuario; el directorio se crea privado."""
-    base = config.config_dir()
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return Paths(base)
+    """Rutas del usuario."""
+    return user_paths()
 
 
 def load_settings() -> Settings:
@@ -83,12 +52,12 @@ def cookie_jar() -> CookieJar:
 
 def job_log() -> JobLog:
     """Registros por descarga."""
-    return JobLog(paths().base / "registros")
+    return JobLog(paths().logs)
 
 
 def secret_store() -> SecretStore:
     """Secretos por descarga."""
-    return SecretStore(paths().base / "secretos")
+    return SecretStore(paths().secrets)
 
 
 @contextmanager
@@ -110,25 +79,6 @@ def engine(settings: Settings, jar: CookieJar) -> YtDlpEngine:
     )
 
 
-def _try_lock(path: Path) -> Callable[[], None] | None:
-    """Cerrojo exclusivo sin esperar; el sistema lo libera si el proceso muere."""
-    handle = path.open("a+b")
-    try:
-        if sys.platform == "win32":
-            import msvcrt
-
-            handle.seek(0)
-            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        handle.close()
-        return None
-    return handle.close  # cerrar libera el cerrojo en ambos sistemas
-
-
 @contextmanager
 def queue_manager(
     on_progress: ProgressSink = lambda job_id, progress: None,
@@ -136,7 +86,7 @@ def queue_manager(
 ) -> Iterator[QueueManager]:
     """Gestor de la cola, solo si ningún otro proceso lo tiene."""
     settings, jar = load_settings(), cookie_jar()
-    release = _try_lock(paths().lock)
+    release = try_lock(paths().lock)
     if release is None:
         fail(strings.BUSY)
     try:

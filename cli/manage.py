@@ -1,7 +1,6 @@
 """Control de la cola, historial, registros y apertura de archivos."""
 
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +12,7 @@ import typer
 import strings
 from cli import output, runtime
 from core.contracts import JobState
+from core.metadata.files import companion_files
 from core.queue.manager import QueueManager
 from core.storage.database import JobRecord
 
@@ -21,7 +21,6 @@ history_app = typer.Typer(no_args_is_help=True)
 
 _PLAYABLE = (".mp4", ".mkv", ".webm", ".m4a", ".mp3", ".opus", ".mov", ".ts",
              ".ogg", ".flac", ".wav", ".aac")  # fmt: skip
-_SUBTITLE = r"(\.[\w-]+)?\.(vtt|srt|ass|lrc)"
 _FINISHED = (JobState.FAILED, JobState.CANCELED)
 
 JobId = Annotated[str, typer.Argument(metavar="ID")]
@@ -111,23 +110,6 @@ def history(
     typer.echo(strings.TOTAL.format(shown=len(items), total=total))
 
 
-def job_files(job: JobRecord) -> list[Path]:
-    """El archivo final y sus acompañantes; nada con otro nombre."""
-    if not job.path:
-        return []
-    main = Path(job.path)
-    stem = main.name.removesuffix(main.suffix)
-    pattern = re.compile(re.escape(stem) + _SUBTITLE)
-    found = [main] if main.is_file() else []
-    if main.parent.is_dir():
-        found += [
-            path
-            for path in main.parent.iterdir()
-            if path.name == f"{stem}.info.json" or pattern.fullmatch(path.name)
-        ]
-    return found
-
-
 def _delete_files(job: JobRecord, manager: QueueManager) -> None:
     with_same_path = [
         other
@@ -135,7 +117,7 @@ def _delete_files(job: JobRecord, manager: QueueManager) -> None:
         if other.id != job.id and other.path == job.path
     ]
     if not with_same_path:  # otra entrada puede apuntar al mismo archivo
-        for path in job_files(job):
+        for path in companion_files(job.path):
             path.unlink(missing_ok=True)
     shutil.rmtree(manager.worker.work_dir(job), ignore_errors=True)
 

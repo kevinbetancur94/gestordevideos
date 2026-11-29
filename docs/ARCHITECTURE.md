@@ -13,8 +13,8 @@ ui/ (PySide6)   CLI (typer)   extensión
 ```
 
 `core/` no importa Qt. La GUI solo habla con la API y nunca importa el motor.
-En la Fase 1 la CLI (`cli/`) llama al núcleo directamente, porque la API se
-implementa en la 2.0.
+La CLI (`cli/`) llama al núcleo directamente; pasarla a la API está pendiente
+de decidir.
 Orden de resolución: yt-dlp → genérico/sniffer → error con `ErrorCode`.
 
 | Módulo | Responsabilidad |
@@ -130,6 +130,31 @@ Prefijo `/api/v1`. Los errores devuelven `ApiError`.
 | POST `/candidates/{id}/download` | | `Download` |
 | WS `/events` | | `ProgressEvent`, `DownloadEvent`, `RemovedEvent`, `CandidateEvent` |
 
+### Implementación (Fase 2.0, 29/11/2026)
+
+`api/` tiene una sola capa de rutas y autenticación (`server.py`, `security.py`)
+sobre un `Backend`: el real (`real.py`) o el falso (`tools/fake_backend.py`).
+Así ambos cumplen el mismo contrato por construcción. `python -m api` sirve la
+real; `python tools/fake_api.py --scenario all` la falsa. Token y puerto (8787)
+están en `api.json`, en la carpeta de configuración. El servidor es el dueño de
+la cola: mientras corre, la CLI solo puede consultar. El esquema generado se
+guarda en `docs/openapi.json` (`python -m api --openapi docs/openapi.json`).
+
+Detalles que el contrato congelado no fijaba (revísalos):
+
+- `sort` de `/history`: `created_at`, `title`, `site`, `size_bytes`,
+  `duration_s`; con `-` delante, descendente.
+- `GET /downloads` excluye las descartadas; `/history` las incluye.
+- `ErrorCode` no tiene códigos para 401, 403, 404 o 409: llegan como `unknown`
+  con el motivo en `detail`.
+- `/downloads/{id}/stop` responde 409 hasta la Fase 3 (directos).
+- Sin `core/sniffer` (2c), `/candidates` devuelve una lista vacía y añadir o
+  descargar un candidato responde 501.
+- `GET /settings` devuelve el proxy completo, con contraseña si la tiene, para
+  poder guardarlo de vuelta.
+- No hay endpoint para "Limpiar completadas": lo resolverá la interfaz.
+
+
 ## 6. yt-dlp
 
 Binario oficial en el directorio de datos, invocado con lista de argumentos.
@@ -226,6 +251,8 @@ y los mensajes del registro siguen escritos en `core/`.
 | `requirements.txt` y `scripts/check.py` (28/11) | **Verificado** en Linux, Python 3.12.3: ruff, mypy estricto y 144 pruebas |
 | CLI con yt-dlp 2026.11.23 (paquete de PyPI) y servidor local (28/11, Linux, ffmpeg 6.1.1) | Probados MP4, HLS, HLS AES-128, DASH, audio MP3, duplicados, segmento ausente, cerrojo, Ctrl+C y SIGTERM; **sin validar** en Windows ni con el binario oficial |
 | Reanudación desde el parcial vía CLI | **Sin validar**: el servidor de prueba no admite rangos |
+| API real (29/11): HLS con yt-dlp real y servidor local, eventos y rechazos | **Verificado** en Linux; **sin validar** en Windows |
+| API falsa y snapshot de OpenAPI (29/11) | **Verificado** con pruebas en Linux |
 | Archivo cortado sin duración conocida (28/11) | Detectado en mp4 con yt-dlp y servidor local en Linux; **sin validar** en Windows |
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
 | Banco A, resto de URLs 1-11 | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |

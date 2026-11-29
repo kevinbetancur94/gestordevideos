@@ -1,0 +1,283 @@
+"""Backend real sobre el núcleo. Es el único dueño de la cola mientras corre."""
+
+import logging
+import shutil
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
+from api import APP_VERSION
+from api.backend import ApiProblem, sort_and_page
+from api.events import EventHub
+from api.real_config import ConfigEndpoints
+from api.records import to_download
+from core.api_schema import (
+    CreateResult,
+    Download,
+    DownloadEvent,
+    DownloadList,
+    Health,
+    ProgressEvent,
+    RemovedEvent,
+    Settings,
+)
+from core.auth.cookies import CookieJar
+from core.auth.secrets import SecretStore
+from core.contracts import (
+    DownloadEngine,
+    DownloadSpec,
+    DuplicatePolicy,
+    ErrorCode,
+    JobState,
+    MediaInfo,
+    Progress,
+    RequestContext,
+)
+from core.engine.download import YtDlpEngine
+from core.engine.ytdlp import default_binary
+from core.metadata.files import companion_files
+from core.queue.manager import QueueManager
+from core.queue.urls import Resolver, check_public, normalize_url, system_resolver
+from core.queue.worker import Worker
+from core.storage import config
+from core.storage.database import Database, JobRecord
+from core.storage.joblog import JobLog
+from core.storage.observed import ObservedDatabase
+from core.storage.paths import Paths, try_lock
+from core.versions import tool_version
+
+ACTIVE = (JobState.RESOLVING, JobState.DOWNLOADING, JobState.PROCESSING)
+EngineFactory = Callable[[Settings, CookieJar], DownloadEngine]
+
+
+def default_engine(settings: Settings, jar: CookieJar) -> YtDlpEngine:
+    """Motor con la concurrencia y los reintentos configurados."""
+    return YtDlpEngine(
+        jar=jar,
+        fragments=settings.fragment_concurrency,
+        retries=settings.segment_retries,
+    )
+
+
+class RealBackend(ConfigEndpoints):
+    """Cola, historial, ajustes y cookies del usuario."""
+
+    def __init__(
+        self,
+        paths: Paths,
+        make_engine: EngineFactory = default_engine,
+        resolver: Resolver = system_resolver,
+        tick_s: float = 0.2,
+    ) -> None:
+        self.paths, self.make_engine, self.resolver = paths, make_engine, resolver
+        self.tick_s = tick_s
+        self.events = EventHub()
+        self._progress: dict[str, Progress] = {}
+        self._stopping = threading.Event()
+        self._release: Callable[[], None] | None = None
+
+    # --- ciclo de vida
+
+    def start(self) -> None:
+        """Toma el cerrojo de la cola y empieza a procesarla."""
+        settings = config.load(self.paths.settings)
+        release = try_lock(self.paths.lock)
+        if release is None:
+            raise RuntimeError("la cola ya la usa otro proceso")
+        self._release = release
+        self.jar = CookieJar(self.paths.cookies)
+        self.db: Database = ObservedDatabase(
+            self.paths.database, self._changed, self._removed
+        )
+        self.engine = self.make_engine(settings, self.jar)
+        self.log_store = JobLog(self.paths.logs)
+        self.worker = Worker(
+            self.db,
+            self.engine,
+            settings,
+            SecretStore(self.paths.secrets),
+            jar=self.jar,
+            resolve=self.resolver,
+            log=self.log_store,
+        )
+        self.queue = QueueManager(self.worker, on_progress=self._advanced)
+        ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+        binary = default_binary()
+        self._versions = {
+            "ytdlp_version": tool_version(
+                str(binary) if binary.is_file() else None, "--version"
+            ),
+            "ffmpeg_version": tool_version(ffmpeg, "-version"),
+            "ffprobe_version": tool_version(ffprobe, "-version"),
+            "js_runtime": tool_version(shutil.which("deno"), "--version"),
+        }
+        self._stopping.clear()
+        self._thread = threading.Thread(target=self._schedule, daemon=True)
+        self._thread.start()
+
+    def _schedule(self) -> None:
+        while not self._stopping.wait(self.tick_s):
+            try:
+                self.queue.tick()
+            except Exception:  # la cola no debe morir en silencio
+                logging.getLogger(__name__).exception("fallo al planificar")
+
+    def close(self) -> None:
+        """Lo activo vuelve a la cola, con sus parciales."""
+        if self._release is None:
+            return
+        self._stopping.set()
+        self._thread.join(timeout=10)
+        self.queue.shutdown()
+        self.db.close()
+        self._release()
+        self._release = None
+
+    # --- eventos
+
+    def _advanced(self, job_id: str, progress: Progress) -> None:
+        self._progress[job_id] = progress
+        self.events.publish(ProgressEvent(id=job_id, progress=progress))
+
+    def _changed(self, job: JobRecord) -> None:
+        if job.state not in ACTIVE:
+            self._progress.pop(job.id, None)
+        self.events.publish(DownloadEvent(download=self._view(job)))
+
+    def _removed(self, job_id: str) -> None:
+        self._progress.pop(job_id, None)
+        self.events.publish(RemovedEvent(id=job_id))
+
+    def _view(self, job: JobRecord) -> Download:
+        return to_download(job, self._progress.get(job.id))
+
+    def _get(self, job_id: str) -> Download:
+        return self._view(self.db.get(job_id))
+
+    def _require(self, job_id: str, *states: JobState) -> JobRecord:
+        job = self.db.get(job_id)
+        if job.state not in states:
+            raise ApiProblem(409, f"no se puede con estado {job.state}")
+        return job
+
+    # --- consultas
+
+    def health(self) -> Health:
+        """Versiones leídas al arrancar y espacio libre actual."""
+        folder = Path(self.worker.settings.download_dir)
+        existing = next(p for p in (folder, *folder.parents) if p.exists())
+        return Health(
+            app_version=APP_VERSION,
+            free_bytes=shutil.disk_usage(existing).free,
+            **self._versions,
+        )
+
+    def analyze(self, url: str, context: RequestContext) -> MediaInfo:
+        """Análisis previo con el proxy general si no se indica otro."""
+        settings = self.worker.settings
+        if context.proxy is None:
+            context = context.model_copy(update={"proxy": settings.proxy})
+        check_public(url, settings.allow_private_networks, self.resolver)
+        return self.engine.analyze(url, context)
+
+    def _all(
+        self, text: str = "", state: JobState | None = None, site: str | None = None
+    ) -> list[Download]:
+        items, _ = self.db.search(text, state, site, limit=-1)
+        return [self._view(job) for job in items]
+
+    def downloads(
+        self, state: JobState | None, offset: int, limit: int
+    ) -> DownloadList:
+        """Todo menos lo descartado, lo más reciente primero."""
+        items = [d for d in self._all(state=state) if not d.dismissed]
+        return DownloadList(items=items[offset : offset + limit], total=len(items))
+
+    def history(
+        self,
+        text: str,
+        state: JobState | None,
+        site: str | None,
+        sort: str,
+        offset: int,
+        limit: int,
+    ) -> DownloadList:
+        """Archivo completo."""
+        return sort_and_page(self._all(text, state, site), sort, offset, limit)
+
+    def log(self, job_id: str) -> str:
+        """Registro ya redactado."""
+        self.db.get(job_id)
+        return self.log_store.read(job_id)
+
+    # --- cambios en la cola
+
+    def create(self, items: list[DownloadSpec]) -> CreateResult:
+        """Si una URL no es válida no se añade ninguna."""
+        for spec in items:
+            normalize_url(spec.url)
+        default = DuplicatePolicy(self.worker.settings.duplicate_policy)
+        created, skipped = [], []
+        for spec in items:
+            if "duplicate_policy" not in spec.model_fields_set:
+                spec = spec.model_copy(update={"duplicate_policy": default})
+            job_id = self.queue.add(spec)
+            if job_id is None:
+                skipped.append(spec.url)
+            else:
+                created.append(self._get(job_id))
+        return CreateResult(created=created, skipped_urls=skipped)
+
+    def pause(self, job_id: str) -> Download:
+        """En cola o activa."""
+        self._require(job_id, JobState.QUEUED, *ACTIVE)
+        self.queue.pause(job_id)
+        return self._get(job_id)
+
+    def resume(self, job_id: str) -> Download:
+        """Quita la pausa."""
+        self._require(job_id, JobState.QUEUED)
+        self.queue.resume(job_id)
+        return self._get(job_id)
+
+    def cancel(self, job_id: str, delete_part: bool) -> Download:
+        """Con `delete_part` también sirve para limpiar una ya terminada mal."""
+        finished = (JobState.FAILED, JobState.CANCELED) if delete_part else ()
+        self._require(job_id, JobState.QUEUED, *ACTIVE, *finished)
+        self.queue.cancel(job_id, delete_part)
+        return self._get(job_id)
+
+    def retry(self, job_id: str) -> Download:
+        """Fallida o cancelada."""
+        self._require(job_id, JobState.FAILED, JobState.CANCELED)
+        self.queue.retry(job_id)
+        return self._get(job_id)
+
+    def dismiss(self, job_id: str) -> Download:
+        """Sigue en el historial, marcada."""
+        self._require(job_id, JobState.FAILED)
+        self.db.update(job_id, dismissed=True)
+        return self._get(job_id)
+
+    def stop(self, job_id: str) -> Download:
+        """Los directos se graban a partir de la Fase 3."""
+        self.db.get(job_id)
+        raise ApiProblem(
+            409, "la grabación de directos llega en la Fase 3",
+            ErrorCode.UNSUPPORTED_URL,
+        )  # fmt: skip
+
+    def delete_history(self, job_id: str, delete_file: bool) -> None:
+        """Nunca con la descarga en marcha."""
+        job = self.db.get(job_id)
+        if job.state in ACTIVE or self.queue.is_running(job_id):
+            raise ApiProblem(409, "la descarga está en marcha")
+        if delete_file:
+            others, _ = self.db.search(limit=-1)
+            if not any(o.id != job.id and o.path == job.path for o in others):
+                for path in companion_files(job.path):
+                    path.unlink(missing_ok=True)
+            shutil.rmtree(self.worker.work_dir(job), ignore_errors=True)
+        self.db.delete(job_id)
+        self.worker.secrets.delete(job_id)
+        self.log_store.delete(job_id)

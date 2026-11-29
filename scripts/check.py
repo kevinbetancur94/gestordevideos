@@ -6,9 +6,18 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LINTED = ["core", "cli", "strings.py", "tools", "tests", "scripts"]
-# El spike queda fuera de mypy mientras PySide6 no esté en requirements.txt.
-TYPED = ["core", "cli", "strings.py", "tools/probar_banco.py", "tests", "scripts"]
+LINTED = ["core", "cli", "api", "strings.py", "tools", "tests", "scripts"]
+# El spike de la Fase 0 queda fuera de mypy: es un script desechable.
+TYPED = [
+    "core",
+    "cli",
+    "api",
+    "strings.py",
+    "tools/probar_banco.py",
+    "tools/fake_api.py",
+    "tests",
+    "scripts",
+]
 STEPS = [
     ["ruff", "check", *LINTED],
     ["ruff", "format", "--check", *LINTED],

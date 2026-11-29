@@ -167,6 +167,11 @@ class QueueManager:
         self.db.set_state(job_id, JobState.QUEUED)
         self.db.update(job_id, attempts=0, paused=False)
 
+    def is_running(self, job_id: str) -> bool:
+        """Hay un hilo trabajando en ella."""
+        with self._lock:
+            return job_id in self._running
+
     def idle(self) -> bool:
         """Nada corriendo ni esperando turno."""
         with self._lock:

@@ -1,0 +1,224 @@
+"""Backend en memoria: mismo contrato que el real, sin red ni disco."""
+
+import threading
+import uuid
+from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
+
+from api import APP_VERSION
+from api.backend import ApiProblem, sort_and_page
+from api.events import EventHub
+from core.api_schema import (
+    CreateResult,
+    Download,
+    DownloadEvent,
+    DownloadList,
+    Health,
+    RemovedEvent,
+)
+from core.contracts import (
+    DownloadSpec,
+    ErrorCode,
+    JobState,
+    MediaInfo,
+    RequestContext,
+)
+from tools.fake_config import FakeConfig
+from tools.fake_scenarios import SCRIPTS, TOTAL_BYTES, media_info, pick
+from tools.fake_sim import ACTIVE, Job, Simulation
+
+
+class FakeBackend(Simulation, FakeConfig):
+    """Avanza con un hilo propio o a mano con `step` (para pruebas)."""
+
+    def __init__(
+        self, scenarios: Iterable[str] = (), rate_hz: float = 4, auto: bool = True
+    ) -> None:
+        # A más de 4 Hz (--stress) no se limita: es lo que se quiere probar.
+        self.events = EventHub(0.25 if rate_hz <= 4 else 0)
+        self.rate_hz, self.auto = rate_hz, auto
+        self.jobs: dict[str, Job] = {}
+        self._lock = threading.RLock()
+        self._stopping = threading.Event()
+        self._thread: threading.Thread | None = None
+        self.init_config()
+        for scenario in scenarios:
+            self._seed(scenario)
+
+    def _seed(self, scenario: str) -> None:
+        if scenario == "carga":
+            for number in range(20):
+                self._add(f"https://fake.test/lenta/{number}", "lenta")
+        else:
+            self._add(f"https://fake.test/{scenario}", scenario)
+
+    def start(self) -> None:
+        """Arranca el reloj."""
+        if not self.auto:
+            return
+        self._stopping.clear()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def close(self) -> None:
+        """Detiene el reloj."""
+        self._stopping.set()
+        if self._thread:
+            self._thread.join(timeout=5)
+
+    def _loop(self) -> None:
+        period = 1 / self.rate_hz
+        while not self._stopping.wait(period):
+            self.step(period)
+
+    # --- endpoints
+
+    def _add(self, url: str, scenario: str) -> Download:
+        script = SCRIPTS[scenario]
+        download = Download(
+            id=uuid.uuid4().hex,
+            url=url,
+            title=script.title,
+            site="fake.test",
+            state=JobState.QUEUED,
+            paused=False,
+            dismissed=False,
+            is_live=script.live,
+            quality="1080p",
+            path=None,
+            size_bytes=None if script.live else TOTAL_BYTES,
+            duration_s=None,
+            thumbnail_url=None,
+            error=None,
+            progress=None,
+            created_at=datetime.now(UTC) - timedelta(seconds=len(self.jobs) % 60),
+            finished_at=None,
+        )
+        self.jobs[download.id] = Job(download, scenario)
+        self.events.publish(DownloadEvent(download=download))
+        return download
+
+    def health(self) -> Health:
+        return Health(
+            app_version=APP_VERSION,
+            ytdlp_version="2026.11.23",
+            ffmpeg_version="ffmpeg version 7.0",
+            ffprobe_version="ffprobe version 7.0",
+            js_runtime="deno 2.0",
+            free_bytes=184_000_000_000,
+        )
+
+    def analyze(self, url: str, context: RequestContext) -> MediaInfo:
+        if not url.startswith(("http://", "https://")):
+            raise ApiProblem(422, "solo http o https", ErrorCode.UNSUPPORTED_URL)
+        return media_info(url, pick(url))
+
+    def create(self, items: list[DownloadSpec]) -> CreateResult:
+        for spec in items:
+            if not spec.url.startswith(("http://", "https://")):
+                raise ApiProblem(422, "solo http o https", ErrorCode.UNSUPPORTED_URL)
+        created, skipped = [], []
+        with self._lock:
+            for spec in items:
+                if any(j.download.url == spec.url for j in self.jobs.values()):
+                    skipped.append(spec.url)
+                else:
+                    created.append(self._add(spec.url, pick(spec.url)))
+        return CreateResult(created=created, skipped_urls=skipped)
+
+    def _job(self, job_id: str, *states: JobState) -> Job:
+        job = self.jobs[job_id]
+        if states and job.download.state not in states:
+            raise ApiProblem(409, f"no se puede con estado {job.download.state}")
+        return job
+
+    def downloads(
+        self, state: JobState | None, offset: int, limit: int
+    ) -> DownloadList:
+        items = self._list(state)
+        items = [d for d in items if not d.dismissed]
+        return DownloadList(items=items[offset : offset + limit], total=len(items))
+
+    def _list(self, state: JobState | None) -> list[Download]:
+        with self._lock:
+            items = [job.download for job in self.jobs.values()]
+        items.sort(key=lambda d: d.created_at, reverse=True)
+        return [d for d in items if state is None or d.state is state]
+
+    def history(
+        self,
+        text: str,
+        state: JobState | None,
+        site: str | None,
+        sort: str,
+        offset: int,
+        limit: int,
+    ) -> DownloadList:
+        needle = text.casefold()
+        items = [
+            d
+            for d in self._list(state)
+            if needle in f"{d.title} {d.url}".casefold() and site in (None, d.site)
+        ]
+        return sort_and_page(items, sort, offset, limit)
+
+    def pause(self, job_id: str) -> Download:
+        with self._lock:
+            job = self._job(job_id, JobState.QUEUED, *ACTIVE)
+            self._set(job, state=JobState.QUEUED, paused=True, progress=None)
+            return job.download
+
+    def resume(self, job_id: str) -> Download:
+        with self._lock:
+            job = self._job(job_id, JobState.QUEUED)
+            self._set(job, paused=False)
+            return job.download
+
+    def cancel(self, job_id: str, delete_part: bool) -> Download:
+        with self._lock:
+            finished = (JobState.FAILED, JobState.CANCELED) if delete_part else ()
+            job = self._job(job_id, JobState.QUEUED, *ACTIVE, *finished)
+            if job.download.state is not JobState.FAILED:
+                self._set(job, state=JobState.CANCELED, progress=None)
+            return job.download
+
+    def retry(self, job_id: str) -> Download:
+        with self._lock:
+            job = self._job(job_id, JobState.FAILED, JobState.CANCELED)
+            job.will_fail, job.done = False, 0.0
+            self._set(
+                job, state=JobState.QUEUED, error=None, paused=False, dismissed=False
+            )
+            return job.download
+
+    def dismiss(self, job_id: str) -> Download:
+        with self._lock:
+            job = self._job(job_id, JobState.FAILED)
+            self._set(job, dismissed=True)
+            return job.download
+
+    def stop(self, job_id: str) -> Download:
+        with self._lock:
+            job = self._job(job_id, JobState.DOWNLOADING)
+            if not job.download.is_live:
+                raise ApiProblem(409, "no es un directo")
+            self._complete(job)
+            return job.download
+
+    def log(self, job_id: str) -> str:
+        job = self.jobs[job_id]
+        return f"analizando\nescenario {job.scenario}\n"
+
+    def delete_history(self, job_id: str, delete_file: bool) -> None:
+        with self._lock:
+            if self.jobs[job_id].download.state in ACTIVE:
+                raise ApiProblem(409, "la descarga está en marcha")
+            del self.jobs[job_id]
+        self.events.publish(RemovedEvent(id=job_id))
+
+    def download_candidate(self, candidate_id: str) -> Download:
+        candidate = self.found[candidate_id]
+        if candidate.status != "valid":
+            raise ApiProblem(409, f"candidato {candidate.status}", ErrorCode.UNKNOWN)
+        with self._lock:
+            return self._add(candidate.url, "normal")

@@ -1,7 +1,6 @@
 """Diagnóstico del entorno (`comprobar`)."""
 
 import shutil
-import subprocess
 from pathlib import Path
 
 import typer
@@ -9,28 +8,16 @@ import typer
 import strings
 from cli import output, runtime
 from core.engine.ytdlp import default_binary
-
-
-def _version(path: str | None, flag: str) -> str | None:
-    if not path:
-        return None
-    try:
-        done = subprocess.run(
-            [path, flag], capture_output=True, encoding="utf-8", timeout=30
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    lines = done.stdout.strip().splitlines()
-    return lines[0][:80] if done.returncode == 0 and lines else None
+from core.versions import tool_version
 
 
 def doctor() -> None:
     """Estado del entorno; sale con 1 si falta algo imprescindible."""
     binary = default_binary()
-    ytdlp = _version(str(binary) if binary.is_file() else None, "--version")
-    found = {name: _version(shutil.which(name), "-version") for name in
+    ytdlp = tool_version(str(binary) if binary.is_file() else None, "--version")
+    found = {name: tool_version(shutil.which(name), "-version") for name in
              ("ffmpeg", "ffprobe")}  # fmt: skip
-    found["deno"] = _version(shutil.which("deno"), "--version")
+    found["deno"] = tool_version(shutil.which("deno"), "--version")
     if ytdlp:
         typer.echo(strings.D_FOUND.format(name="yt-dlp", value=ytdlp))
     else:

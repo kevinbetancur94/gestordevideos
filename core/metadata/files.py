@@ -32,6 +32,23 @@ def public_url(url: str) -> str:
     return _SECRET_PARAM.sub(r"\1***", url)
 
 
+def companion_files(main_path: str | None) -> list[Path]:
+    """El archivo final y sus acompañantes; nada con otro nombre."""
+    if not main_path:
+        return []
+    main = Path(main_path)
+    stem = main.name.removesuffix(main.suffix)
+    pattern = re.compile(re.escape(stem) + r"(\.[\w-]+)?\.(vtt|srt|ass|lrc)")
+    found = [main] if main.is_file() else []
+    if main.parent.is_dir():
+        found += [
+            path
+            for path in main.parent.iterdir()
+            if path.name == f"{stem}.info.json" or pattern.fullmatch(path.name)
+        ]
+    return found
+
+
 def place_files(files: Iterable[Path], stem: Path) -> list[Path]:
     """Renombra `media.*` como `stem.*`, conservando idioma y extensión."""
     stem.parent.mkdir(parents=True, exist_ok=True)

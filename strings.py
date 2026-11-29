@@ -188,3 +188,9 @@ LEGAL = (
     "con licencia que lo permita o con autorización, respetando los términos "
     "de cada sitio y la ley de derechos de autor."
 )
+
+# Servidor de la API local
+API_HELP = "Servidor de la API local, solo en 127.0.0.1."
+API_PORT = "Puerto; por defecto, el guardado en api.json."
+API_OPENAPI = "Escribe el esquema OpenAPI en este archivo y termina."
+API_LISTENING = "API en http://127.0.0.1:{port} · token en {path}"
