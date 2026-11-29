@@ -13,7 +13,11 @@ _ERRORS: tuple[tuple[ErrorCode, tuple[str, ...]], ...] = (
     (ErrorCode.DRM, ("drm protect", "drm-protected", "is drm")),
     (ErrorCode.GEO_BLOCKED, ("in your country", "geo restrict", "geo-restrict")),
     (ErrorCode.LOGIN_REQUIRED, ("sign in", "log in", "login required", "--cookies")),
-    (ErrorCode.UNSUPPORTED_URL, ("unsupported url",)),
+    # Una página que no existe no es un fallo de red: reintentar no sirve.
+    (
+        ErrorCode.UNSUPPORTED_URL,
+        ("unsupported url", "unable to download webpage: http error 404"),
+    ),
     (ErrorCode.JS_RUNTIME_MISSING, ("javascript runtime", "js runtime")),
     (ErrorCode.FFMPEG_MISSING, ("ffmpeg is not installed", "ffmpeg not found")),
     (ErrorCode.DISK_FULL, ("no space left", "not enough space")),

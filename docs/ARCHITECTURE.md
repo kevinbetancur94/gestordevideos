@@ -292,6 +292,14 @@ y los mensajes del registro siguen escritos en `core/`.
   llegar a la duración que declara la cabecera (mismo margen: 2 %, mínimo
   0,5 s).
 
+### Fallos del banco A corregidos (29/11/2026)
+
+- Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
+  salida mp4), antes fallaba toda la descarga. Ahora **se guarda en el formato
+  original**, sin recodificar, así que el archivo puede no ser mp4.
+- Una página con 404 se clasificaba como `network` y se reintentaba. Ahora es
+  `unsupported_url`; el detalle conserva el 404.
+
 ### Límites hallados al probar (sin resolver)
 
 - La comparación con la cabecera no sirve si yt-dlp convierte el contenedor
@@ -330,9 +338,9 @@ y los mensajes del registro siguen escritos en `core/`.
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
 | `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7542485`) | **Verificado**: 221 pruebas, 3 omitidas |
 | Banco A: A2, A3, A4, A5 y A7 (29/11, Windows, descarga) | Completadas según la herramienta (1080p, 528p, 1080p, 750p, 2160p); reproducción **sin comprobar** |
-| Banco A: A1 (`network`) y A6 (`forbidden_referer`) (29/11, Windows) | **Fallan**; causa sin determinar |
+| Banco A: A1 (`network`) y A6 (`forbidden_referer`) (29/11, Windows) | **Fallan**: A1 da 404 (el enlace ya no existe); A6 da 403 también con `curl` |
 | Banco A: A8 (YouTube, 2160p) y A11 (archive.org, 720p) (29/11, Windows, descarga) | Completadas según la herramienta; reproducción **sin comprobar** |
-| Banco A: A9 (`login_required`) y A10 (`unknown`) (29/11, Windows) | **Fallan**; A10 sí se descargó el 28/11 a 480p y 1080p. Causa sin determinar |
+| Banco A: A9 (`login_required`) y A10 (`unknown`) (29/11, Windows) | **Fallan**: A9 exige sesión (yt-dlp); A10 fue la conversión a mp4, corregida y **pendiente de repetir** en Windows |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
 | Banco B, URLs yt-dlp (29/11, Windows, solo simulación) | 7 correctas; **fallan** las líneas 7 (`extractor_outdated`) y 9 (`network`) de la herramienta |
 | Banco B, filas sniffer (`--list-extractors`, 28/11) | **Verificado**: yt-dlp 2026.11.23 tiene extractor Beeg, Chaturbate y Stripchat |

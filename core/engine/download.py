@@ -64,6 +64,22 @@ def result_files(work_dir: Path) -> list[Path]:
     return sorted(files, key=lambda path: path.stat().st_size, reverse=True)
 
 
+def without_remux(args: list[str]) -> list[str]:
+    """Los mismos argumentos sin forzar el contenedor."""
+    index = args.index("--remux-video")
+    return args[:index] + args[index + 2 :]
+
+
+def remux_refused(args: list[str], error: EngineError) -> bool:
+    """El contenedor pedido no admite los códecs descargados."""
+    return (
+        "--remux-video" in args
+        and error.code is ErrorCode.UNKNOWN
+        and "[VideoRemuxer]" in error.detail
+        and "ERROR: Postprocessing" in error.detail
+    )
+
+
 class YtDlpEngine(YtDlpAnalyzer):
     """Motor yt-dlp completo (interfaz `DownloadEngine`)."""
 
@@ -113,7 +129,16 @@ class YtDlpEngine(YtDlpAnalyzer):
                 *cookies,
                 spec.url,
             ]
-            self._follow(args, on_progress, cancel)
+            try:
+                self._follow(args, on_progress, cancel)
+            except EngineError as error:
+                if not remux_refused(args, error):
+                    raise
+                # Se borra la conversión a medias y se deja el formato original;
+                # yt-dlp reconoce lo ya descargado y no lo vuelve a bajar.
+                for name in (f"media.{spec.container}", f"media.temp.{spec.container}"):
+                    (work_dir / name).unlink(missing_ok=True)
+                self._follow(without_remux(args), on_progress, cancel)
         files = result_files(work_dir)
         if not files:
             raise EngineError(ErrorCode.UNKNOWN, "yt-dlp no generó ningún archivo")
