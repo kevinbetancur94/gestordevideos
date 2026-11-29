@@ -155,6 +155,22 @@ Detalles que el contrato congelado no fijaba (revísalos):
 - No hay endpoint para "Limpiar completadas": lo resolverá la interfaz.
 
 
+### Implementación (Fase 2a, 29/11/2026): pendiente de que Kev revise capturas
+
+Hecho: `ui/theme.py`, `qss.py`, `icons.py`, `anim.py`, `shell.py`, barra lateral,
+barra de estado y las cuatro vistas vacías. Capturas en `docs/ui-shots/`
+(`QT_SCALE_FACTOR=2 python scripts/ui_shots.py`), con datos de muestra.
+
+- Añadidos respecto a §2: `app.py` (arranque), `ui/fonts.py`, `ui/smoke.py` y
+  `ui/metrics.py`. `Metrics` va aparte porque el anexo solo permite importar de
+  `theme.py` `active`, `Theme`, `set_theme` y `bus`.
+- El color activo se lee como `theme.active`; importar `active` suelto dejaría
+  el valor antiguo tras cambiar de tema, y una prueba lo impide.
+- La ventana aún no habla con la API: `ui/api_client.py` llega en la 2b.
+- La prueba de cambio de tema cubre fondo y barra lateral; tarjeta, progreso y
+  chips se añaden cuando existan (2b).
+- Sin validar en Windows ni en una pantalla real.
+
 ## 6. yt-dlp
 
 Binario oficial en el directorio de datos, invocado con lista de argumentos.

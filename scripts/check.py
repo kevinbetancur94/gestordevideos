@@ -6,12 +6,24 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LINTED = ["core", "cli", "api", "strings.py", "tools", "tests", "scripts"]
+LINTED = [
+    "core",
+    "cli",
+    "api",
+    "ui",
+    "app.py",
+    "strings.py",
+    "tools",
+    "tests",
+    "scripts",
+]
 # El spike de la Fase 0 queda fuera de mypy: es un script desechable.
 TYPED = [
     "core",
     "cli",
     "api",
+    "ui",
+    "app.py",
     "strings.py",
     "tools/probar_banco.py",
     "tools/fake_api.py",

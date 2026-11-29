@@ -48,9 +48,11 @@ class FakeBackend(Simulation, FakeConfig):
     def _seed(self, scenario: str) -> None:
         if scenario == "carga":
             for number in range(20):
-                self._add(f"https://fake.test/lenta/{number}", "lenta")
+                self._add(
+                    f"https://fake.test/lenta/{number}", "lenta", age_s=60 + number
+                )
         else:
-            self._add(f"https://fake.test/{scenario}", scenario)
+            self._add(f"https://fake.test/{scenario}", scenario, age_s=30)
 
     def start(self) -> None:
         """Arranca el reloj."""
@@ -73,7 +75,7 @@ class FakeBackend(Simulation, FakeConfig):
 
     # --- endpoints
 
-    def _add(self, url: str, scenario: str) -> Download:
+    def _add(self, url: str, scenario: str, age_s: int = 0) -> Download:
         script = SCRIPTS[scenario]
         download = Download(
             id=uuid.uuid4().hex,
@@ -91,7 +93,7 @@ class FakeBackend(Simulation, FakeConfig):
             thumbnail_url=None,
             error=None,
             progress=None,
-            created_at=datetime.now(UTC) - timedelta(seconds=len(self.jobs) % 60),
+            created_at=datetime.now(UTC) - timedelta(seconds=age_s),
             finished_at=None,
         )
         self.jobs[download.id] = Job(download, scenario)

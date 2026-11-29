@@ -220,3 +220,10 @@ def test_error_codes_all_have_a_script_or_a_reason() -> None:
         ErrorCode.INTEGRITY_FAILED,
     }  # fmt: skip
     assert mapped == required
+
+
+def test_new_download_sorts_first(client: TestClient) -> None:
+    body = {"items": [{"url": "https://fake.test/normal/nueva"}]}
+    new = client.post(f"{V1}/downloads", json=body).json()["created"][0]
+    first = client.get(f"{V1}/history", params={"limit": 1}).json()["items"][0]
+    assert first["id"] == new["id"]

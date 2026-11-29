@@ -1,7 +1,8 @@
 # Descargador
 
 App local para descargar video y audio desde URLs. Uso personal. En desarrollo:
-por ahora solo hay línea de comandos (Fase 1).
+línea de comandos (Fase 1), API local (2.0) y la ventana todavía sin funciones
+(2a).
 
 ## Requisitos
 
@@ -19,6 +20,18 @@ python -m cli descargar URL --preset 720p
 python -m cli historial listar
 python -m cli --help
 ```
+
+## API local e interfaz
+
+```
+python -m api                          # API real en 127.0.0.1
+python tools/fake_api.py --scenario all  # API simulada, para desarrollar la UI
+python -m app                          # ventana (aún no conectada a la API)
+python -m app --smoke-ui               # comprobación sin pantalla
+```
+
+Las tipografías (Inter, JetBrains Mono; OFL) y los iconos (Lucide; ISC) están en
+`assets/` con sus licencias.
 
 ## Fuera de alcance
 
