@@ -190,6 +190,21 @@ Hecho: `ui/api_http.py`, `ui/api_client.py` y `ui/api_events.py`. Pruebas en
 - Sin validar: Windows, y la caída y reconexión con un servidor que se apaga y
   vuelve (solo se probó el reintento con token erróneo).
 
+### Implementación (Fase 2b, paso 2, 29/11/2026): widgets base
+
+Hecho: `ui/widgets/status_pill.py` (tono por estado y píldora),
+`progress_bar.py` y `sparkline.py`, con `tests/test_ui_widgets.py`. Faltan el
+modelo (`ui/state.py`) y la tarjeta, que los usarán.
+
+- El mapa estado a color vive en `status_pill.py` (`Tone`, `tone_of`,
+  `tone_color`) para que píldora, barra y tarjeta coincidan. Una descarga pausada
+  se ve con el tono apagado aunque su estado sea `downloading`.
+- `ProgressBar` anima el brillo con el reloj compartido; el reloj solo corre si
+  la barra está visible, el tono es de descarga activa y hay algo que recorrer.
+- Constantes nuevas en `Metrics`: `BAR_H`, `SPARK_*`, `PILL_H`, `GLOW_MS`.
+- Sin validar: el aspecto. Las pruebas comprueban colores y geometría, no el
+  diseño; hay que revisarlo en las capturas de la tarjeta.
+
 ## 6. yt-dlp
 
 Binario oficial en el directorio de datos, invocado con lista de argumentos.

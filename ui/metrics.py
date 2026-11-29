@@ -22,3 +22,7 @@ class Metrics:
     FOCUS_W = 2
     MIN_W, MIN_H = 1024, 640
     CLOCK_MS = 33
+    BAR_H = 6
+    SPARK_W, SPARK_H, SPARK_SAMPLES = 80, 18, 60
+    PILL_H = 22
+    GLOW_MS = 1800
