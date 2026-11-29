@@ -331,9 +331,10 @@ y los mensajes del registro siguen escritos en `core/`.
 | `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7542485`) | **Verificado**: 221 pruebas, 3 omitidas |
 | Banco A: A2, A3, A4, A5 y A7 (29/11, Windows, descarga) | Completadas según la herramienta (1080p, 528p, 1080p, 750p, 2160p); reproducción **sin comprobar** |
 | Banco A: A1 (`network`) y A6 (`forbidden_referer`) (29/11, Windows) | **Fallan**; causa sin determinar |
-| Banco A: A8 a A11 (29/11) | Pendiente de resultado |
+| Banco A: A8 (YouTube, 2160p) y A11 (archive.org, 720p) (29/11, Windows, descarga) | Completadas según la herramienta; reproducción **sin comprobar** |
+| Banco A: A9 (`login_required`) y A10 (`unknown`) (29/11, Windows) | **Fallan**; A10 sí se descargó el 28/11 a 480p y 1080p. Causa sin determinar |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
-| Banco B, URLs yt-dlp | Pendiente: la red de la sesión bloqueó los hosts (403 del proxy) |
+| Banco B, URLs yt-dlp (29/11, Windows, solo simulación) | 7 correctas; **fallan** las líneas 7 (`extractor_outdated`) y 9 (`network`) de la herramienta |
 | Banco B, filas sniffer (`--list-extractors`, 28/11) | **Verificado**: yt-dlp 2026.11.23 tiene extractor Beeg, Chaturbate y Stripchat |
 | Banco B, URL con login | Pendiente: la aporta Kev antes de la 2c |
 | Cobertura mínima del banco B | Incompleta: falta login y `blob:` confirmado |
