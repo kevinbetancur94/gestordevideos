@@ -139,6 +139,13 @@ class Rig:
             self.queue.tick()
             time.sleep(0.01)
 
+    def wait_idle(self) -> None:
+        """El hilo cambia el estado antes de salir de `_running`; en Windows se nota."""
+        end = time.monotonic() + 5
+        while not self.queue.idle():
+            assert time.monotonic() < end, "la cola no quedó en reposo"
+            time.sleep(0.01)
+
 
 @pytest.fixture
 def rig(tmp_path: Path, clip: Path):  # type: ignore[no-untyped-def]
@@ -183,7 +190,8 @@ def test_pause_resume_cancel_keep_part(rig: Rig) -> None:
     rig.queue.pause(job)
     rig.wait(job, JobState.QUEUED)
     part = rig.out / ".parciales" / job / "media.mp4.part"
-    assert rig.db.get(job).paused and part.exists() and rig.queue.idle()
+    assert rig.db.get(job).paused and part.exists()
+    rig.wait_idle()
     rig.queue.resume(job)
     rig.wait(job, JobState.DOWNLOADING)
     rig.queue.cancel(job)
