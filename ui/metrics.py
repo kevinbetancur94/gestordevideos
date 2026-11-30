@@ -36,3 +36,4 @@ class Metrics:
     COMMAND_BUTTON_W = 112
     CHIP_H = 32
     LIST_PAGE = 50
+    TOAST_W, TOAST_MS, TOAST_MAX = 360, 4000, 3

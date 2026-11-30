@@ -78,6 +78,10 @@ class DownloadListModel(QObject):
         self._pending.clear()
         self.listed.emit()
 
+    def insert(self, download: Download) -> None:
+        """Alta o cambio conocido por una respuesta, sin esperar al evento."""
+        self._download(download)
+
     def apply(self, event: object) -> None:
         """Aplica un evento del WebSocket; otros tipos se ignoran."""
         if isinstance(event, ProgressEvent):

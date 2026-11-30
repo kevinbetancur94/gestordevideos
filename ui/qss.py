@@ -81,6 +81,11 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{
     background: transparent;
 }}
+QFrame#toast {{
+    background: {theme.bg_elevated};
+    border: 1px solid {theme.border_strong};
+    border-radius: {radius}px;
+}}
 QToolTip {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};

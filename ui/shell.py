@@ -23,6 +23,7 @@ from ui.views.history import HistoryView
 from ui.views.settings import SettingsView
 from ui.widgets.sidebar import Sidebar
 from ui.widgets.status_bar import StatusBar
+from ui.widgets.toast import Toasts
 
 GEOMETRY = "ventana/geometria"
 
@@ -73,6 +74,7 @@ class Shell(QMainWindow):
         column.addLayout(row, 1)
         column.addWidget(self.status)
         self.setCentralWidget(root)
+        self.toasts = Toasts(self)
 
         self.sidebar.selected.connect(self.views.setCurrentIndex)
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, 5)] + [("Ctrl+,", 3)]
@@ -80,10 +82,20 @@ class Shell(QMainWindow):
             shortcut = QShortcut(QKeySequence(sequence), self)
             shortcut.activated.connect(lambda index=index: self.sidebar.select(index))
 
+        paste = QShortcut(QKeySequence("Ctrl+V"), self)
+        paste.activated.connect(self._paste)
+
         self.resize(Metrics.MIN_W, Metrics.MIN_H)
         saved = store.value(GEOMETRY)
         if isinstance(saved, QByteArray):
             self.restoreGeometry(saved)
+
+    def _paste(self) -> None:
+        """Fuera de un campo de texto, pega en la barra; no envía todavía."""
+        self.sidebar.select(0)
+        field = self.downloads.bar.field
+        field.setFocus()
+        field.paste()
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)

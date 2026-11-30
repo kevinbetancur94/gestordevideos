@@ -9,8 +9,13 @@ from pathlib import Path
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 
+from api.security import load_credentials
 from core.storage.paths import user_paths
 from ui import fonts, shell, smoke
+from ui.api_client import ApiClient, ApiConfig
+from ui.api_events import EventStream
+from ui.controller import Controller
+from ui.launcher import ApiProcess, answers
 
 
 def _offscreen_fonts() -> None:
@@ -22,6 +27,7 @@ def _offscreen_fonts() -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke-ui", action="store_true")
+    parser.add_argument("--api", help="URL de una API ya en marcha")
     options = parser.parse_args(argv)
     _offscreen_fonts()
     app = QApplication.instance() or QApplication(sys.argv[:1])
@@ -36,10 +42,23 @@ def main(argv: list[str] | None = None) -> int:
         for problem in problems:
             print(problem, file=sys.stderr)
         return 1 if problems else 0
-    config = user_paths().settings.parent
+    paths = user_paths()
+    config = paths.settings.parent
+    token, port = load_credentials(paths.api)
+    url = (options.api or f"http://127.0.0.1:{port}").rstrip("/")
+    server = ApiProcess(config / "api.log")
+    if not options.api and not answers(url, token):
+        server.start()
     window = shell.Shell(QSettings(str(config / "ventana.ini"), ini))
+    api = ApiConfig(url, token)
+    controller = Controller(window, ApiClient(api), EventStream(api, window))
     window.show()
-    return app.exec()
+    controller.start()
+    try:
+        return app.exec()
+    finally:
+        controller.stop()
+        server.stop()
 
 
 if __name__ == "__main__":

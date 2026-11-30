@@ -1,8 +1,7 @@
 # Descargador
 
 App local para descargar video y audio desde URLs. Uso personal. En desarrollo:
-línea de comandos (Fase 1), API local (2.0) y la ventana todavía sin funciones
-(2a).
+línea de comandos (Fase 1), API local (2.0) y ventana con la vista Descargas (2b).
 
 ## Requisitos
 
@@ -29,7 +28,21 @@ curl.exe -L -o "$bin\yt-dlp.exe" https://github.com/yt-dlp/yt-dlp/releases/lates
 
 Tras instalar ffmpeg o deno, abre otra terminal y vuelve a activar el entorno.
 
-## Uso
+## Ventana
+
+```
+python -m app
+```
+
+Pega una URL y pulsa **Analizar**. El panel de análisis aún no existe: se
+descarga directamente con tus ajustes. Varias URLs pegadas o un .txt arrastrado
+se encolan todas sin preguntar.
+
+La ventana arranca la API local si no hay una en marcha. Al cerrarla, las
+descargas se detienen y continúan la próxima vez. Mientras esté abierta, los
+comandos de `cli` que usan la cola no funcionan.
+
+## Línea de comandos
 
 ```
 python -m cli comprobar
@@ -39,12 +52,12 @@ python -m cli historial listar
 python -m cli --help
 ```
 
-## API local e interfaz
+## API local y desarrollo
 
 ```
 python -m api                          # API real en 127.0.0.1
 python tools/fake_api.py --scenario all  # API simulada, para desarrollar la UI
-python -m app                          # ventana (aún no conectada a la API)
+python -m app --api http://127.0.0.1:PUERTO  # ventana contra otra API
 python -m app --smoke-ui               # comprobación sin pantalla
 ```
 

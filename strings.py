@@ -287,3 +287,25 @@ UI_FILTERS_GROUP = "Filtros de descargas"
 UI_CLEAR_COMPLETED = "Limpiar completadas"
 UI_SHOW_MORE = "Ver más ({count})"
 UI_LIST_NAME = "Lista de descargas"
+UI_TOAST_SKIPPED = "Ya estaba en tus descargas: {count}"
+UI_TOAST_DONE = "Listo. Disfrútalo."
+UI_TOAST_ERROR = "No se pudo: {reason}"
+UI_TOAST_OFFLINE = "Sin conexión con la API. Reintentando…"
+UI_TOAST_NO_FILE = "El archivo ya no está en su sitio."
+UI_TOAST_PENDING = "Todavía no se puede hacer desde la ventana."
+UI_TOAST_COOKIES = "Cookies importadas. Reintentando."
+UI_TOAST_CLOSE = "Cerrar aviso"
+UI_STATUS_OFFLINE = "Sin conexión con la API"
+UI_CONFIRM_TITLE = "Cancelar descarga"
+UI_CONFIRM_CANCEL = "¿Cancelar «{title}»?"
+UI_PICK_COOKIES = "Elige tu cookies.txt"
+UI_INSTRUCTIONS_TITLE = "Cómo arreglarlo"
+UI_INSTRUCTIONS: dict[ErrorCode, str] = {
+    ErrorCode.FFMPEG_MISSING: "Instala ffmpeg (en Windows: winget install ffmpeg) "
+    "y vuelve a abrir la aplicación.",
+    ErrorCode.YTDLP_MISSING: "Descarga el binario oficial de yt-dlp y ponlo en la "
+    "carpeta que indica el README.",
+    ErrorCode.JS_RUNTIME_MISSING: "Instala deno (en Windows: winget install "
+    "DenoLand.Deno) y vuelve a abrir la aplicación.",
+}
+API_WATCH = "Se detiene cuando se cierra la entrada estándar (lo usa la ventana)."

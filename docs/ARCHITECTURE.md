@@ -328,6 +328,28 @@ las revise**).
   alimentada por el modelo, toasts y panel de análisis. Las capturas no muestran
   el sparkline porque el modelo solo tiene una muestra de velocidad.
 
+### Implementación (Fase 2b, paso 6, 29/11/2026): ventana conectada a la API
+
+Hecho: `ui/controller.py` (une vista y API), `ui/launcher.py` (arranca y apaga
+`python -m api`), `ui/dialogs.py`, `ui/widgets/toast.py`, `--vigilar-stdin` en
+la API y `tests/test_ui_app.py`.
+
+- Sin panel de análisis ni diálogo de pegado masivo, `analyze` y `bulk` encolan
+  directamente con los ajustes. El botón sigue diciendo «Analizar».
+- Ctrl+V fuera de un campo pega en la barra **sin enviar**. El anexo pide «pega y
+  analiza»; se hará cuando analizar no descargue.
+- Si el alta falla, las URLs vuelven al campo.
+- «Reproducir» solo abre extensiones de audio y video.
+- Cambiar carpeta, editar cabeceras y actualizar yt-dlp avisan de que aún no se
+  pueden hacer. «Conservar parcial» solo descarta la tarjeta.
+- La ventana apaga la API cerrando su entrada estándar. Comprobado en Linux con
+  API y yt-dlp reales (descarga, cierre a mitad, reanudación con `Range`, sin
+  procesos huérfanos). **Sin comprobar en Windows.**
+- El cliente enviaba siempre `duplicate_policy`, así que el ajuste por defecto
+  no se aplicaba; corregido en `ui/api_http.py`.
+- `strings.py` pasa algo de las 300 líneas.
+- Sin hacer: panel de análisis, miniaturas, prueba de rendimiento (20 trabajos).
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
@@ -380,7 +402,7 @@ las revise**).
 | Banco A: A10 tras la corrección (29/11, Windows, commit `7e8b090`) | Completada según la herramienta: 2250p, 2965,2 MB |
 | `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7e8b090`) | **Verificado**: 224 pruebas, 3 omitidas |
 | Banco A, 12 (token caducado) | Pendiente: Fase 3 |
-| Banco B, URLs yt-dlp (29/11, Windows, solo simulación) | 7 correctas; **fallan** las líneas 7 (`extractor_outdated`) y 9 (`network`) de la herramienta |
+| Banco B, URLs yt-dlp (29/11, Windows, solo simulación) | 7 correctas; fallaron las líneas 7 (`extractor_outdated`) y 9 (`network`) de la herramienta. Kev cambió esas dos URLs y ambas pasan: **las 9 simulan bien** |
 | Banco B, filas sniffer (`--list-extractors`, 28/11) | **Verificado**: yt-dlp 2026.11.23 tiene extractor Beeg, Chaturbate y Stripchat |
 | Banco B, URL con login | Pendiente: la aporta Kev antes de la 2c |
 | Cobertura mínima del banco B | Incompleta: falta login y `blob:` confirmado |

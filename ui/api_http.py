@@ -85,7 +85,8 @@ def context_body(context: RequestContext) -> dict[str, Any]:
 
 def spec_body(spec: DownloadSpec) -> dict[str, Any]:
     """Una descarga lista para enviar, con su cookie si la tiene."""
-    data = spec.model_dump(mode="json")
+    # Solo lo que se fijó: lo demás (p. ej. duplicados) lo deciden los ajustes.
+    data = spec.model_dump(mode="json", exclude_unset=True)
     data["context"] = context_body(spec.context)
     return data
 
