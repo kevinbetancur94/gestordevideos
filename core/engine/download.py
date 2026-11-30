@@ -64,6 +64,17 @@ def result_files(work_dir: Path) -> list[Path]:
     return sorted(files, key=lambda path: path.stat().st_size, reverse=True)
 
 
+def drop_half_fragments(work_dir: Path) -> None:
+    """Borra los fragmentos a medias antes de reanudar.
+
+    yt-dlp intenta continuarlos con `Range` y hay servidores que responden 416 en
+    cada reintento, así que la descarga no termina nunca. Los fragmentos enteros
+    se conservan; solo se repiten los que estaban en vuelo.
+    """
+    for path in work_dir.glob("*.part-Frag*.part"):
+        path.unlink(missing_ok=True)
+
+
 def without_remux(args: list[str]) -> list[str]:
     """Los mismos argumentos sin forzar el contenedor."""
     index = args.index("--remux-video")
@@ -111,6 +122,7 @@ class YtDlpEngine(YtDlpAnalyzer):
         if spec.context.cookie and not self.jar:
             raise ValueError("una cookie manual necesita la jarra")
         work_dir.mkdir(parents=True, exist_ok=True)
+        drop_half_fragments(work_dir)
         with self._cookie_args(spec.url, spec.context) as cookies:
             args = [
                 *self.command,

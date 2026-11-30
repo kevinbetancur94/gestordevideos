@@ -358,6 +358,11 @@ la API y `tests/test_ui_app.py`.
 - Una página con 404 se clasificaba como `network` y se reintentaba. Ahora es
   `unsupported_url`; el detalle conserva el 404.
 
+- Reanudar un HLS tras una pausa fallaba con HTTP 416 en los fragmentos que
+  estaban en vuelo (visto por Kev en Windows). Antes de reanudar se borran los
+  `*.part-Frag*.part`. Reproducido y comprobado con yt-dlp real y un servidor
+  local; **sin confirmar** en el sitio donde falló.
+
 ### Límites hallados al probar (sin resolver)
 
 - La comparación con la cabecera no sirve si yt-dlp convierte el contenedor
