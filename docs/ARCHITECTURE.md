@@ -155,7 +155,7 @@ Detalles que el contrato congelado no fijaba (revísalos):
 - No hay endpoint para "Limpiar completadas": lo resolverá la interfaz.
 
 
-### Implementación (Fase 2a, 29/11/2026): pendiente de que Kev revise capturas
+### Implementación (Fase 2a, 29/11/2026): capturas aprobadas por Kev
 
 Hecho: `ui/theme.py`, `qss.py`, `icons.py`, `anim.py`, `shell.py`, barra lateral,
 barra de estado y las cuatro vistas vacías. Capturas en `docs/ui-shots/`
@@ -210,8 +210,8 @@ modelo (`ui/state.py`) y la tarjeta, que los usarán.
 ### Implementación (Fase 2b, paso 3, 29/11/2026): modelo y tarjeta
 
 Hecho: `ui/state.py`, `ui/widgets/download_card.py`, `error_actions.py` y
-`card_parts.py`, más `ui/formatting.py`. **Pendiente de que Kev revise las
-capturas** `docs/ui-shots/2b-*.png`. La vista Descargas aún no los usa.
+`card_parts.py`, más `ui/formatting.py`. Kev aprobó las capturas
+`docs/ui-shots/2b-*.png` el 29/11. La vista Descargas aún no los usa.
 
 - El modelo agrupa el progreso: avisa como mucho 4 veces por segundo y por
   descarga. El requisito de repintados con 20 descargas está sin medir.
@@ -311,8 +311,8 @@ Hecho: `ui/urls.py` (extraer y validar URLs), `ui/widgets/command_bar.py` y
 
 Hecho: `ui/views/downloads.py`, `ui/widgets/filter_chips.py`, la vista dentro
 de `ui/shell.py` (con su `DownloadListModel`) y `tests/test_ui_downloads.py`.
-Capturas nuevas en `docs/ui-shots/2b-descargas-*.png` (**pendientes de que Kev
-las revise**).
+Capturas nuevas en `docs/ui-shots/2b-descargas-*.png`, aprobadas por Kev el
+29/11. La ventana en su PC aún **no la ha abierto**.
 
 - La vista solo muestra y avisa: emite `analyze`, `bulk` y `action(id, acción)`.
   Nada llama aún a la API; eso lo hará un controlador en el paso siguiente.
@@ -395,9 +395,9 @@ la API y `tests/test_ui_app.py`.
 | Archivo cortado sin duración conocida (28/11) | Detectado en mp4 con yt-dlp y servidor local en Linux; **sin validar** en Windows |
 | Herramienta `tools/probar_banco.py` (28/11) | Probada con servidor local; **sin ejecutar contra los bancos** |
 | `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7542485`) | **Verificado**: 221 pruebas, 3 omitidas |
-| Banco A: A2, A3, A4, A5 y A7 (29/11, Windows, descarga) | Completadas según la herramienta (1080p, 528p, 1080p, 750p, 2160p); reproducción **sin comprobar** |
+| Banco A: A2, A3, A4, A5 y A7 (29/11, Windows, descarga) | Completadas según la herramienta (1080p, 528p, 1080p, 750p, 2160p); Kev informa que se reproducen bien (29/11) |
 | Banco A: A1 (`network`) y A6 (`forbidden_referer`) (29/11, Windows) | **Fallan**: A1 da 404 (el enlace ya no existe); A6 da 403 también con `curl` |
-| Banco A: A8 (YouTube, 2160p) y A11 (archive.org, 720p) (29/11, Windows, descarga) | Completadas según la herramienta; reproducción **sin comprobar** |
+| Banco A: A8 (YouTube, 2160p) y A11 (archive.org, 720p) (29/11, Windows, descarga) | Completadas según la herramienta; Kev informa que se reproducen bien (29/11) |
 | Banco A: A9 (`login_required`) y A10 (`unknown`) (29/11, Windows) | **Fallan**: A9 exige sesión (yt-dlp); A10 fue la conversión a mp4, corregida |
 | Banco A: A10 tras la corrección (29/11, Windows, commit `7e8b090`) | Completada según la herramienta: 2250p, 2965,2 MB |
 | `scripts/check.py` en el PC de Kev (29/11, Windows, commit `7e8b090`) | **Verificado**: 224 pruebas, 3 omitidas |
