@@ -367,6 +367,27 @@ durante 3 s en tiempo real.
 - Cubre el modelo y la lista, no el pintado real con GPU. Las 5.000 filas del
   Historial se probarán cuando exista esa vista (2d).
 
+### Implementación (Fase 2b, paso 7, 29/11/2026): calidades del panel de análisis
+
+Hecho: `ui/analysis.py` (lógica sin Qt), `ui/widgets/quality_chip.py`,
+`tests/test_ui_analysis.py` y la captura `docs/ui-shots/2b-calidades.png`
+(**pendiente de que Kev la revise**). El panel todavía no existe: «Analizar»
+sigue encolando directamente.
+
+- `video_choices` ordena de más a menos calidad (altura, fps, bitrate) y marca
+  como mejor la más alta que se pueda elegir; `audio_choices` solo marca una
+  mejor si el contenido no tiene video.
+- Una variante se bloquea por DRM (la suya o la de todo el contenido) o porque
+  exige sesión (`accessible=False`); nunca es «la mejor».
+- Los códecs se nombran por prefijo (`avc1` es H.264, `vp09` es VP9, `mp4a` es
+  AAC...). Uno desconocido sale como su familia en mayúsculas.
+- `preset_enabled`: «Solo audio» y «Solo video» exigen esa pista; sin lista de
+  variantes (motor genérico) todos valen.
+- El chip de la mejor y el de una elegida se parecen: ambos tienen relleno
+  distinto, y la mejor, borde de acento. Revisarlo en la captura.
+- `strings.py` ya pasa de 300 líneas (más de lo que tenía); falta decidir cómo
+  dividirlo sin romper «todos los textos en `strings.py`».
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

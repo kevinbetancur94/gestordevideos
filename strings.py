@@ -309,3 +309,18 @@ UI_INSTRUCTIONS: dict[ErrorCode, str] = {
     "DenoLand.Deno) y vuelve a abrir la aplicación.",
 }
 API_WATCH = "Se detiene cuando se cierra la entrada estándar (lo usa la ventana)."
+UI_SEP = " · "
+UI_BEST = "Mejor"
+UI_BLOCK_DRM = "DRM"
+UI_BLOCK_LOGIN = "Inicia sesión"
+UI_VARIANT_HEIGHT = "{height}p"
+UI_VARIANT_FPS = "{fps:g} fps"
+UI_VARIANT_KBPS = "{kbps} kbps"
+UI_VARIANT_SIZE = "~{size}"
+UI_VARIANT_VIDEO = "Video"
+UI_VARIANT_AUDIO = "Audio"
+UI_PRESET_BEST = "Mejor"
+UI_PRESET_1080 = "1080p"
+UI_PRESET_720 = "720p"
+UI_PRESET_AUDIO = "Solo audio"
+UI_PRESET_VIDEO = "Solo video"

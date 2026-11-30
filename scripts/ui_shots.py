@@ -18,17 +18,23 @@ from card_samples import STATES, download, failed  # noqa: E402
 from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
+    QHBoxLayout,
     QMainWindow,
     QVBoxLayout,
     QWidget,
 )
 
 from core.api_schema import Download  # noqa: E402
-from core.contracts import ErrorCode, JobState  # noqa: E402
-from ui import fonts, shell  # noqa: E402
+from core.contracts import ErrorCode, JobState, MediaInfo, Variant  # noqa: E402
+from ui import (  # noqa: E402
+    analysis,  # noqa: E402
+    fonts,
+    shell,
+)
 from ui.anim import AnimationClock  # noqa: E402
 from ui.state import Filter  # noqa: E402
 from ui.widgets.download_card import DownloadCard  # noqa: E402
+from ui.widgets.quality_chip import QualityChip  # noqa: E402
 
 NAMES = ("descargas", "capturar", "historial", "ajustes")
 
@@ -52,6 +58,64 @@ def cards(path: Path, items: list[Download], width: int) -> None:
     board.resize(width, board.sizeHint().height())
     board.show()
     made[0].setFocus()
+    QApplication.processEvents()
+    board.grab().save(str(path))
+    board.close()
+
+
+def qualities(path: Path) -> None:
+    """Chips de calidad: la mejor, normales, una elegida, sesión y DRM, y audio."""
+
+    def video(id: str, height: int, **extra: object) -> Variant:
+        base: dict[str, object] = {
+            "id": id,
+            "has_video": True,
+            "has_audio": False,
+            "height": height,
+            "video_codec": "avc1.640028",
+            "size_bytes": height * 110_000,
+        }
+        return Variant.model_validate(base | extra)
+
+    audio = Variant.model_validate(
+        {
+            "id": "a",
+            "has_video": False,
+            "has_audio": True,
+            "audio_codec": "mp4a.40.2",
+            "bitrate_bps": 128_000,
+            "size_bytes": 4_000_000,
+        }
+    )
+    info = MediaInfo.model_validate(
+        {
+            "url": "https://fake.test/v",
+            "engine": "ytdlp",
+            "title": "Paseo",
+            "variants": [
+                video("4k", 2160, accessible=False),
+                video("hi", 1080, fps=60.0),
+                video("mid", 720),
+                video("lo", 480, drm=True),
+                audio,
+            ],
+        }
+    )
+    board = QMainWindow()
+    body = QWidget()
+    board.setCentralWidget(body)
+    rows = QVBoxLayout(body)
+    for choices in (analysis.video_choices(info), analysis.audio_choices(info)):
+        line = QHBoxLayout()
+        made = [QualityChip(choice) for choice in choices]
+        for chip in made:
+            line.addWidget(chip)
+        line.addStretch()
+        rows.addLayout(line)
+        made[min(1, len(made) - 1)].setChecked(True)
+    rows.addStretch()
+    board.resize(760, 140)
+    board.show()
     QApplication.processEvents()
     board.grab().save(str(path))
     board.close()
@@ -114,6 +178,7 @@ def main() -> int:
         window.downloads.bar.field.setText("esto no es una url")
         window.downloads.chips.chips[Filter.ALL].click()
         shot("2b-descargas-url-invalida", 1280, 800)
+    qualities(out / "2b-calidades.png")
     errors = [failed(code) for code in ErrorCode]
     for width in (588, 800):
         cards(out / f"2b-tarjetas-{width}.png", list(STATES.values()), width)
