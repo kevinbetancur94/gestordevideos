@@ -6,7 +6,7 @@ from PySide6.QtCore import QObject, QTimer
 
 import strings
 from core.api_schema import CreateResult, DownloadList, Health, Settings
-from core.contracts import DownloadSpec, JobState
+from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
 from ui.api_client import ApiClient, ApiFailure
 from ui.api_events import EventStream
 from ui.dialogs import Dialogs
@@ -43,8 +43,13 @@ class Controller(QObject):
         events.connected.connect(self._connected)
         events.disconnected.connect(self._disconnected)
         events.received.connect(self._received)
-        # Sin panel de análisis ni diálogo de pegado masivo: se encola directamente.
-        window.downloads.analyze.connect(self._add_one)
+        self.panel = window.downloads.panel
+        self._analysis = 0  # para ignorar respuestas que llegan tarde
+        window.downloads.analyze.connect(self.analyze)
+        self.panel.download.connect(self._download)
+        self.panel.canceled.connect(self._restore)
+        self.panel.closed.connect(self._forget_analysis)
+        # Sin diálogo de pegado masivo: varias URLs se encolan directamente.
         window.downloads.bulk.connect(self.add)
         window.downloads.action.connect(self.act)
         self.model.changed.connect(self._status)
@@ -124,8 +129,37 @@ class Controller(QObject):
 
     # --- altas y acciones
 
-    def _add_one(self, link: str) -> None:
-        self.add([link])
+    def analyze(self, url: str) -> None:
+        self._analysis += 1
+        ticket = self._analysis
+        self.panel.show_loading(url)
+
+        def done(info: MediaInfo) -> None:
+            if ticket == self._analysis:
+                folder = self.settings.download_dir if self.settings else ""
+                self.panel.show_info(url, info, folder)
+
+        def failed(failure: ApiFailure) -> None:
+            if ticket != self._analysis:
+                return
+            if failure.offline:
+                self.panel.dismiss()
+                self._failed(failure)
+            else:
+                self.panel.show_error(url, failure.code)
+
+        self.client.analyze(url, RequestContext(), done, failed)
+
+    def _forget_analysis(self) -> None:
+        self._analysis += 1
+
+    def _restore(self, url: str) -> None:
+        field = self.window.downloads.bar.field
+        if url and not field.text():
+            field.setText(url)
+
+    def _download(self, spec: DownloadSpec) -> None:
+        self.client.create([spec], self._created, self._failed_add([spec.url]))
 
     def add(self, links: list[str]) -> None:
         for start in range(0, len(links), BATCH):

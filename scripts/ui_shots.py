@@ -6,6 +6,7 @@ QT_SCALE_FACTOR=2 python scripts/ui_shots.py
 import os
 import sys
 import tempfile
+import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -121,6 +122,34 @@ def qualities(path: Path) -> None:
     board.close()
 
 
+def sample_media() -> MediaInfo:
+    """Un análisis con de todo: calidades, subtítulos y aviso de invitado."""
+    heights = {"1080": 1080, "720": 720, "480": 480}
+    return MediaInfo.model_validate(
+        {
+            "url": "https://fake.test/v",
+            "engine": "ytdlp",
+            "title": "Paseo por la montaña al amanecer, con un título bastante largo",
+            "uploader": "Autora de prueba",
+            "duration_s": 754.0,
+            "subtitles": ["es", "en"],
+            "guest_quality_limited": True,
+            "variants": [
+                {
+                    "id": id,
+                    "has_video": True,
+                    "has_audio": True,
+                    "height": height,
+                    "video_codec": "avc1.640028",
+                    "audio_codec": "mp4a.40.2",
+                    "size_bytes": height * 110_000,
+                }
+                for id, height in heights.items()
+            ],
+        }
+    )
+
+
 def listing() -> list[Download]:
     """Una lista variada para la vista Descargas, la más reciente primero."""
     base = [
@@ -157,7 +186,8 @@ def main() -> int:
 
         def shot(name: str, width: int, height: int) -> None:
             window.resize(width, height)
-            for _ in range(10):  # una sola pasada deja las tarjetas sin acomodar
+            end = time.monotonic() + 0.3  # acomodar tarjetas y animar el panel
+            while time.monotonic() < end:
                 app.processEvents()
             window.grab().save(str(out / f"{name}.png"))
 
@@ -175,6 +205,14 @@ def main() -> int:
         shot("2b-descargas-lista-minimo", 1024, 640)
         window.downloads.chips.chips[Filter.FAILED].click()
         shot("2b-descargas-fallidas", 1280, 800)
+        panel = window.downloads.panel
+        panel.show_info("https://fake.test/v", sample_media(), "C:/Videos/Descargas")
+        panel.form.checks["es"].setChecked(True)
+        shot("2b-panel", 1280, 800)
+        shot("2b-panel-minimo", 1024, 640)
+        panel.show_error("https://fake.test/v", ErrorCode.LOGIN_REQUIRED)
+        shot("2b-panel-fallo", 1280, 800)
+        panel.close_panel()
         window.downloads.bar.field.setText("esto no es una url")
         window.downloads.chips.chips[Filter.ALL].click()
         shot("2b-descargas-url-invalida", 1280, 800)

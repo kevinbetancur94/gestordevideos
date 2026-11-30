@@ -22,11 +22,13 @@ from ui.anim import AnimationClock
 from ui.fonts import text
 from ui.metrics import Metrics
 from ui.state import DownloadListModel, Filter
+from ui.views.analysis_panel import AnalysisPanel
 from ui.widgets.command_bar import CommandBar
 from ui.widgets.download_card import DownloadCard, actions_of
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.error_actions import Action
 from ui.widgets.filter_chips import FilterChips
+from ui.widgets.side_panel import SidePanel
 
 
 def _button(label: str) -> QPushButton:
@@ -89,6 +91,8 @@ class DownloadsView(QWidget):
         layout.addWidget(self.scroller, 1)
         layout.addWidget(self.empty, 1)
 
+        self.panel = AnalysisPanel(self)
+        self.side = SidePanel(self, self.panel)
         self.bar.analyze.connect(self.analyze)
         self.bar.bulk.connect(self.bulk)
         self.chips.selected.connect(self._select)

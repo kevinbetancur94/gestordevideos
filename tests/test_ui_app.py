@@ -75,6 +75,9 @@ def test_paste_link_and_download(app_: App, qtbot: QtBot) -> None:
     view.bar.field.setText(url)
     view.bar.button.click()
     assert view.bar.field.text() == ""
+    qtbot.waitUntil(view.panel.accept.isEnabled, timeout=5000)
+    view.panel.accept.click()
+    assert view.panel.isHidden()
     model = window.model
 
     def mine() -> str:
@@ -97,6 +100,8 @@ def test_paste_link_and_download(app_: App, qtbot: QtBot) -> None:
     # La misma URL otra vez avisa de que ya estaba.
     view.bar.field.setText(url)
     view.bar.submit()
+    qtbot.waitUntil(view.panel.accept.isEnabled, timeout=5000)
+    view.panel.submit()
     skipped = strings.UI_TOAST_SKIPPED.format(count=1)
     qtbot.waitUntil(
         lambda: any(t.label.text() == skipped for t in window.toasts.shown),
@@ -163,14 +168,14 @@ def test_several_links_are_queued_and_kept_if_offline(app_: App, qtbot: QtBot) -
     )
     controller.client.close()
     controller.client = ApiClient(ApiConfig("http://127.0.0.1:9", "x"))
-    window.downloads.bar.field.setText(urls[0])
+    window.downloads.bar.field.setText(" ".join(urls))
     window.downloads.bar.submit()
-    qtbot.waitUntil(lambda: window.downloads.bar.field.text() == urls[0], timeout=8000)
+    qtbot.waitUntil(
+        lambda: window.downloads.bar.field.text() == " ".join(urls), timeout=8000
+    )
 
 
-def test_ctrl_v_outside_the_field_pastes_without_sending(
-    app_: App, qtbot: QtBot
-) -> None:
+def test_ctrl_v_outside_the_field_pastes_and_analyzes(app_: App, qtbot: QtBot) -> None:
     window, _, _ = app_
     window.sidebar.select(2)
     window.sidebar.buttons[2].setFocus()
@@ -181,7 +186,8 @@ def test_ctrl_v_outside_the_field_pastes_without_sending(
         window.sidebar.buttons[2], Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier
     )
     assert window.views.currentIndex() == 0
-    assert window.downloads.bar.field.text() == "https://fake.test/normal/pegada"
+    assert window.downloads.bar.field.text() == ""
+    assert window.downloads.panel.url == "https://fake.test/normal/pegada"
 
 
 def test_closing_with_toasts_on_screen_is_clean(qtbot: QtBot) -> None:

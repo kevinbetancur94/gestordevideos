@@ -34,9 +34,10 @@ Tras instalar ffmpeg o deno, abre otra terminal y vuelve a activar el entorno.
 python -m app
 ```
 
-Pega una URL y pulsa **Analizar**. El panel de análisis aún no existe: se
-descarga directamente con tus ajustes. Varias URLs pegadas o un .txt arrastrado
-se encolan todas sin preguntar.
+Pega una URL y pulsa **Analizar** (o Ctrl+V fuera de un campo de texto). En el
+panel de la derecha eliges calidad, subtítulos, formato, nombre y carpeta, y
+pulsas **Descargar** (Ctrl+Enter). Esc lo cierra. Varias URLs pegadas o un .txt
+arrastrado se encolan todas sin preguntar.
 
 La ventana arranca la API local si no hay una en marcha. Al cerrarla, las
 descargas se detienen y continúan la próxima vez. Mientras esté abierta, los

@@ -17,6 +17,7 @@ from ui.anim import AnimationClock
 from ui.fonts import ASSETS, text
 from ui.metrics import Metrics
 from ui.state import DownloadListModel
+from ui.urls import extract_urls
 from ui.views.capture import CaptureView
 from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
@@ -39,7 +40,9 @@ def setup(app: QApplication) -> None:
     """Estilo base, fuente y tema; los cambios de tema se aplican solos."""
     app.setStyle("Fusion")
     app.setFont(text(Metrics.FONT_BODY))
-    theme.bus.changed.connect(apply_theme)
+    if not app.property("temaConectado"):  # una sola vez, aunque se repita
+        theme.bus.changed.connect(apply_theme)
+        app.setProperty("temaConectado", True)
     apply_theme()
 
 
@@ -91,11 +94,17 @@ class Shell(QMainWindow):
             self.restoreGeometry(saved)
 
     def _paste(self) -> None:
-        """Fuera de un campo de texto, pega en la barra; no envía todavía."""
+        """Fuera de un campo de texto, pega y analiza (anexo §8).
+
+        Con varias URLs solo pega: enviarlas las descargaría sin preguntar.
+        """
         self.sidebar.select(0)
         field = self.downloads.bar.field
         field.setFocus()
+        field.clear()
         field.paste()
+        if len(extract_urls(field.text())) == 1:
+            self.downloads.bar.submit()
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)

@@ -388,6 +388,28 @@ sigue encolando directamente.
 - `strings.py` ya pasa de 300 líneas (más de lo que tenía); falta decidir cómo
   dividirlo sin romper «todos los textos en `strings.py`».
 
+### Implementación (Fase 2b, paso 8, 30/11/2026): panel de análisis
+
+Hecho: `ui/views/analysis_panel.py`, `ui/widgets/analysis_form.py`,
+`option_group.py`, `side_panel.py` y `tests/test_ui_analysis_panel.py`, sobre
+`ui/analysis.py` y `QualityChip`. «Analizar» ya no descarga: abre el panel.
+Capturas `docs/ui-shots/2b-panel*.png`, **pendientes de que Kev las revise**.
+
+- Probado con API y yt-dlp reales sobre un HLS local de dos calidades: elegir
+  360p baja 360p. **Sin probar en Windows ni con sitios reales.**
+- Solo se envía lo que se cambia; el resto lo deciden los ajustes.
+- Si el análisis falla se puede «Descargar igualmente»: la tarjeta fallida
+  ofrece las acciones (importar cookies, etc.).
+- Ctrl+V fuera de un campo pega y analiza; con varias URLs solo pega.
+- `shell.setup` conectaba el cambio de tema en cada llamada; las pruebas se
+  volvían cada vez más lentas. Ahora se conecta una vez.
+- Faltan: miniatura, recorte, opciones avanzadas (Referer, cookie, proxy,
+  límite), pistas de audio (las filas de solo audio no se muestran), elegir
+  videos de una lista, vista previa de la plantilla y diálogo de pegado masivo.
+
+Kev pidió el 30/11 seguir sin probar en su PC. Lo pendiente de comprobar sigue
+pendiente, incluido el cierre a mitad de una descarga en Windows.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

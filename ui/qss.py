@@ -86,6 +86,56 @@ QFrame#toast {{
     border: 1px solid {theme.border_strong};
     border-radius: {radius}px;
 }}
+QFrame#analysisPanel {{
+    background: {theme.bg_surface};
+    border-left: 1px solid {theme.border_strong};
+}}
+QWidget#panelContent {{ background: transparent; }}
+QPushButton[role="option"] {{
+    background: transparent;
+    color: {theme.text_secondary};
+    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border-radius: {radius}px;
+    padding: 0 {Metrics.S}px;
+}}
+QPushButton[role="option"]:checked {{
+    background: {theme.bg_elevated};
+    color: {theme.text_primary};
+    border-color: {theme.accent};
+}}
+QPushButton[role="option"]:focus {{ border-color: {theme.accent_hover}; }}
+QPushButton[role="primary"]:disabled {{
+    background: {theme.bg_elevated};
+    color: {theme.text_muted};
+}}
+QComboBox {{
+    background: {theme.bg_surface};
+    color: {theme.text_primary};
+    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border-radius: {radius}px;
+    padding: {Metrics.XS}px {Metrics.M}px;
+}}
+QComboBox:focus {{ border-color: {theme.accent}; }}
+QComboBox QAbstractItemView {{
+    background: {theme.bg_elevated};
+    color: {theme.text_primary};
+    border: 1px solid {theme.border_strong};
+    selection-background-color: {theme.accent_pressed};
+}}
+QCheckBox {{ spacing: {Metrics.S}px; }}
+QCheckBox::indicator {{
+    width: {Metrics.M}px;
+    height: {Metrics.M}px;
+    background: {theme.bg_surface};
+    border: 1px solid {theme.border_strong};
+    border-radius: {Metrics.XS}px;
+}}
+QCheckBox::indicator:checked {{
+    background: {theme.accent};
+    border-color: {theme.accent};
+}}
+QCheckBox:focus::indicator {{ border-color: {theme.accent_hover}; }}
+QPushButton[role="option"]:disabled {{ color: {theme.text_muted}; }}
 QToolTip {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};
