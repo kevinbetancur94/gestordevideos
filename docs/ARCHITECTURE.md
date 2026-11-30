@@ -350,6 +350,23 @@ la API y `tests/test_ui_app.py`.
 - `strings.py` pasa algo de las 300 líneas.
 - Sin hacer: panel de análisis, miniaturas, prueba de rendimiento (20 trabajos).
 
+### Prueba de rendimiento de la lista (Fase 2b, 29/11/2026)
+
+`tests/test_ui_perf.py` cubre el criterio de rendimiento del anexo §17 para la
+lista de Descargas: 20 trabajos a 4 eventos/s y, aparte, 20 a 10 eventos/s
+durante 3 s en tiempo real.
+
+- Mide la mayor espera de un temporizador de 10 ms (límite: 100 ms) y cuántas
+  veces se refresca cada tarjeta (límite: 4 por segundo, más un margen de uno
+  por la ventana de medida).
+- Comprobada su utilidad: con `FLUSH_MS = 20` la prueba falla (28 refrescos en
+  3 s); con 250 pasa.
+- Pasa en Linux, offscreen. **No medida en Windows.** La latencia depende de la
+  máquina; si la prueba falla allí con un valor cercano a 100 ms, es ruido de
+  esa máquina y no necesariamente un defecto.
+- Cubre el modelo y la lista, no el pintado real con GPU. Las 5.000 filas del
+  Historial se probarán cuando exista esa vista (2d).
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
