@@ -93,7 +93,8 @@ def main() -> int:
 
         def shot(name: str, width: int, height: int) -> None:
             window.resize(width, height)
-            app.processEvents()
+            for _ in range(10):  # una sola pasada deja las tarjetas sin acomodar
+                app.processEvents()
             window.grab().save(str(out / f"{name}.png"))
 
         for index, name in enumerate(NAMES):

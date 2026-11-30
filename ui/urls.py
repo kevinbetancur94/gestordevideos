@@ -14,15 +14,18 @@ def extract_urls(text: str) -> list[str]:
     found: dict[str, None] = {}
     for match in URL.finditer(text):
         found[match.group().rstrip(TRAILING)] = None
-    return list(found)
+    return [url for url in found if is_valid_url(url)]
 
 
 def is_valid_url(text: str) -> bool:
     """http o https, con host y sin espacios."""
     if not text or any(c.isspace() for c in text):
         return False
-    parts = urlsplit(text)
-    return parts.scheme in ("http", "https") and bool(parts.hostname)
+    try:
+        parts = urlsplit(text)
+        return parts.scheme in ("http", "https") and bool(parts.hostname)
+    except ValueError:  # p. ej. «http://[» a medio escribir
+        return False
 
 
 def looks_valid(text: str) -> bool:

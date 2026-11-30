@@ -41,10 +41,23 @@ def test_extract_urls_keeps_order_drops_repeats_and_trailing_punctuation() -> No
         ("https://a.test/x y", False),
         ("file:///etc/passwd", False),
         ("", False),
+        ("http://[", False),
+        ("https://[::1", False),
+        ("https://[::1]/x", True),
     ],
 )
 def test_is_valid_url(value: str, valid: bool) -> None:
     assert is_valid_url(value) is valid
+
+
+def test_half_typed_brackets_are_flagged_instead_of_raising(qtbot: QtBot) -> None:
+    assert extract_urls("https://[ https://a.test/1") == ["https://a.test/1"]
+    bar = make_bar(qtbot)
+    with qtbot.capture_exceptions() as errors:
+        bar.field.setText("http://[")
+        bar.submit()
+    assert not errors
+    assert bar.field.property("invalid") is True
 
 
 def test_looks_valid_accepts_empty_and_lists_but_not_mixed_text() -> None:
