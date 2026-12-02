@@ -573,6 +573,30 @@ era el botón «Registro» con texto, que se añadió a las acciones del error.
   exige 20 px de holgura a 588 para cubrir tipografías más anchas.
 - Sin validar en Windows tras el cambio.
 
+### Fase 2c, paso 1 (2/12/2026): núcleo del sniffer sin Qt
+
+Hecho: `core/sniffer/classify.py`, `content.py`, `expiry.py` y
+`tests/test_sniffer_content.py` (44 pruebas). Todavía no hay sondeo con red,
+registro de candidatos, API ni vista Capturar.
+
+- `classify`: por URL y tipo de recurso, decide candidato (`.m3u8`, `.mpd`,
+  `.mp4`, `.webm`), segmento suelto (`.ts`, `.m4s`, `init.mp4`, `seg-12.mp4`...),
+  ruido (imágenes, JS, subtítulos) o «sondear» (sin extensión pero con pistas
+  como `playlist` o `manifest`, y solo en `xhr`, `fetch`, `media` u `other`).
+- `dedupe_key`: ignora `token`, `exp`, `sig`, `hash`... para no repetir el mismo
+  manifiesto con otro token; conserva parámetros reales como `id`.
+- `expiry_of`: lee `exp`, `expires`, `e` (epoch en segundos o milisegundos) y
+  `X-Amz-Date` + `X-Amz-Expires`; descarta valores fuera de 2001-2100.
+- `parse_hls` / `parse_mpd`: variantes, mejor BANDWIDTH y altura, directo y DRM.
+  AES-128 con clave normal no es DRM. Es DRM un `KEYFORMAT` distinto de
+  `identity` (en `EXT-X-KEY` o `EXT-X-SESSION-KEY`) y cualquier
+  `ContentProtection` de un MPD (Widevine, PlayReady, FairPlay, ClearKey, o
+  `cenc` sin sistema: sin clave no se puede descifrar).
+- Decisiones que el prompt no fija: `SAMPLE-AES` con `identity` no se marca como
+  DRM (el motor aún no lo descifra; está sin comprobar), y un MPD con DTD se
+  rechaza por seguridad.
+- **Sin comprobar contra sitios reales**: solo contra textos escritos a mano.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
