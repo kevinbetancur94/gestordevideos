@@ -203,6 +203,36 @@ UI_NAV_HISTORY = "Historial"
 UI_NAV_SETTINGS = "Ajustes"
 UI_NAV_TIP = "{name} ({shortcut})"
 UI_NAV_BADGE = "{name}, {count} nuevos"
+
+# Primer arranque
+UI_OB_STEP = "Paso {n} de {total}"
+UI_OB_LEGAL_TITLE = "Antes de empezar, lo serio"
+UI_OB_LEGAL_NAME = "Aviso legal"
+UI_OB_LEGAL_ACCEPT = "He leído el aviso y lo acepto"
+UI_OB_TOOLS_TITLE = "Herramientas de video"
+UI_OB_TOOLS_INTRO = (
+    "El Descargador necesita ffmpeg y ffprobe para unir, convertir y "
+    "comprobar los archivos."
+)
+UI_OB_TOOL_MISSING = "No encontrado"
+UI_OB_CHECKING = "Comprobando…"
+UI_OB_RECHECK = "Volver a comprobar"
+UI_OB_RESTART = (
+    "Al terminar la instalación, cierra y vuelve a abrir el Descargador "
+    "para que lo encuentre."
+)
+UI_OB_INSTALL_WIN = "En Windows, en una terminal: winget install Gyan.FFmpeg"
+UI_OB_INSTALL_MAC = "En macOS, en una terminal: brew install ffmpeg"
+UI_OB_INSTALL_LINUX = (
+    "En Linux, en una terminal: sudo apt install ffmpeg "
+    "(o el gestor de paquetes de tu distribución)"
+)
+UI_OB_FOLDER_TITLE = "¿Dónde guardo tus descargas?"
+UI_OB_FOLDER_CHANGE = "Cambiar carpeta"
+UI_OB_FOLDER_PICK = "Elige la carpeta de descargas"
+UI_OB_BACK = "Atrás"
+UI_OB_NEXT = "Continuar"
+UI_OB_FINISH = "Empezar"
 UI_EMPTY_DOWNLOADS = "Aquí no hay nada… todavía."
 UI_EMPTY_DOWNLOADS_HINT = "Las descargas aparecerán en esta vista."
 UI_EMPTY_CAPTURE = "Aún no has cazado nada."

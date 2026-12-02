@@ -33,7 +33,9 @@ from ui import (  # noqa: E402
     shell,
 )
 from ui.anim import AnimationClock  # noqa: E402
+from ui.first_run import Tools  # noqa: E402
 from ui.state import Filter  # noqa: E402
+from ui.views.onboarding import OnboardingView  # noqa: E402
 from ui.widgets.download_card import DownloadCard  # noqa: E402
 from ui.widgets.quality_chip import QualityChip  # noqa: E402
 
@@ -62,6 +64,28 @@ def cards(path: Path, items: list[Download], width: int) -> None:
     QApplication.processEvents()
     board.grab().save(str(path))
     board.close()
+
+
+def onboarding(out: Path) -> None:
+    """Los tres pasos del primer arranque y el aviso de ffmpeg ausente."""
+    window = QMainWindow()  # toma el fondo del tema
+    view = OnboardingView(choose_folder=lambda start: start, platform="win32")
+    window.setCentralWidget(view)
+    window.resize(1024, 640)
+    window.show()
+    view.set_folder(str(Path.home() / "Downloads" / "Descargador"))
+    QApplication.processEvents()
+    window.grab().save(str(out / "2d-arranque-1-aviso.png"))
+    view.accept.setChecked(True)
+    view.next.click()
+    view.show_tools(Tools(None, "6.1.1"))
+    QApplication.processEvents()
+    window.grab().save(str(out / "2d-arranque-2-falta-ffmpeg.png"))
+    view.show_tools(Tools("6.1.1", "6.1.1"))
+    view.next.click()
+    QApplication.processEvents()
+    window.grab().save(str(out / "2d-arranque-3-carpeta.png"))
+    window.close()
 
 
 def qualities(path: Path) -> None:
@@ -247,6 +271,7 @@ def main() -> int:
         history.show_page([], 0, first=True)
         shot("2d-historial-sin-resultados", 1280, 800)
     qualities(out / "2b-calidades.png")
+    onboarding(out)
     errors = [failed(code) for code in ErrorCode]
     for width in (588, 800):
         cards(out / f"2b-tarjetas-{width}.png", list(STATES.values()), width)

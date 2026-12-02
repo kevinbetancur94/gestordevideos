@@ -451,6 +451,27 @@ modo discreto y bandeja).
   cabeceras» necesitan que `retry` acepte carpeta y cabeceras, y «Actualizar
   yt-dlp» necesita un endpoint (Fase 5). Se propondrá antes de tocar el contrato.
 
+### Implementación (Fase 2d, 1/12/2026): primer arranque, vista y estado
+
+Hecho: `ui/first_run.py` (estado y textos de instalación), `ui/views/onboarding.py`
+(tres pasos: aviso legal, ffmpeg/ffprobe y carpeta de descargas),
+`tests/test_ui_onboarding.py` y capturas `docs/ui-shots/2d-arranque-*.png`
+(**pendientes de que Kev las revise**). **Aún no se muestra al abrir la app**:
+falta enlazarla en la ventana (siguiente módulo).
+
+- La aceptación del aviso legal se guarda en el `QSettings` de la ventana
+  (`primer_arranque/aviso_legal` = versión aceptada), no en la API: el contrato
+  no cambia. Subir `LEGAL_VERSION` vuelve a pedirlo.
+- La vista no habla con la API. Quien la use le pasa las herramientas con
+  `show_tools` y la carpeta con `set_folder`, y escucha `recheck` y `finished`.
+- Sin ffmpeg y ffprobe no se puede continuar (aviso bloqueante del prompt
+  maestro). Tras instalarlos hay que reabrir la app: la API los busca al
+  arrancar. Las instrucciones (`winget install Gyan.FFmpeg`, `brew install
+  ffmpeg`, `apt install ffmpeg`) **no se han comprobado en una máquina limpia**.
+- «Continuar» y «Empezar» se apagan hasta que el paso esté completo.
+- Se añadió la regla `QLabel[tone="warning"]` al QSS para marcar en ámbar lo que
+  falta.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

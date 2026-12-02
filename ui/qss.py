@@ -50,6 +50,7 @@ QLineEdit {{
 }}
 QLineEdit:focus {{ border-color: {theme.accent}; }}
 QLineEdit[invalid="true"] {{ border-color: {theme.warning}; }}
+QLabel[tone="warning"] {{ color: {theme.warning}; }}
 QPushButton[role="primary"] {{
     border: none;
     border-radius: {radius}px;
