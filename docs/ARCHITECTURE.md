@@ -611,6 +611,43 @@ regeneradas, **pendientes de que Kev las revise**.
 - Sin hacer en la 2d: vista previa de la plantilla de nombres. Pendiente de
   validar por Kev en Windows: bandeja, avisos y miniaturas reales de un sitio.
 
+### Fase 2c, paso 2 (2/12/2026): sondeo y registro de candidatos
+
+Hecho: `core/sniffer/probe.py`, `registry.py` y sus pruebas
+(`tests/test_sniffer_probe.py`, `test_sniffer_registry.py`: 30). **Aún no están
+conectados a la API**: `/candidates` sigue devolviendo vacío y `501` al añadir
+(`api/real_config.py`). Sigue la vista Capturar.
+
+Sondeo (`probe_url`, nunca lanza):
+- Pide la URL con el Referer, Origin, User-Agent y Cookie capturados y confirma
+  por contenido (`#EXTM3U`, `<MPD`). Para `.mp4`/`.webm` pide `Range: bytes=0-1023`
+  y comprueba que el tipo sea de video.
+- 401/403: `forbidden`. 404/410: `expired`. DRM: `drm`. URL con caducidad ya
+  pasada: `expired` sin pedir nada.
+- **Limitación del contrato**: no existe un estado «error». Un 5xx, un tiempo
+  agotado o una conexión rechazada también salen como `forbidden`, con el motivo
+  en `detail` (que nunca lleva la cookie). Proponer un estado `error` es un
+  cambio de contrato que hay que acordar.
+- Cada salto de redirección se vuelve a comprobar contra redes privadas
+  (`check_public`), el máximo son 5, y la cookie no viaja a otro host.
+- Lee como mucho 2 MB y no usa los proxies del sistema (`trust_env=False`); usa
+  el `proxy` y `no_check_certificate` del contexto.
+
+Registro (`CandidateRegistry`):
+- Un candidato seguro (`.m3u8`, `.mpd`, `.mp4`...) se devuelve al instante como
+  `probing` y se sondea en un hilo. Uno dudoso (sin extensión) se sondea antes de
+  contestar, porque puede no ser media: entonces no se registra (`NotMedia`).
+- Duplicados por `dedupe_key`: el mismo manifiesto con otro token es un solo
+  candidato; queda el contexto más reciente. Si el anterior falló o caducó, se
+  vuelve a sondear con el token nuevo.
+- `sweep()` marca como `expired` los válidos cuya caducidad ya pasó, sin red.
+- `best()`: el maestro con más variantes y, a igualdad, mayor BANDWIDTH; si no
+  hay manifiestos, el primer válido. Descarta DRM, caducados y bloqueados.
+- Tope de 200; al pasarse se descartan los más antiguos.
+- `close()` cancela los sondeos aún en cola.
+- **Sin comprobar contra sitios reales ni en Windows**: las pruebas usan un
+  transporte simulado de httpx.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
