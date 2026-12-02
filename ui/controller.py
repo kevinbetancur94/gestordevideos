@@ -15,6 +15,7 @@ from ui.widgets.error_actions import Action
 
 HEALTH_MS = 15_000
 BATCH = 500  # máximo de altas por petición según el contrato
+HISTORY = 10_000  # tope de la API al buscar repetidas
 # Solo se «reproducen» archivos de medios: nunca se abre un ejecutable.
 PLAYABLE = {".mp4", ".mkv", ".webm", ".mov", ".m4a", ".mp3", ".opus", ".ogg"}
 
@@ -49,8 +50,7 @@ class Controller(QObject):
         self.panel.download.connect(self._download)
         self.panel.canceled.connect(self._restore)
         self.panel.closed.connect(self._forget_analysis)
-        # Sin diálogo de pegado masivo: varias URLs se encolan directamente.
-        window.downloads.bulk.connect(self.add)
+        window.downloads.bulk.connect(self.bulk)
         window.downloads.action.connect(self.act)
         self.model.changed.connect(self._status)
         self.model.listed.connect(self._status)
@@ -161,6 +161,30 @@ class Controller(QObject):
     def _download(self, spec: DownloadSpec) -> None:
         self.client.create([spec], self._created, self._failed_add([spec.url]))
 
+    def bulk(self, links: list[str]) -> None:
+        """Enseña lo pegado, con lo ya descargado marcado, antes de encolar."""
+
+        def ask(known: set[str]) -> None:
+            known |= {d.url for d in self.model.visible()}
+            if self.dialogs.confirm_bulk(links, known):
+                self.add(links)
+            else:
+                self._restore(" ".join(links))
+
+        # El diálogo se abre fuera de la respuesta de red: bloquea hasta cerrarlo.
+        def found(page: DownloadList) -> None:
+            known = {d.url for d in page.items}
+            QTimer.singleShot(0, self, lambda: ask(known))
+
+        def failed(failure: ApiFailure) -> None:
+            if failure.offline:
+                self._restore(" ".join(links))
+                self._failed(failure)
+            else:  # sin historial se pregunta igual, solo con lo de la lista
+                QTimer.singleShot(0, self, lambda: ask(set()))
+
+        self.client.history(found, failed, limit=HISTORY)
+
     def add(self, links: list[str]) -> None:
         for start in range(0, len(links), BATCH):
             batch = links[start : start + BATCH]
@@ -209,6 +233,8 @@ class Controller(QObject):
             self._import_cookies(id)
         elif action is Action.SHOW_INSTRUCTIONS and download.error:
             self.dialogs.inform(strings.UI_INSTRUCTIONS[download.error.code])
+        elif action is Action.LOG:
+            self._show_log(id)
         elif action is Action.LOGIN_IN_CAPTURE:
             self.window.sidebar.select(1)
         else:
@@ -222,6 +248,12 @@ class Controller(QObject):
             self.dialogs.open_local(path.parent)
         elif path.suffix.lower() in PLAYABLE:
             self.dialogs.open_local(path)
+
+    def _show_log(self, id: str) -> None:
+        def show(content: str) -> None:
+            QTimer.singleShot(0, self, lambda: self.dialogs.show_log(content))
+
+        self.client.log(id, show, self._failed)
 
     def _import_cookies(self, id: str) -> None:
         content = self.dialogs.pick_cookies()

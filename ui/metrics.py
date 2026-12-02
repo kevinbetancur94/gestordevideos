@@ -40,3 +40,4 @@ class Metrics:
     PANEL_W, PANEL_W_SMALL, PANEL_MS = 400, 360, 180
     PANEL_WIDE_MIN, PANEL_PUSH_MIN = 1280, 1180  # anchos de ventana
     SCRIM_ALPHA = 160
+    DIALOG_W, DIALOG_H = 640, 420

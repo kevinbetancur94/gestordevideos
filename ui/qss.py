@@ -136,6 +136,24 @@ QCheckBox::indicator:checked {{
 }}
 QCheckBox:focus::indicator {{ border-color: {theme.accent_hover}; }}
 QPushButton[role="option"]:disabled {{ color: {theme.text_muted}; }}
+QDialog {{ background: {theme.bg_surface}; }}
+QDialog QPushButton {{
+    background: {theme.bg_elevated};
+    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border-radius: {radius}px;
+    padding: {Metrics.XS}px {Metrics.M}px;
+}}
+QDialog QPushButton:focus {{ border-color: {theme.accent}; }}
+QDialog QPushButton[role="primary"] {{
+    border: {Metrics.FOCUS_W}px solid {theme.accent};
+    background: {theme.accent_pressed};
+}}
+QPlainTextEdit, QListWidget {{
+    background: {theme.bg_base};
+    border: 1px solid {theme.border};
+    border-radius: {radius}px;
+    selection-background-color: {theme.accent_pressed};
+}}
 QToolTip {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};

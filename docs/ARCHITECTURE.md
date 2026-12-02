@@ -410,6 +410,23 @@ Capturas `docs/ui-shots/2b-panel*.png`, **pendientes de que Kev las revise**.
 Kev pidió el 30/11 seguir sin probar en su PC. Lo pendiente de comprobar sigue
 pendiente, incluido el cierre a mitad de una descarga en Windows.
 
+### Implementación (Fase 2b, paso 9, 1/12/2026): registro y pegado masivo
+
+Hecho: `ui/widgets/text_dialogs.py` (registro con copiar y exportar; pegado
+masivo), acción «Registro» en toda tarjeta fallida y `tests/test_ui_dialogs.py`.
+Capturas `docs/ui-shots/2b-dialogo-*.png`, **pendientes de que Kev las revise**.
+
+- Varias URLs (pegadas, arrastradas o de un .txt) abren el diálogo con las ya
+  conocidas marcadas, comparadas con las descargas y el historial (hasta 10 000).
+  Al aceptar se encolan con los ajustes por defecto; al cancelar vuelven al campo.
+- Ctrl+V con varias URLs ahora también va al diálogo.
+- El diálogo de confirmar al cancelar salía con fondo blanco y texto ilegible;
+  ahora usa el tema y botones en español.
+- La etiqueta es «Registro» (no «Ver registro») para que quepa la fila de
+  «login requerido» en el ancho mínimo.
+- Sin hacer: marcar duplicados por ID de video (solo por URL), vista previa de
+  plantilla, miniaturas.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

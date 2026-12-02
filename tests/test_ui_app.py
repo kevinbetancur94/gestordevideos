@@ -34,6 +34,9 @@ class Answers(Dialogs):
         self.yes = False
         self.asked: list[str] = []
         self.opened: list[Path] = []
+        self.bulk_answer = True
+        self.bulk_asked: tuple[list[str], set[str]] | None = None
+        self.log: str | None = None
 
     def confirm_cancel(self, title: str) -> bool:
         self.asked.append(title)
@@ -41,6 +44,13 @@ class Answers(Dialogs):
 
     def open_local(self, path: Path) -> None:
         self.opened.append(path)
+
+    def show_log(self, content: str) -> None:
+        self.log = content
+
+    def confirm_bulk(self, links: list[str], known: set[str]) -> bool:
+        self.bulk_asked = (links, known)
+        return self.bulk_answer
 
 
 @pytest.fixture
@@ -200,3 +210,45 @@ def test_closing_with_toasts_on_screen_is_clean(qtbot: QtBot) -> None:
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         QApplication.processEvents()
     assert not errors
+
+
+def test_bulk_asks_first_and_marks_what_is_already_there(
+    app_: App, qtbot: QtBot
+) -> None:
+    window, controller, answers = app_
+    assert isinstance(answers, Answers)
+    qtbot.waitUntil(lambda: bool(window.model.visible()) or True, timeout=1000)
+    old = f"https://fake.test/normal/{os.urandom(4).hex()}"
+    new = f"https://fake.test/normal/{os.urandom(4).hex()}"
+    controller.add([old])
+    qtbot.waitUntil(
+        lambda: old in {d.url for d in window.model.visible()}, timeout=5000
+    )
+
+    answers.bulk_answer = False
+    controller.bulk([old, new])
+    field = window.downloads.bar.field
+    qtbot.waitUntil(lambda: field.text() == f"{old} {new}", timeout=5000)
+    assert answers.bulk_asked and answers.bulk_asked[0] == [old, new]
+    assert old in answers.bulk_asked[1] and new not in answers.bulk_asked[1]
+    assert new not in {d.url for d in window.model.visible()}
+
+    answers.bulk_answer = True
+    field.clear()
+    controller.bulk([new])
+    qtbot.waitUntil(
+        lambda: new in {d.url for d in window.model.visible()}, timeout=5000
+    )
+
+
+def test_log_action_shows_the_download_log(app_: App, qtbot: QtBot) -> None:
+    window, controller, answers = app_
+    assert isinstance(answers, Answers)
+    url = f"https://fake.test/normal/{os.urandom(4).hex()}"
+    controller.add([url])
+    qtbot.waitUntil(
+        lambda: url in {d.url for d in window.model.visible()}, timeout=5000
+    )
+    id = next(d.id for d in window.model.visible() if d.url == url)
+    controller.act(id, Action.LOG.value)
+    qtbot.waitUntil(lambda: answers.log is not None, timeout=5000)

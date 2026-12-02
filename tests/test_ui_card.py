@@ -84,7 +84,7 @@ EXPECTED = {
 @pytest.mark.parametrize("code", EXPECTED)
 def test_error_actions(qtbot: QtBot, code: ErrorCode) -> None:
     card = card_for(qtbot, failed(code))
-    wanted = [*EXPECTED[code], Action.DISMISS]
+    wanted = [*EXPECTED[code], Action.LOG, Action.DISMISS]
     assert list(card.errors.buttons) == wanted
     sent: list[tuple[str, str]] = []
     card.triggered.connect(lambda id, action: sent.append((id, action)))

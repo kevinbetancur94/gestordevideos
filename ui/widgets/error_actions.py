@@ -30,6 +30,7 @@ class Action(StrEnum):
     CHANGE_FOLDER = "change_folder"
     UPDATE_YTDLP = "update_ytdlp"
     KEEP_PARTIAL = "keep_partial"
+    LOG = "log"
 
 
 LABELS = {
@@ -43,6 +44,7 @@ LABELS = {
     Action.CHANGE_FOLDER: strings.UI_ACTION_CHANGE_FOLDER,
     Action.UPDATE_YTDLP: strings.UI_ACTION_UPDATE_YTDLP,
     Action.KEEP_PARTIAL: strings.UI_ACTION_KEEP_PARTIAL,
+    Action.LOG: strings.UI_ACTION_LOG,
 }
 
 _BY_CODE: dict[ErrorCode, tuple[Action, ...]] = {
@@ -67,8 +69,8 @@ _BY_CODE: dict[ErrorCode, tuple[Action, ...]] = {
 
 
 def actions_for(code: ErrorCode) -> tuple[Action, ...]:
-    """Toda descarga fallida se puede además descartar."""
-    return (*_BY_CODE[code], Action.DISMISS)
+    """Toda descarga fallida enseña además su registro y se puede descartar."""
+    return (*_BY_CODE[code], Action.LOG, Action.DISMISS)
 
 
 class ErrorActions(QWidget):
