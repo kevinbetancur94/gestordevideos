@@ -72,6 +72,7 @@ class Thumbnail(QWidget):
         theme.bus.changed.connect(self.update)
         discreet.changed.connect(self.update)
         loader.ready.connect(self._arrived)
+        loader.cleared.connect(self._forget)
 
     def set_url(self, url: str | None) -> None:
         if url != self.url:
@@ -95,6 +96,10 @@ class Thumbnail(QWidget):
             make = sharp if sharp_now else mosaic
             self._cache[key] = make(image, self.size() * self.devicePixelRatioF())
         return self._cache[key]
+
+    def _forget(self) -> None:
+        self._cache.clear()
+        self.update()
 
     def _arrived(self, url: str) -> None:
         if url == self.url:

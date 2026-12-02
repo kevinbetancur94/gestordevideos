@@ -476,3 +476,9 @@ UI_TOAST_COOKIES_IMPORTED = "Cookies importadas."
 UI_TRAY_SHOW = "Mostrar"
 UI_TRAY_PAUSE = "Pausar todo"
 UI_TRAY_QUIT = "Salir"
+
+# --- Notificaciones y caché (2d). Neutras: sin títulos ni sitios.
+UI_NOTIFY_DONE = "Descarga completada"
+UI_NOTIFY_FAILED = "Descarga fallida"
+UI_SET_CLEAR_THUMBS = "Vaciar caché de miniaturas"
+UI_TOAST_THUMBS_CLEARED = "Caché de miniaturas vaciada."

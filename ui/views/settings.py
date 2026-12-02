@@ -42,6 +42,7 @@ class SettingsView(QWidget):
     import_cookies = Signal()
     delete_domain = Signal(str)
     pick_folder = Signal()
+    clear_thumbnails = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -65,7 +66,11 @@ class SettingsView(QWidget):
         self.legal = QLabel(strings.LEGAL)
         self.legal.setWordWrap(True)
         self.legal.setProperty("role", "secondary")
-        self.form.append(strings.UI_SET_ABOUT, self.about, self.legal)
+        self.clear_button = _button(strings.UI_SET_CLEAR_THUMBS)
+        self.clear_button.setMinimumWidth(2 * BUTTON_W)
+        self.form.append(
+            strings.UI_SET_ABOUT, self.about, self.legal, self.clear_button
+        )
 
         body = QWidget()
         body.setObjectName("settingsBody")
@@ -97,6 +102,7 @@ class SettingsView(QWidget):
         self.import_button.clicked.connect(self.import_cookies)
         self.delete_button.clicked.connect(self._delete)
         self.form.pick_folder.connect(self.pick_folder)
+        self.clear_button.clicked.connect(self.clear_thumbnails)
         self.domains.currentRowChanged.connect(
             lambda row: self.delete_button.setEnabled(row >= 0)
         )

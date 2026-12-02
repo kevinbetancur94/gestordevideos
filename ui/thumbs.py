@@ -62,6 +62,7 @@ class ThumbLoader(QObject):
 
     fetched = Signal(str, bytes)  # de los hilos al principal
     ready = Signal(str)
+    cleared = Signal()
 
     def __init__(self, fetch: Fetch = download) -> None:
         super().__init__()
@@ -82,6 +83,12 @@ class ThumbLoader(QObject):
             self._asked.add(url)
             self._pool.start(_Job(self, url))
         return None
+
+    def clear(self) -> None:
+        """Olvida todo lo descargado; se volverá a pedir al mostrarlo."""
+        self.images.clear()
+        self._asked.clear()
+        self.cleared.emit()
 
     @Slot(str, bytes)
     def _store(self, url: str, data: bytes) -> None:

@@ -5,6 +5,7 @@ from pydantic import ValidationError
 import strings
 from core.api_schema import CookieDomain, Settings
 from ui.controller import Controller
+from ui.thumbs import loader
 from ui.views.settings import SettingsView
 
 SETTINGS_VIEW = 3
@@ -21,6 +22,7 @@ class SettingsController:
         view.import_cookies.connect(self.import_cookies)
         view.delete_domain.connect(self.delete_domain)
         view.pick_folder.connect(self.pick_folder)
+        view.clear_thumbnails.connect(self.clear_thumbnails)
         main.events.connected.connect(self.load)
         main.window.sidebar.selected.connect(self._entered)
 
@@ -82,6 +84,10 @@ class SettingsController:
             self.main.window.toasts.show(strings.UI_TOAST_COOKIES_IMPORTED)
 
         self.client.import_cookies(content, done, self.main._failed)
+
+    def clear_thumbnails(self) -> None:
+        loader.clear()
+        self.main.window.toasts.show(strings.UI_TOAST_THUMBS_CLEARED)
 
     def delete_domain(self, domain: str) -> None:
         def done(_: object) -> None:

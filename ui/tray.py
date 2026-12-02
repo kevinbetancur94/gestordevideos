@@ -11,6 +11,8 @@ from PySide6.QtWidgets import QMenu, QSystemTrayIcon
 
 import strings
 
+NOTIFY_MS = 5000
+
 
 class Tray(QObject):
     """Envuelve `QSystemTrayIcon`; solo avisa de lo que pide el usuario."""
@@ -38,6 +40,16 @@ class Tray(QObject):
         """Muestra el icono solo cuando hay bandeja en este escritorio."""
         if self.available:
             self.icon.setVisible(visible)
+
+    def notify(self, message: str) -> None:
+        """Aviso del sistema; el título es siempre el nombre neutro de la app."""
+        if self.available and self.icon.isVisible():
+            self.icon.showMessage(
+                strings.UI_WINDOW_TITLE,
+                message,
+                QSystemTrayIcon.MessageIcon.NoIcon,
+                NOTIFY_MS,
+            )
 
     def _activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
         if reason in (

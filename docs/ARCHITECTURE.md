@@ -543,6 +543,23 @@ Hecho: `ui/first_run_controller.py`, la ventana tiene ahora dos páginas
   conexión; sin ella, «Finalizar» avisa de que no hay conexión).
 - El aviso legal del primer arranque queda cubierto; el del README ya existía.
 
+### Implementación (Fase 2d, paso 7, 2/12/2026): avisos neutros y caché de miniaturas
+
+Hecho: `Tray.notify`, `Controller._notify`, `ThumbLoader.clear` y el botón
+«Vaciar caché de miniaturas» (Ajustes, Acerca de); `tests/test_ui_notify.py`
+(6 pruebas).
+
+- Al pasar una descarga a completada o fallida sale un aviso del sistema con el
+  nombre neutro de la app como título y «Descarga completada» / «Descarga
+  fallida» como texto: nunca título del video, sitio ni miniatura.
+- Solo si `notifications` está activo y la ventana no es la activa (si la miras,
+  ya está el aviso dentro de la app).
+- Sin verificar con una bandeja real de Windows/Linux.
+- **Kev (2/12/2026) revisó y aprobó** el Historial, Ajustes, el modo discreto, la
+  bandeja y el primer arranque («todo bien»).
+- Sin hacer en la 2d: miniaturas en el panel de análisis y el Historial, vista
+  previa de la plantilla de nombres, monitor de portapapeles (Fase 4).
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

@@ -102,6 +102,18 @@ class Controller(QObject):
         done = JobState.COMPLETED
         if before and download and before.state is not done is download.state:
             self.window.toasts.show(strings.UI_TOAST_DONE)
+        if before and download and before.state is not download.state:
+            self._notify(download.state)
+
+    def _notify(self, state: JobState) -> None:
+        """Aviso del sistema, sin título ni sitio, y solo si no estás mirando la app."""
+        wanted = {
+            JobState.COMPLETED: strings.UI_NOTIFY_DONE,
+            JobState.FAILED: strings.UI_NOTIFY_FAILED,
+        }
+        enabled = self.settings is None or self.settings.notifications
+        if state in wanted and enabled and not self.window.isActiveWindow():
+            self.window.tray.notify(wanted[state])
 
     def _ask_health(self) -> None:
         self.client.health(self._got_health, self._failed)
