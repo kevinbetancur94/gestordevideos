@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer
+from PySide6.QtCore import QObject, QTimer, Signal
 
 import strings
 from core.api_schema import CreateResult, DownloadList, Health, Settings
@@ -25,6 +25,9 @@ PLAYABLE = {".mp4", ".mkv", ".webm", ".mov", ".m4a", ".mp3", ".opus", ".ogg"}
 class Controller(QObject):
     """La única pieza de la interfaz que conoce a la vez vista y API."""
 
+    health_changed = Signal(object)
+    settings_changed = Signal(object)
+
     def __init__(
         self,
         window: Shell,
@@ -39,6 +42,7 @@ class Controller(QObject):
         self.settings: Settings | None = None
         self.health: Health | None = None
         self.online = False
+        self.helpers: list[object] = []
         self._missed: list[object] | None = None  # eventos durante una carga
         self._timer = QTimer(self)
         self._timer.setInterval(HEALTH_MS)
@@ -105,11 +109,13 @@ class Controller(QObject):
     def _got_health(self, health: Health) -> None:
         self.health = health
         self._status()
+        self.health_changed.emit(health)
 
     def _got_settings(self, settings: Settings) -> None:
         self.settings = settings
         discreet.set_level(settings.discreet_level)
         self.window.close_to_tray = settings.close_to_tray
+        self.settings_changed.emit(settings)
         self.window.status.low_space_bytes = int(settings.low_disk_gb * 10**9)
         self._status()
 

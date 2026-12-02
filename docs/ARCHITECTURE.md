@@ -527,6 +527,22 @@ Hecho: `ui/tray.py`, cambios en `ui/shell.py` y `ui/controller.py`,
   Linux/Wayland y Windows hay que probarlo), y las notificaciones del sistema
   neutras siguen sin hacer.
 
+### Implementación (Fase 2d, paso 6, 2/12/2026): primer arranque enlazado
+
+Hecho: `ui/first_run_controller.py`, la ventana tiene ahora dos páginas
+(la app y el asistente, `Shell.show_onboarding`), el controlador emite
+`health_changed` y `settings_changed`, y `app.py` lo crea. 3 pruebas nuevas
+(`tests/test_ui_first_run_link.py`). Contrato sin cambios.
+
+- Al abrir la app, si el aviso legal vigente no está aceptado, el asistente
+  cubre toda la ventana; Ctrl+V no hace nada mientras tanto.
+- Las herramientas salen de `GET /health`; la carpeta propuesta, de los ajustes.
+  Al terminar se guarda `download_dir` con `PUT /settings` y la aceptación en
+  `ventana.ini`. Si se cierra a medias, vuelve a aparecer.
+- Sin verificar en Windows ni sin la API arrancada (solo se enlaza cuando hay
+  conexión; sin ella, «Finalizar» avisa de que no hay conexión).
+- El aviso legal del primer arranque queda cubierto; el del README ya existía.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

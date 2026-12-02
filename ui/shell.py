@@ -28,6 +28,7 @@ from ui.tray import Tray
 from ui.views.capture import CaptureView
 from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
+from ui.views.onboarding import OnboardingView
 from ui.views.settings import SettingsView
 from ui.widgets.sidebar import Sidebar
 from ui.widgets.status_bar import StatusBar
@@ -85,7 +86,11 @@ class Shell(QMainWindow):
         column.setSpacing(0)
         column.addLayout(row, 1)
         column.addWidget(self.status)
-        self.setCentralWidget(root)
+        self.onboarding = OnboardingView()
+        self.pages = QStackedWidget()  # 0: la app, 1: el primer arranque
+        self.pages.addWidget(root)
+        self.pages.addWidget(self.onboarding)
+        self.setCentralWidget(self.pages)
         self.toasts = Toasts(self)
         self.tray = Tray(ASSETS / "app-icon-neutral.svg", self)
         self.tray.set_visible(True)
@@ -110,8 +115,14 @@ class Shell(QMainWindow):
         if isinstance(saved, QByteArray):
             self.restoreGeometry(saved)
 
+    def show_onboarding(self, on: bool) -> None:
+        """El asistente ocupa toda la ventana mientras falte completarlo."""
+        self.pages.setCurrentIndex(1 if on else 0)
+
     def _paste(self) -> None:
         """Fuera de un campo de texto, pega y analiza (anexo §8)."""
+        if self.pages.currentIndex() == 1:
+            return
         self.sidebar.select(0)
         field = self.downloads.bar.field
         field.setFocus()
