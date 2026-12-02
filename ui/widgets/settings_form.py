@@ -1,0 +1,223 @@
+"""Campos de los ajustes (anexo §12), con `fill` y `collect` contra `Settings`."""
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+import strings
+from core.api_schema import Settings
+from ui.fonts import mono, text
+from ui.metrics import Metrics
+
+MB = 1_000_000
+SPIN_W, COMBO_W, EDIT_W = 120, 260, 520
+DUPLICATES = (
+    ("skip", strings.UI_SET_DUP_SKIP),
+    ("rename", strings.UI_SET_DUP_RENAME),
+    ("overwrite", strings.UI_SET_DUP_OVERWRITE),
+)
+LEVELS = (
+    ("mosaico", strings.UI_SET_LEVEL_MOSAIC),
+    ("oculto", strings.UI_SET_LEVEL_HIDDEN),
+    ("off", strings.UI_SET_LEVEL_OFF),
+)
+FLAGS = (
+    ("allow_private_networks", strings.UI_SET_PRIVATE),
+    ("notifications", strings.UI_SET_NOTIFY),
+    ("clipboard_monitor", strings.UI_SET_CLIPBOARD),
+    ("close_to_tray", strings.UI_SET_TRAY),
+    ("cache_thumbnails", strings.UI_SET_CACHE),
+)
+# (campo, texto, mínimo, máximo) de los números enteros y decimales
+INTS = (
+    ("max_concurrent", strings.UI_SET_CONCURRENT, 1, 10),
+    ("fragment_concurrency", strings.UI_SET_FRAGMENTS, 1, 16),
+    ("segment_retries", strings.UI_SET_RETRIES, 1, 10),
+    ("manifest_max_age_min", strings.UI_SET_MANIFEST_AGE, 1, 1440),
+    ("live_stale_cycles", strings.UI_SET_LIVE_STALE, 2, 100),
+)
+FLOATS = (
+    ("live_max_hours", strings.UI_SET_LIVE_HOURS, 0.1, 72.0),
+    ("live_max_gb", strings.UI_SET_LIVE_GB, 0.1, 500.0),
+    ("low_disk_gb", strings.UI_SET_LOW_DISK, 0.0, 500.0),
+)
+
+
+def section(title: str) -> QLabel:
+    label = QLabel(title)
+    label.setFont(text(Metrics.FONT_TITLE))
+    return label
+
+
+class SettingsForm(QWidget):
+    """Todos los campos editables, agrupados por secciones."""
+
+    pick_folder = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.ints: dict[str, QSpinBox] = {}
+        self.floats: dict[str, QDoubleSpinBox] = {}
+        self.flags: dict[str, QCheckBox] = {}
+        self.directory = QLineEdit()
+        self.directory.setReadOnly(True)
+        self.choose = QPushButton(strings.UI_SET_DIR_PICK)
+        self.template = QLineEdit()
+        self.duplicates = self._combo(DUPLICATES)
+        self.rate = QDoubleSpinBox()
+        self.rate.setRange(0, 10_000)
+        self.rate.setDecimals(1)
+        self.rate.setFont(mono(Metrics.FONT_BODY))
+        self.proxy = QLineEdit()
+        self.level = self._combo(LEVELS)
+
+        for box in (self.rate,):
+            box.setFixedWidth(SPIN_W)
+        for combo in (self.duplicates, self.level):
+            combo.setMaximumWidth(COMBO_W)
+        for edit in (self.directory, self.template, self.proxy):
+            edit.setMaximumWidth(EDIT_W)
+        self.choose.setProperty("role", "action")
+        self.choose.setFixedSize(Metrics.XXL * 3, Metrics.COMMAND_H)
+        self.sections: dict[str, QFormLayout] = {}
+        general = self._block(strings.UI_SET_GENERAL)
+        folder = QHBoxLayout()
+        folder.addWidget(self.directory, 1)
+        folder.addWidget(self.choose)
+        general.addRow(strings.UI_SET_DIR, folder)
+        general.addRow(strings.UI_SET_TEMPLATE, self.template)
+        general.addRow(strings.UI_SET_DUPLICATES, self.duplicates)
+        network = self._block(strings.UI_SET_NETWORK)
+        for name in ("max_concurrent", "fragment_concurrency", "segment_retries"):
+            network.addRow(*self._int(name))
+        network.addRow(strings.UI_SET_RATE, self.rate)
+        network.addRow(strings.UI_SET_PROXY, self.proxy)
+        discreet = self._block(strings.UI_SET_DISCREET)
+        discreet.addRow(strings.UI_SET_DISCREET_LEVEL, self.level)
+        self._flag(discreet, "cache_thumbnails")
+        advanced = self._block(strings.UI_SET_ADVANCED)
+        for name in ("manifest_max_age_min", "live_stale_cycles"):
+            advanced.addRow(*self._int(name))
+        for name, label, low, high in FLOATS:
+            advanced.addRow(label, self._float(name, low, high))
+        for name in ("allow_private_networks", "notifications"):
+            self._flag(advanced, name)
+        for name in ("clipboard_monitor", "close_to_tray"):
+            self._flag(advanced, name)
+        self.choose.clicked.connect(self.pick_folder)
+        self.cookies_slot = self._slot_after(strings.UI_SET_COOKIES)
+
+    # --- construcción
+
+    def _combo(self, options: tuple[tuple[str, str], ...]) -> QComboBox:
+        combo = QComboBox()
+        for value, label in options:
+            combo.addItem(label, value)
+        return combo
+
+    def _block(self, title: str) -> QFormLayout:
+        """Cada sección es un bloque vertical: título y formulario."""
+        layout = self.layout()
+        if layout is None:
+            outer = QVBoxLayout(self)
+            outer.setContentsMargins(0, 0, 0, 0)
+            outer.setSpacing(Metrics.M)
+            layout = outer
+        assert isinstance(layout, QVBoxLayout)
+        layout.addSpacing(Metrics.M)
+        layout.addWidget(section(title))
+        form = QFormLayout()
+        form.setHorizontalSpacing(Metrics.XL)
+        form.setVerticalSpacing(Metrics.S)
+        layout.addLayout(form)
+        self.sections[title] = form
+        return form
+
+    def _slot_after(self, title: str) -> QVBoxLayout:
+        """Hueco para la lista de cookies, que pone la vista."""
+        layout = self.layout()
+        assert isinstance(layout, QVBoxLayout)
+        layout.addSpacing(Metrics.M)
+        layout.addWidget(section(title))
+        slot = QVBoxLayout()
+        layout.addLayout(slot)
+        return slot
+
+    def append(self, title: str, *widgets: QWidget) -> None:
+        """Sección extra al final, con widgets ya hechos."""
+        layout = self.layout()
+        assert isinstance(layout, QVBoxLayout)
+        layout.addSpacing(Metrics.M)
+        layout.addWidget(section(title))
+        for widget in widgets:
+            layout.addWidget(widget)
+
+    def _int(self, name: str) -> tuple[str, QSpinBox]:
+        _, label, low, high = next(row for row in INTS if row[0] == name)
+        box = QSpinBox()
+        box.setRange(low, high)
+        box.setFont(mono(Metrics.FONT_BODY))
+        box.setFixedWidth(SPIN_W)
+        self.ints[name] = box
+        return label, box
+
+    def _float(self, name: str, low: float, high: float) -> QDoubleSpinBox:
+        box = QDoubleSpinBox()
+        box.setRange(low, high)
+        box.setDecimals(1)
+        box.setFont(mono(Metrics.FONT_BODY))
+        box.setFixedWidth(SPIN_W)
+        self.floats[name] = box
+        return box
+
+    def _flag(self, form: QFormLayout, name: str) -> None:
+        label = next(text for key, text in FLAGS if key == name)
+        box = QCheckBox(label)
+        self.flags[name] = box
+        form.addRow(box)
+
+    # --- datos
+
+    def fill(self, settings: Settings) -> None:
+        self.directory.setText(settings.download_dir)
+        self.template.setText(settings.filename_template)
+        self._select(self.duplicates, settings.duplicate_policy)
+        self._select(self.level, settings.discreet_level)
+        self.rate.setValue((settings.rate_limit_bps or 0) / MB)
+        self.proxy.setText(settings.proxy or "")
+        for name, box in self.ints.items():
+            box.setValue(getattr(settings, name))
+        for name, spin in self.floats.items():
+            spin.setValue(getattr(settings, name))
+        for name, check in self.flags.items():
+            check.setChecked(getattr(settings, name))
+
+    def collect(self, base: Settings) -> Settings:
+        """`base` con lo que hay en los campos; valida con pydantic."""
+        values: dict[str, object] = {
+            "download_dir": self.directory.text(),
+            "filename_template": self.template.text().strip() or base.filename_template,
+            "duplicate_policy": self.duplicates.currentData(),
+            "discreet_level": self.level.currentData(),
+            "rate_limit_bps": int(self.rate.value() * MB) or None,
+            "proxy": self.proxy.text().strip() or None,
+        }
+        values |= {name: box.value() for name, box in self.ints.items()}
+        values |= {name: spin.value() for name, spin in self.floats.items()}
+        values |= {name: check.isChecked() for name, check in self.flags.items()}
+        return Settings.model_validate(base.model_dump() | values)
+
+    @staticmethod
+    def _select(combo: QComboBox, value: str) -> None:
+        combo.setCurrentIndex(max(0, combo.findData(value)))

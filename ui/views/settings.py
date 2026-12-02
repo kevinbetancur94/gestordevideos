@@ -1,13 +1,140 @@
-"""Vista Ajustes; las secciones llegan en la 2d."""
+"""Vista Ajustes: formulario, cookies y versiones (anexo §12).
+
+Solo muestra y avisa; guardar, restablecer y las cookies las resuelve quien
+escuche las señales.
+"""
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
 
 import strings
-from ui.widgets.empty_state import EmptyState
+from core.api_schema import CookieDomain, Health, Settings
+from ui.fonts import mono, text
+from ui.metrics import Metrics
+from ui.widgets.settings_form import SettingsForm
+
+BUTTON_W = 112
 
 
-class SettingsView(EmptyState):
-    """Estado vacío de la vista."""
+def _button(label: str, primary: bool = False) -> QPushButton:
+    button = QPushButton(label)
+    button.setProperty("role", "primary" if primary else "action")
+    button.setFont(text(Metrics.FONT_BODY))
+    button.setFixedHeight(Metrics.COMMAND_H)
+    button.setMinimumWidth(BUTTON_W)
+    button.setCursor(Qt.CursorShape.PointingHandCursor)
+    return button
 
-    def __init__(self) -> None:
-        super().__init__(
-            "settings", strings.UI_EMPTY_SETTINGS, strings.UI_EMPTY_SETTINGS_HINT
+
+class SettingsView(QWidget):
+    """Ajustes editables con guardado explícito."""
+
+    save = Signal()
+    reset = Signal()
+    import_cookies = Signal()
+    delete_domain = Signal(str)
+    pick_folder = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.form = SettingsForm()
+        self.domains = QListWidget()
+        self.domains.setAccessibleName(strings.UI_SET_COOKIES)
+        self.domains.setFixedHeight(5 * (Metrics.ROW_TITLE + Metrics.XS))
+        self.import_button = _button(strings.UI_SET_COOKIES_IMPORT)
+        self.delete_button = _button(strings.UI_SET_COOKIES_DELETE)
+        self.delete_button.setEnabled(False)
+        cookies = QHBoxLayout()
+        cookies.addWidget(self.import_button)
+        cookies.addWidget(self.delete_button)
+        cookies.addStretch()
+        self.form.cookies_slot.addWidget(self.domains)
+        self.form.cookies_slot.addLayout(cookies)
+
+        self.about = QLabel()
+        self.about.setFont(mono(Metrics.FONT_CAPTION))
+        self.about.setProperty("role", "secondary")
+        self.legal = QLabel(strings.LEGAL)
+        self.legal.setWordWrap(True)
+        self.legal.setProperty("role", "secondary")
+        self.form.append(strings.UI_SET_ABOUT, self.about, self.legal)
+
+        body = QWidget()
+        body.setObjectName("settingsBody")
+        column = QVBoxLayout(body)
+        column.setContentsMargins(0, 0, Metrics.L, 0)
+        column.addWidget(self.form)
+        column.addStretch()
+        self.scroller = QScrollArea()
+        self.scroller.setWidgetResizable(True)
+        self.scroller.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.scroller.setWidget(body)
+        self.scroller.setAccessibleName(strings.UI_SET_NAME)
+        self.scroller.viewport().setAutoFillBackground(False)
+
+        self.save_button = _button(strings.UI_SET_SAVE, primary=True)
+        self.reset_button = _button(strings.UI_SET_RESET)
+        footer = QHBoxLayout()
+        footer.addStretch()
+        footer.addWidget(self.reset_button)
+        footer.addWidget(self.save_button)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(Metrics.XL, Metrics.L, Metrics.XL, Metrics.L)
+        layout.setSpacing(Metrics.M)
+        layout.addWidget(self.scroller, 1)
+        layout.addLayout(footer)
+
+        self.save_button.clicked.connect(self.save)
+        self.reset_button.clicked.connect(self.reset)
+        self.import_button.clicked.connect(self.import_cookies)
+        self.delete_button.clicked.connect(self._delete)
+        self.form.pick_folder.connect(self.pick_folder)
+        self.domains.currentRowChanged.connect(
+            lambda row: self.delete_button.setEnabled(row >= 0)
         )
+
+    def fill(self, settings: Settings) -> None:
+        self.form.fill(settings)
+
+    def show_cookies(self, items: list[CookieDomain]) -> None:
+        self.domains.clear()
+        for item in items:
+            row = strings.UI_SET_COOKIES_ROW.format(
+                domain=item.domain, count=item.count
+            )
+            self.domains.addItem(row)
+            self.domains.item(self.domains.count() - 1).setData(
+                Qt.ItemDataRole.UserRole, item.domain
+            )
+        if not items:
+            self.domains.addItem(strings.UI_SET_COOKIES_NONE)
+            self.domains.item(0).setFlags(Qt.ItemFlag.NoItemFlags)
+
+    def show_versions(self, health: Health) -> None:
+        missing = strings.UI_SET_MISSING
+        rows = {
+            strings.UI_SET_ABOUT_APP: health.app_version,
+            "yt-dlp": health.ytdlp_version or missing,
+            "ffmpeg": health.ffmpeg_version or missing,
+            "ffprobe": health.ffprobe_version or missing,
+        }
+        self.about.setText(
+            "\n".join(
+                strings.UI_SET_ABOUT_LINE.format(name=k, value=v)
+                for k, v in rows.items()
+            )
+        )
+
+    def _delete(self) -> None:
+        item = self.domains.currentItem()
+        domain = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if domain:
+            self.delete_domain.emit(domain)

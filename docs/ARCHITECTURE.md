@@ -472,6 +472,25 @@ falta enlazarla en la ventana (siguiente módulo).
 - Se añadió la regla `QLabel[tone="warning"]` al QSS para marcar en ámbar lo que
   falta.
 
+### Implementación (Fase 2d, paso 3, 2/12/2026): vista Ajustes
+
+Hecho: `ui/widgets/settings_form.py` (campos), `ui/views/settings.py` (vista),
+`ui/settings_controller.py` (API) y `tests/test_ui_settings.py` (6 pruebas).
+Capturas `docs/ui-shots/2d-ajustes*.png`, **pendientes de que Kev las revise**.
+
+- Secciones: General, Red y límites, Discreto, Avanzado, Cookies y Acerca de
+  (versiones y aviso legal). Guardado explícito (`PUT /settings`) y
+  «Restablecer» (`POST /settings/reset`); contrato sin cambios.
+- Cookies: lista de dominios con su cuenta (nunca los valores), importar
+  cookies.txt y borrar un dominio.
+- El límite de velocidad se edita en MB/s y se guarda en bytes/s; 0 = sin límite.
+- Sin hacer: vista previa de la plantilla de nombres, flechas de los campos
+  numéricos con estilo propio, y que los ajustes de discreto, bandeja y
+  portapapeles tengan efecto (se guardan, pero aún nada los lee: llegan con el
+  modo discreto, la bandeja y el monitor de portapapeles).
+- Aviso: otra sesión subió el primer arranque (`2bcf02c`) mientras trabajaba; el
+  rebase fue limpio. Conviene que solo una sesión toque la rama a la vez.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

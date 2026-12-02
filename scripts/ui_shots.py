@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QWidget,
 )
 
-from core.api_schema import Download  # noqa: E402
+from core.api_schema import CookieDomain, Download, Settings  # noqa: E402
 from core.contracts import ErrorCode, JobState, MediaInfo, Variant  # noqa: E402
 from ui import (  # noqa: E402
     analysis,  # noqa: E402
@@ -270,6 +270,16 @@ def main() -> int:
         history.states.setCurrentIndex(2)
         history.show_page([], 0, first=True)
         shot("2d-historial-sin-resultados", 1280, 800)
+        settings = window.settings
+        settings.fill(
+            Settings(download_dir="C:/Videos/Descargas", rate_limit_bps=2_500_000)
+        )
+        settings.show_cookies(
+            [CookieDomain(domain=".fake.test", count=14, expires_at=None)]
+        )
+        window.sidebar.select(3)
+        shot("2d-ajustes", 1280, 800)
+        shot("2d-ajustes-minimo", 1024, 640)
     qualities(out / "2b-calidades.png")
     onboarding(out)
     errors = [failed(code) for code in ErrorCode]

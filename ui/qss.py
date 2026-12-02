@@ -70,7 +70,7 @@ QPushButton[role="primary"]:focus {{
     border: {Metrics.FOCUS_W}px solid {theme.text_primary};
 }}
 QScrollArea {{ background: transparent; border: none; }}
-QWidget#cardList {{ background: transparent; }}
+QWidget#cardList, QWidget#settingsBody {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{
     background: {theme.border_strong};
@@ -170,6 +170,15 @@ QMenu::item:disabled {{ color: {theme.text_muted}; }}
     border: 1px solid {theme.border};
     border-radius: {radius}px;
 }}
+QSpinBox, QDoubleSpinBox {{
+    background: {theme.bg_surface};
+    color: {theme.text_primary};
+    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border-radius: {radius}px;
+    padding: {Metrics.XS}px {Metrics.S}px;
+}}
+QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {theme.accent}; }}
+QLineEdit:read-only {{ color: {theme.text_secondary}; }}
 QDialog {{ background: {theme.bg_surface}; }}
 QDialog QPushButton {{
     background: {theme.bg_elevated};

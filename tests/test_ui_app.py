@@ -38,6 +38,8 @@ class Answers(Dialogs):
         self.bulk_asked: tuple[list[str], set[str]] | None = None
         self.log: str | None = None
         self.delete_answer = True
+        self.folder: str | None = None
+        self.cookies_text: str | None = None
         self.deleted_asked: list[bool] = []
 
     def confirm_cancel(self, title: str) -> bool:
@@ -47,6 +49,12 @@ class Answers(Dialogs):
     def confirm_delete(self, title: str, with_file: bool) -> bool:
         self.deleted_asked.append(with_file)
         return self.delete_answer
+
+    def pick_folder(self, current: str) -> str | None:
+        return self.folder
+
+    def pick_cookies(self) -> str | None:
+        return self.cookies_text
 
     def open_local(self, path: Path) -> None:
         self.opened.append(path)

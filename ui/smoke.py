@@ -8,7 +8,7 @@ from PySide6.QtCore import (
     QtMsgType,
     qInstallMessageHandler,
 )
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QAbstractScrollArea, QApplication, QWidget
 
 from ui.shell import Shell
 
@@ -19,6 +19,9 @@ def geometry_problems(root: QWidget) -> list[str]:
     """Hijos visibles fuera de su padre, solapados o menores que su mínimo."""
     problems = []
     for parent in [root, *root.findChildren(QWidget)]:
+        holder = parent.parentWidget()
+        if isinstance(holder, QAbstractScrollArea) and holder.viewport() is parent:
+            continue  # el contenido de un área con desplazamiento puede ser mayor
         children = [
             child
             for child in parent.children()

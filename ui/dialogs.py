@@ -41,6 +41,12 @@ class Dialogs:
         box.exec()
         return box.clickedButton() is yes
 
+    def pick_folder(self, current: str) -> str | None:
+        name = QFileDialog.getExistingDirectory(
+            self.parent, strings.UI_PICK_FOLDER, current
+        )
+        return name or None
+
     def pick_cookies(self) -> str | None:
         """Contenido del cookies.txt elegido, o `None`."""
         name, _ = QFileDialog.getOpenFileName(self.parent, strings.UI_PICK_COOKIES)

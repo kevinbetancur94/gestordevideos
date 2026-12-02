@@ -17,6 +17,7 @@ from ui.api_events import EventStream
 from ui.controller import Controller
 from ui.history_controller import HistoryController
 from ui.launcher import ApiProcess, answers
+from ui.settings_controller import SettingsController
 
 
 def _offscreen_fonts() -> None:
@@ -54,6 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     api = ApiConfig(url, token)
     controller = Controller(window, ApiClient(api), EventStream(api, window))
     HistoryController(window.history, controller)
+    SettingsController(window.settings, controller)
     window.show()
     controller.start()
     try:
