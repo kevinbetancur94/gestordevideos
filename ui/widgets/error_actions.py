@@ -2,13 +2,17 @@
 
 from enum import StrEnum
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 import strings
 from core.contracts import ErrorCode
+from ui import icons, theme
 from ui.fonts import text
 from ui.metrics import Metrics
+
+LOG_ICON_PX = 14
 
 
 class Action(StrEnum):
@@ -78,14 +82,29 @@ class ErrorActions(QWidget):
 
     triggered = Signal(str)  # valor de `Action`
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, parent: QWidget | None = None, compact_log: bool = False
+    ) -> None:
+        """Con `compact_log` el registro es solo un icono: la tarjeta, a su ancho
+        mínimo, no tiene sitio para otro botón con texto."""
         super().__init__(parent)
+        self.compact_log = compact_log
         self.code: ErrorCode | None = None
         self.buttons: dict[Action, QPushButton] = {}
         self._layout = QHBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
         self._layout.setSpacing(Metrics.S)
         self._layout.addStretch()
+        theme.bus.changed.connect(self._paint_icons)
+
+    def _paint_icons(self) -> None:
+        button = self.buttons.get(Action.LOG)
+        if button is not None and self.compact_log:
+            ratio = self.devicePixelRatioF()
+            image = icons.pixmap(
+                "file-text", theme.active.text_primary, LOG_ICON_PX, ratio
+            )
+            button.setIcon(QIcon(image))
 
     def set_code(self, code: ErrorCode | None) -> None:
         if code is self.code:
@@ -96,7 +115,13 @@ class ErrorActions(QWidget):
             button.deleteLater()
         self.buttons = {}
         for index, action in enumerate(actions_for(code) if code else ()):
-            button = QPushButton(LABELS[action])
+            iconic = self.compact_log and action is Action.LOG
+            button = QPushButton("" if iconic else LABELS[action])
+            if iconic:
+                button.setToolTip(LABELS[action])
+                button.setAccessibleName(LABELS[action])
+                button.setIconSize(QSize(LOG_ICON_PX, LOG_ICON_PX))
+                button.setFixedWidth(Metrics.ROW_FOOT + Metrics.S)
             button.setProperty("role", "action")
             button.setFont(text(Metrics.FONT_CAPTION))
             button.setFixedHeight(Metrics.ROW_FOOT)
@@ -106,3 +131,4 @@ class ErrorActions(QWidget):
             )
             self._layout.insertWidget(index, button)
             self.buttons[action] = button
+        self._paint_icons()

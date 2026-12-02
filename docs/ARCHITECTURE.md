@@ -560,6 +560,19 @@ Hecho: `Tray.notify`, `Controller._notify`, `ThumbLoader.clear` y el botón
 - Sin hacer en la 2d: miniaturas en el panel de análisis y el Historial, vista
   previa de la plantilla de nombres, monitor de portapapeles (Fase 4).
 
+### Registro de la tarjeta, solo icono (Fase 2d, 2/12/2026)
+
+Una prueba de geometría fallaba en el Windows de Kev: a 588 px la tarjeta de
+«login requerido» necesitaba 597 px (en Linux, 584: casi sin margen). La causa
+era el botón «Registro» con texto, que se añadió a las acciones del error.
+
+- En la tarjeta, `ErrorActions(compact_log=True)` pinta el registro como icono
+  (`assets/icons/file-text.svg`, de lucide-static 1.84.0) con tooltip y nombre
+  accesible «Registro». El panel de detalle del Historial conserva el texto.
+- El peor mínimo medido ahora es 555 px en Linux. `tests/test_ui_log_button.py`
+  exige 20 px de holgura a 588 para cubrir tipografías más anchas.
+- Sin validar en Windows tras el cambio.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

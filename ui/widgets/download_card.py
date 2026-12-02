@@ -117,7 +117,7 @@ class DownloadCard(QFrame):
         self.stop.setProperty("role", "action")
         self.stop.setFont(text(Metrics.FONT_CAPTION))
         self.stop.setFixedHeight(Metrics.ROW_FOOT)
-        self.errors = ErrorActions()
+        self.errors = ErrorActions(compact_log=True)
         self._build()
 
         self.toolbar.triggered.connect(self._emit)
