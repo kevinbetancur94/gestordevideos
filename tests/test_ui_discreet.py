@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
@@ -13,7 +13,7 @@ from pytestqt.qtbot import QtBot
 from ui import fonts, shell, thumbs
 from ui.discreet import discreet, mosaic
 from ui.thumbs import ThumbLoader, allowed, loader
-from ui.widgets.card_parts import Thumbnail
+from ui.widgets.thumbnail import Thumbnail
 
 SIZE = QSize(128, 72)
 
@@ -144,3 +144,61 @@ def test_failed_fetch_keeps_placeholder(qtbot: QtBot) -> None:
     own.get("http://x.test/nada.png")
     qtbot.wait(300)
     assert own.get("http://x.test/nada.png") is None
+
+
+# --- panel de análisis e Historial
+
+
+def test_panel_thumbnail_follows_level_and_info(thumb: Thumbnail, qtbot: QtBot) -> None:
+    from core.contracts import MediaInfo
+    from ui.views.analysis_panel import AnalysisPanel
+
+    panel = AnalysisPanel()
+    qtbot.addWidget(panel)
+    panel.resize(360, 700)
+    panel.show_loading("http://x.test/v")
+    assert panel.thumb.isHidden()
+    info = MediaInfo(
+        url="http://x.test/v",
+        engine="ytdlp",
+        title="Algo",
+        thumbnails=["http://x.test/a.jpg"],
+        variants=[],
+    )
+    panel.show_info("http://x.test/v", info, "/tmp")
+    assert not panel.thumb.isHidden() and panel.thumb.url == "http://x.test/a.jpg"
+    assert panel.thumb.height() == panel.thumb.heightForWidth(panel.thumb.width())
+    shown = panel.thumb.shown()
+    assert shown is not None and blocks(shown, 10) <= 32
+    discreet.set_level("oculto")
+    assert panel.thumb.shown() is None
+    panel.thumb.set_revealed(True)
+    assert panel.thumb.shown() is not None
+    panel.show_loading("http://x.test/w")
+    assert panel.thumb.isHidden() and panel.thumb.url is None
+
+
+def test_history_column_hides_or_blurs_like_the_cards(
+    thumb: Thumbnail, qtbot: QtBot
+) -> None:
+    from card_samples import download
+
+    from ui.views.history import HistoryView
+
+    view = HistoryView()
+    qtbot.addWidget(view)
+    view.resize(1100, 500)
+    view.show()
+    items = [
+        download("a", thumbnail_url="http://x.test/a.jpg"),
+        download("b", thumbnail_url="http://x.test/b.jpg"),
+    ]
+    view.show_page(items, 2, first=True)
+    index = view.model.index(0, 0)
+    assert index.data(Qt.ItemDataRole.UserRole) == "http://x.test/a.jpg"
+    discreet.set_level("oculto")
+    one = view.table.viewport().grab().toImage().copy(0, 0, 84, 48)
+    items[0] = download("a", thumbnail_url="http://x.test/b.jpg")
+    view.show_page(items, 2, first=True)
+    two = view.table.viewport().grab().toImage().copy(0, 0, 84, 48)
+    assert one == two  # oculto: dos imágenes distintas se ven igual

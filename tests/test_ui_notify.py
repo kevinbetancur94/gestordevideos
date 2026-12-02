@@ -11,7 +11,7 @@ from core.api_schema import DownloadEvent
 from core.contracts import JobState
 from ui.settings_controller import SettingsController
 from ui.thumbs import loader
-from ui.widgets.card_parts import Thumbnail
+from ui.widgets.thumbnail import Thumbnail
 
 SECRET_TITLE = "Titulo muy privado"
 SECRET_SITE = "sitio-privado.test"

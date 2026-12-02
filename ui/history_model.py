@@ -23,6 +23,7 @@ from ui.metrics import Metrics
 from ui.widgets.status_pill import label_of
 
 COLUMNS = (
+    ("thumbnail", ""),
     ("title", strings.UI_HISTORY_COL_TITLE),
     ("site", strings.UI_HISTORY_COL_SITE),
     ("state", strings.UI_HISTORY_COL_STATE),
@@ -39,6 +40,8 @@ _ROOT = QModelIndex()
 
 def cell(download: Download, key: str) -> str:
     """Texto de una celda."""
+    if key == "thumbnail":
+        return ""
     if key == "title":
         return download.title or download.url
     if key == "state":
@@ -120,6 +123,8 @@ class HistoryModel(QAbstractTableModel):
         key = COLUMNS[index.column()][0]
         if role == Qt.ItemDataRole.DisplayRole:
             return cell(download, key)
+        if role == Qt.ItemDataRole.UserRole and key == "thumbnail":
+            return download.thumbnail_url
         if role == Qt.ItemDataRole.ToolTipRole:
             return download.path or download.url if key in ("title", "path") else None
         if role == Qt.ItemDataRole.FontRole and key in NUMERIC:

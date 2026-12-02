@@ -1,11 +1,9 @@
 """Piezas de la tarjeta: texto con elipsis, miniatura, punto REC y acciones."""
 
-from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
-    QImage,
     QPainter,
-    QPainterPath,
     QPaintEvent,
     QResizeEvent,
 )
@@ -14,9 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QWidget
 import strings
 from ui import icons, theme
 from ui.anim import AnimatedWidget, AnimationClock
-from ui.discreet import discreet, mosaic, sharp
 from ui.metrics import Metrics
-from ui.thumbs import loader
 from ui.widgets.error_actions import Action
 
 ICONS = {
@@ -58,73 +54,6 @@ class ElidedLabel(QLabel):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self._fit()
-
-
-class Thumbnail(QWidget):
-    """Miniatura según el modo discreto; nítida solo con cursor o foco."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setFixedSize(Metrics.THUMB_W, Metrics.THUMB_H)
-        self.url: str | None = None
-        self.revealed = False
-        self._cache: dict[tuple[str, str, bool], QImage] = {}
-        theme.bus.changed.connect(self.update)
-        discreet.changed.connect(self.update)
-        loader.ready.connect(self._arrived)
-        loader.cleared.connect(self._forget)
-
-    def set_url(self, url: str | None) -> None:
-        if url != self.url:
-            self.url = url
-            self.update()
-
-    def set_revealed(self, revealed: bool) -> None:
-        if revealed != self.revealed:
-            self.revealed = revealed
-            self.update()
-
-    def shown(self) -> QImage | None:
-        """Lo que se pinta: `None` es el rectángulo con icono."""
-        image = loader.get(self.url) if self.url else None
-        level = discreet.level
-        if image is None or (level == "oculto" and not self.revealed):
-            return None
-        sharp_now = level == "off" or self.revealed
-        key = (self.url or "", level, sharp_now)
-        if key not in self._cache:
-            make = sharp if sharp_now else mosaic
-            self._cache[key] = make(image, self.size() * self.devicePixelRatioF())
-        return self._cache[key]
-
-    def _forget(self) -> None:
-        self._cache.clear()
-        self.update()
-
-    def _arrived(self, url: str) -> None:
-        if url == self.url:
-            self.update()
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        radius = Metrics.RADIUS_CONTROL
-        shape = QPainterPath()
-        shape.addRoundedRect(QRectF(self.rect()), radius, radius)
-        image = self.shown()
-        if image is not None:
-            painter.setClipPath(shape)
-            image.setDevicePixelRatio(self.devicePixelRatioF())
-            painter.drawImage(0, 0, image)
-            return
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(theme.active.bg_elevated))
-        painter.drawPath(shape)
-        icon = icons.pixmap(
-            "film", theme.active.text_muted, Metrics.ICON, self.devicePixelRatioF()
-        )
-        left = (self.width() - Metrics.ICON) // 2
-        painter.drawPixmap(left, (self.height() - Metrics.ICON) // 2, icon)
 
 
 class RecDot(AnimatedWidget):

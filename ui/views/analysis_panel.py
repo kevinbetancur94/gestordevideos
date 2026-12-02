@@ -25,6 +25,7 @@ from ui.fonts import text
 from ui.metrics import Metrics
 from ui.widgets.analysis_form import AnalysisForm
 from ui.widgets.card_parts import ElidedLabel
+from ui.widgets.thumbnail import Thumbnail
 
 
 def _label(role: str = "") -> QLabel:
@@ -67,6 +68,8 @@ class AnalysisPanel(QFrame):
         self.notice = _label()
         self.notice.setProperty("level", "warning")
 
+        self.thumb = Thumbnail(wide=True)
+        self.thumb.setAccessibleName(strings.UI_PANEL_THUMB)
         self.form = AnalysisForm()
 
         content = QWidget()
@@ -74,7 +77,7 @@ class AnalysisPanel(QFrame):
         column = QVBoxLayout(content)
         column.setContentsMargins(0, 0, Metrics.S, 0)
         column.setSpacing(Metrics.S)
-        for widget in (self.title, self.meta, self.notice, self.form):
+        for widget in (self.thumb, self.title, self.meta, self.notice, self.form):
             column.addWidget(widget)
         column.addStretch()
         scroller = QScrollArea()
@@ -126,6 +129,9 @@ class AnalysisPanel(QFrame):
         self._reset(url)
         self.info = info
         self.title.setText(info.title)
+        if info.thumbnails:
+            self.thumb.set_url(info.thumbnails[0])
+            self.thumb.show()
         parts = [info.uploader or ""]
         if info.duration_s:
             parts.append(formatting.clock(info.duration_s))
@@ -177,6 +183,8 @@ class AnalysisPanel(QFrame):
         self.url, self.info = url, None
         self._warn("")
         self.form.hide()
+        self.thumb.hide()
+        self.thumb.set_url(None)
         self.accept.setText(strings.UI_DOWNLOAD)
         self.accept.setEnabled(False)
         self.show()

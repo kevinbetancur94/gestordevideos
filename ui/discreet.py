@@ -51,3 +51,12 @@ def mosaic(image: QImage, size: QSize) -> QImage:
         Qt.AspectRatioMode.IgnoreAspectRatio,
         Qt.TransformationMode.FastTransformation,
     )
+
+
+def render(
+    image: QImage | None, level: str, revealed: bool, size: QSize
+) -> QImage | None:
+    """Lo que se pinta según el nivel; `None` es el rectángulo con icono."""
+    if image is None or (level == "oculto" and not revealed):
+        return None
+    return sharp(image, size) if level == "off" or revealed else mosaic(image, size)

@@ -26,11 +26,14 @@ from core.contracts import ErrorCode, JobState
 from ui.fonts import mono, text
 from ui.history_model import COLUMNS, NUMERIC, SORTABLE, HistoryModel
 from ui.metrics import Metrics
+from ui.thumbs import loader
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.error_actions import ErrorActions
+from ui.widgets.thumb_delegate import ThumbDelegate
 
 DEBOUNCE_MS = 300
-WIDTHS = (300, 120, 100, 90, 80, 140)  # la ruta ocupa lo que sobra
+ROW_H = 48
+WIDTHS = (84, 300, 120, 100, 90, 80, 140)  # la ruta ocupa lo que sobra
 STATES = (JobState.COMPLETED, JobState.FAILED, JobState.CANCELED)
 PLAYABLE_STATE = JobState.COMPLETED
 
@@ -87,8 +90,12 @@ class HistoryView(QWidget):
         self.table.setAlternatingRowColors(True)
         self.table.setWordWrap(False)
         self.table.verticalHeader().hide()
-        self.table.verticalHeader().setDefaultSectionSize(Metrics.ROW_TITLE + Metrics.S)
+        self.table.verticalHeader().setDefaultSectionSize(ROW_H)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.table.setItemDelegateForColumn(0, ThumbDelegate(self.table))
+        self.table.setMouseTracking(True)
+        loader.ready.connect(lambda _: self.table.viewport().update())
+        loader.cleared.connect(self.table.viewport().update)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setStretchLastSection(True)

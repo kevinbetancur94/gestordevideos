@@ -17,6 +17,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from card_samples import STATES, download, failed  # noqa: E402
 from PySide6.QtCore import QSettings  # noqa: E402
+from PySide6.QtGui import QColor, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QHBoxLayout,
@@ -176,19 +177,23 @@ def sample_media() -> MediaInfo:
     )
 
 
+def sample_image(index: int) -> QImage:
+    """Imagen con detalle fino y colores propios, sin salir a la red."""
+    image = QImage(320, 180, QImage.Format.Format_RGB32)
+    image.fill(QColor.fromHsv(index * 47 % 360, 160, 120))
+    painter = QPainter(image)
+    for n in range(0, 320, 10):
+        painter.setPen(QColor.fromHsv((index * 47 + 90) % 360, 200, 240))
+        painter.drawLine(n, 0, 320 - n, 180)
+    painter.end()
+    return image
+
+
 def sample_thumbnails(window: QWidget) -> None:
     """Imágenes con detalle fino y colores distintos, sin salir a la red."""
-    from PySide6.QtGui import QColor, QImage, QPainter
-
     for index, item in enumerate(window.model.visible()):  # type: ignore[attr-defined]
         url = f"http://muestra.test/{item.id}.jpg"
-        image = QImage(320, 180, QImage.Format.Format_RGB32)
-        image.fill(QColor.fromHsv(index * 47 % 360, 160, 120))
-        painter = QPainter(image)
-        for n in range(0, 320, 10):
-            painter.setPen(QColor.fromHsv((index * 47 + 90) % 360, 200, 240))
-            painter.drawLine(n, 0, 320 - n, 180)
-        painter.end()
+        image = sample_image(index)
         loader.images[url] = image
         item.thumbnail_url = url
     window.model.load(window.model.visible())  # type: ignore[attr-defined]
@@ -279,7 +284,10 @@ def main() -> int:
         window.downloads.chips.chips[Filter.FAILED].click()
         shot("2b-descargas-fallidas", 1280, 800)
         panel = window.downloads.panel
-        panel.show_info("https://fake.test/v", sample_media(), "C:/Videos/Descargas")
+        media = sample_media()
+        media.thumbnails = ["http://muestra.test/panel.jpg"]
+        loader.images["http://muestra.test/panel.jpg"] = sample_image(3)
+        panel.show_info("https://fake.test/v", media, "C:/Videos/Descargas")
         panel.form.checks["es"].setChecked(True)
         shot("2b-panel", 1280, 800)
         shot("2b-panel-minimo", 1024, 640)
@@ -290,7 +298,11 @@ def main() -> int:
         window.downloads.chips.chips[Filter.ALL].click()
         shot("2b-descargas-url-invalida", 1280, 800)
         history = window.history
-        history.show_page(history_rows(), 120, first=True)
+        rows = history_rows()
+        for index, row in enumerate(rows):
+            row.thumbnail_url = f"http://muestra.test/h{index}.jpg"
+            loader.images[row.thumbnail_url] = sample_image(index)
+        history.show_page(rows, 120, first=True)
         window.sidebar.select(2)
         shot("2d-historial", 1280, 800)
         history.table.selectRow(1)

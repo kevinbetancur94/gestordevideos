@@ -23,11 +23,12 @@ from ui import formatting
 from ui.anim import AnimationClock
 from ui.fonts import mono, text
 from ui.metrics import Metrics
-from ui.widgets.card_parts import Actions, ElidedLabel, RecDot, Thumbnail
+from ui.widgets.card_parts import Actions, ElidedLabel, RecDot
 from ui.widgets.error_actions import Action, ErrorActions
 from ui.widgets.progress_bar import ProgressBar
 from ui.widgets.sparkline import Sparkline
 from ui.widgets.status_pill import tone_of
+from ui.widgets.thumbnail import Thumbnail
 
 _TEXTS = {
     JobState.QUEUED: strings.UI_CARD_QUEUED,

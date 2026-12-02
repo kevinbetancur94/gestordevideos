@@ -597,6 +597,20 @@ registro de candidatos, API ni vista Capturar.
   rechaza por seguridad.
 - **Sin comprobar contra sitios reales**: solo contra textos escritos a mano.
 
+### Implementación (Fase 2d, paso 8, 2/12/2026): miniaturas en panel e Historial
+
+Hecho: `Thumbnail` pasa a `ui/widgets/thumbnail.py` y admite modo ancho (16:9,
+ocupa el ancho del panel, se revela con cursor o foco); `ui/widgets/thumb_delegate.py`
+pinta la columna de miniatura del Historial (64x36, nítida con cursor o fila
+elegida); `discreet.render` es la lógica común. +2 pruebas en
+`tests/test_ui_discreet.py`. Capturas `2b-panel*.png` y `2d-historial*.png`
+regeneradas, **pendientes de que Kev las revise**.
+
+- Con esto las tarjetas, el panel de análisis y el Historial siguen el mismo
+  nivel de modo discreto. Falta solo el panel de candidatos del sniffer (2c).
+- Sin hacer en la 2d: vista previa de la plantilla de nombres. Pendiente de
+  validar por Kev en Windows: bandeja, avisos y miniaturas reales de un sitio.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
