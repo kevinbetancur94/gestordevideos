@@ -427,6 +427,30 @@ Capturas `docs/ui-shots/2b-dialogo-*.png`, **pendientes de que Kev las revise**.
 - Sin hacer: marcar duplicados por ID de video (solo por URL), vista previa de
   plantilla, miniaturas.
 
+### Implementación (Fase 2d, paso 1, 1/12/2026): vista Historial
+
+Hecho: `ui/history_model.py` (modelo de tabla), `ui/views/history.py` (vista),
+`ui/history_controller.py` (conexión con la API) y `tests/test_ui_history.py`
+(13 pruebas). Capturas `docs/ui-shots/2d-historial*.png`, **pendientes de que
+Kev las revise**. La subfase 2d sigue abierta (faltan Ajustes, primer arranque,
+modo discreto y bandeja).
+
+- Búsqueda (con espera de 300 ms), filtro por estado y por sitio, y orden por
+  columna: los hace la API (`GET /history`) y se piden por páginas de 200 al
+  bajar con la rueda. El contrato no cambió.
+- Panel de detalle al seleccionar: mensaje de error y los botones de
+  `ErrorActions`. Reintentar, Registro y Descartar funcionan; el resto sigue
+  como antes (aviso «pendiente»).
+- Menú contextual: abrir carpeta, reproducir, volver a descargar (con política
+  «renombrar» para que no se omita como duplicada), copiar URL, eliminar del
+  historial y eliminar con el archivo, ambos con confirmación.
+- 5 000 filas se cargan, seleccionan y pintan en menos de 1 s (prueba).
+- Sin hacer: columna de miniatura (llega con el modo discreto) y la confirmación
+  en color de peligro del anexo §11 (usa el diálogo común).
+- **Botones sin función por contrato congelado**: «Cambiar carpeta» y «Editar
+  cabeceras» necesitan que `retry` acepte carpeta y cabeceras, y «Actualizar
+  yt-dlp» necesita un endpoint (Fase 5). Se propondrá antes de tocar el contrato.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

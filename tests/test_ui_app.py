@@ -37,10 +37,16 @@ class Answers(Dialogs):
         self.bulk_answer = True
         self.bulk_asked: tuple[list[str], set[str]] | None = None
         self.log: str | None = None
+        self.delete_answer = True
+        self.deleted_asked: list[bool] = []
 
     def confirm_cancel(self, title: str) -> bool:
         self.asked.append(title)
         return self.yes
+
+    def confirm_delete(self, title: str, with_file: bool) -> bool:
+        self.deleted_asked.append(with_file)
+        return self.delete_answer
 
     def open_local(self, path: Path) -> None:
         self.opened.append(path)

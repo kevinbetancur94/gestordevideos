@@ -60,7 +60,8 @@ class Shell(QMainWindow):
         self.sidebar = Sidebar()
         self.views = QStackedWidget()
         self.downloads = DownloadsView(self.model, self.clock)
-        for view in (self.downloads, CaptureView(), HistoryView(), SettingsView()):
+        self.history = HistoryView()
+        for view in (self.downloads, CaptureView(), self.history, SettingsView()):
             self.views.addWidget(view)
         self.status = StatusBar()
 

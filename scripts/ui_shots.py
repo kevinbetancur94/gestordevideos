@@ -7,7 +7,7 @@ import os
 import sys
 import tempfile
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -171,6 +171,26 @@ def listing() -> list[Download]:
     ]
 
 
+def history_rows() -> list[Download]:
+    """Filas de muestra: completadas con ruta y fallidas de varios tipos."""
+    rows = []
+    for n in range(14):
+        base = download(
+            f"h{n}",
+            title=f"Documental sobre volcanes, parte {n + 1}",
+            site=("fake.test", "otro.test", "video.example")[n % 3],
+            state=JobState.COMPLETED,
+            path=f"C:/Videos/Descargas/volcanes-{n + 1}.mp4",
+            duration_s=1800.0 + 61 * n,
+            size_bytes=412_000_000 + n * 7_000_000,
+            created_at=datetime(2026, 11, 30, 20, 0, tzinfo=UTC) - timedelta(hours=n),
+        )
+        rows.append(base)
+    rows[1] = failed(ErrorCode.LOGIN_REQUIRED, "h1")
+    rows[4] = failed(ErrorCode.DISK_FULL, "h4")
+    return rows
+
+
 def main() -> int:
     app = QApplication([])
     fonts.load()
@@ -216,6 +236,16 @@ def main() -> int:
         window.downloads.bar.field.setText("esto no es una url")
         window.downloads.chips.chips[Filter.ALL].click()
         shot("2b-descargas-url-invalida", 1280, 800)
+        history = window.history
+        history.show_page(history_rows(), 120, first=True)
+        window.sidebar.select(2)
+        shot("2d-historial", 1280, 800)
+        history.table.selectRow(1)
+        shot("2d-historial-detalle-fallo", 1280, 800)
+        shot("2d-historial-minimo", 1024, 640)
+        history.states.setCurrentIndex(2)
+        history.show_page([], 0, first=True)
+        shot("2d-historial-sin-resultados", 1280, 800)
     qualities(out / "2b-calidades.png")
     errors = [failed(code) for code in ErrorCode]
     for width in (588, 800):

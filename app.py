@@ -15,6 +15,7 @@ from ui import fonts, shell, smoke
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
 from ui.controller import Controller
+from ui.history_controller import HistoryController
 from ui.launcher import ApiProcess, answers
 
 
@@ -52,6 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     window = shell.Shell(QSettings(str(config / "ventana.ini"), ini))
     api = ApiConfig(url, token)
     controller = Controller(window, ApiClient(api), EventStream(api, window))
+    HistoryController(window.history, controller)
     window.show()
     controller.start()
     try:

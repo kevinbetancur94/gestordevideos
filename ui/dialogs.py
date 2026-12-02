@@ -28,6 +28,19 @@ class Dialogs:
         box.exec()
         return box.clickedButton() is yes
 
+    def confirm_delete(self, title: str, with_file: bool) -> bool:
+        box = QMessageBox(self.parent)
+        box.setTextFormat(box.textFormat().PlainText)
+        box.setWindowTitle(strings.UI_DELETE_TITLE)
+        ask = strings.UI_DELETE_FILE if with_file else strings.UI_DELETE_ENTRY
+        box.setText(ask.format(title=title))
+        yes = box.addButton(strings.UI_DELETE_YES, QMessageBox.ButtonRole.YesRole)
+        no = box.addButton(strings.UI_CONFIRM_NO, QMessageBox.ButtonRole.NoRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        box.exec()
+        return box.clickedButton() is yes
+
     def pick_cookies(self) -> str | None:
         """Contenido del cookies.txt elegido, o `None`."""
         name, _ = QFileDialog.getOpenFileName(self.parent, strings.UI_PICK_COOKIES)

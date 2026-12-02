@@ -136,6 +136,39 @@ QCheckBox::indicator:checked {{
 }}
 QCheckBox:focus::indicator {{ border-color: {theme.accent_hover}; }}
 QPushButton[role="option"]:disabled {{ color: {theme.text_muted}; }}
+QTableView {{
+    background: {theme.bg_base};
+    alternate-background-color: {theme.bg_surface};
+    color: {theme.text_primary};
+    border: 1px solid {theme.border};
+    border-radius: {radius}px;
+    selection-background-color: {theme.bg_elevated};
+    selection-color: {theme.text_primary};
+    outline: 0;
+}}
+QTableView::item {{ padding: 0 {Metrics.S}px; }}
+QTableView:focus {{ border-color: {theme.accent}; }}
+QHeaderView::section {{
+    background: {theme.bg_surface};
+    color: {theme.text_secondary};
+    border: 0;
+    border-bottom: 1px solid {theme.border};
+    padding: {Metrics.XS}px {Metrics.S}px;
+}}
+QMenu {{
+    background: {theme.bg_elevated};
+    color: {theme.text_primary};
+    border: 1px solid {theme.border_strong};
+    padding: {Metrics.XS}px;
+}}
+QMenu::item {{ padding: {Metrics.XS}px {Metrics.L}px; border-radius: {Metrics.XS}px; }}
+QMenu::item:selected {{ background: {theme.accent_pressed}; }}
+QMenu::item:disabled {{ color: {theme.text_muted}; }}
+#historyDetail {{
+    background: {theme.bg_surface};
+    border: 1px solid {theme.border};
+    border-radius: {radius}px;
+}}
 QDialog {{ background: {theme.bg_surface}; }}
 QDialog QPushButton {{
     background: {theme.bg_elevated};
