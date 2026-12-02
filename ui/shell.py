@@ -1,7 +1,14 @@
 """Ventana principal: barra lateral, cuatro vistas y barra de estado."""
 
 from PySide6.QtCore import QByteArray, QEvent, QSettings
-from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut
+from PySide6.QtGui import (
+    QCloseEvent,
+    QHideEvent,
+    QIcon,
+    QKeySequence,
+    QShortcut,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -17,6 +24,7 @@ from ui.anim import AnimationClock
 from ui.fonts import ASSETS, text
 from ui.metrics import Metrics
 from ui.state import DownloadListModel
+from ui.tray import Tray
 from ui.views.capture import CaptureView
 from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
@@ -79,6 +87,14 @@ class Shell(QMainWindow):
         column.addWidget(self.status)
         self.setCentralWidget(root)
         self.toasts = Toasts(self)
+        self.tray = Tray(ASSETS / "app-icon-neutral.svg", self)
+        self.tray.set_visible(True)
+        self.close_to_tray = False
+        self.quitting = False
+        self.tray.show_requested.connect(self.restore)
+        self.tray.quit_requested.connect(self.quit)
+        panic = QShortcut(QKeySequence("Ctrl+Shift+H"), self)
+        panic.activated.connect(self.hide_away)
 
         self.sidebar.selected.connect(self.views.setCurrentIndex)
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, 5)] + [("Ctrl+,", 3)]
@@ -103,11 +119,44 @@ class Shell(QMainWindow):
         field.paste()
         self.downloads.bar.submit()
 
+    def hide_away(self) -> None:
+        """Pánico: la ventana desaparece y las descargas siguen."""
+        if self.tray.available:
+            self.hide()
+        else:
+            self.showMinimized()  # sin bandeja no habría cómo recuperarla
+
+    def restore(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def quit(self) -> None:
+        """Salir de verdad, aunque «cerrar a bandeja» esté activo."""
+        self.quitting = True
+        self.close()
+
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.WindowStateChange:
-            self.clock.set_paused(self.isMinimized())
+            self._sync_clock()
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        super().hideEvent(event)
+        self._sync_clock()
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self._sync_clock()
+
+    def _sync_clock(self) -> None:
+        self.clock.set_paused(self.isMinimized() or not self.isVisible())
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        if self.close_to_tray and self.tray.available and not self.quitting:
+            event.ignore()
+            self.hide()
+            return
         self.store.setValue(GEOMETRY, self.saveGeometry())
+        self.tray.set_visible(False)
         super().closeEvent(event)

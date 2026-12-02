@@ -12,6 +12,7 @@ from ui.api_events import EventStream
 from ui.dialogs import Dialogs
 from ui.discreet import discreet
 from ui.shell import Shell
+from ui.state import Filter
 from ui.widgets.error_actions import Action
 
 HEALTH_MS = 15_000
@@ -43,6 +44,7 @@ class Controller(QObject):
         self._timer.setInterval(HEALTH_MS)
         self._timer.timeout.connect(self._ask_health)
         events.connected.connect(self._connected)
+        window.tray.pause_all.connect(self.pause_all)
         events.disconnected.connect(self._disconnected)
         events.received.connect(self._received)
         self.panel = window.downloads.panel
@@ -107,6 +109,7 @@ class Controller(QObject):
     def _got_settings(self, settings: Settings) -> None:
         self.settings = settings
         discreet.set_level(settings.discreet_level)
+        self.window.close_to_tray = settings.close_to_tray
         self.window.status.low_space_bytes = int(settings.low_disk_gb * 10**9)
         self._status()
 
@@ -121,6 +124,14 @@ class Controller(QObject):
         )
         if not self.online:
             self.window.status.ytdlp.setText(strings.UI_STATUS_OFFLINE)
+
+    def pause_all(self) -> None:
+        """«Pausar todo» de la bandeja: las que descargan o esperan turno."""
+        for item in self.model.visible(Filter.ACTIVE) + self.model.visible(
+            Filter.QUEUED
+        ):
+            if not item.paused:
+                self.client.pause(item.id, on_error=self._failed)
 
     def _failed(self, failure: ApiFailure) -> None:
         if failure.offline:

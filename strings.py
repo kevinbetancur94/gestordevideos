@@ -471,3 +471,8 @@ UI_TOAST_RESET = "Ajustes restablecidos."
 UI_TOAST_COOKIES_DELETED = "Cookies de {domain} borradas."
 UI_PICK_FOLDER = "Elegir carpeta de descargas"
 UI_TOAST_COOKIES_IMPORTED = "Cookies importadas."
+
+# --- Bandeja (2d)
+UI_TRAY_SHOW = "Mostrar"
+UI_TRAY_PAUSE = "Pausar todo"
+UI_TRAY_QUIT = "Salir"

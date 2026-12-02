@@ -511,6 +511,22 @@ las revise**.
   atajo Ctrl+Shift+H, «Vaciar caché de miniaturas». La subfase 2d sigue abierta.
 - Sin verificar en Windows ni con miniaturas reales de un sitio.
 
+### Implementación (Fase 2d, paso 5, 2/12/2026): bandeja y pánico
+
+Hecho: `ui/tray.py`, cambios en `ui/shell.py` y `ui/controller.py`,
+`tests/test_ui_tray.py` (7 pruebas).
+
+- Icono neutro con tooltip fijo (nombre de la app, nunca sitios ni títulos) y
+  menú Mostrar / Pausar todo / Salir. «Pausar todo» pausa las descargas activas
+  y en cola, no las ya pausadas.
+- Ctrl+Shift+H (solo dentro de la app) oculta la ventana; las descargas siguen y
+  el reloj de animación se para. Se restaura desde el icono. Si el escritorio no
+  tiene bandeja, minimiza en vez de ocultar para no dejarla irrecuperable.
+- `close_to_tray` de Ajustes: cerrar la ventana la oculta; «Salir» cierra de verdad.
+- Sin verificar con una bandeja real (en las pruebas se simula que existe; en
+  Linux/Wayland y Windows hay que probarlo), y las notificaciones del sistema
+  neutras siguen sin hacer.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
