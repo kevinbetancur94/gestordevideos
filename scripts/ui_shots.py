@@ -33,8 +33,10 @@ from ui import (  # noqa: E402
     shell,
 )
 from ui.anim import AnimationClock  # noqa: E402
+from ui.discreet import discreet  # noqa: E402
 from ui.first_run import Tools  # noqa: E402
 from ui.state import Filter  # noqa: E402
+from ui.thumbs import loader  # noqa: E402
 from ui.views.onboarding import OnboardingView  # noqa: E402
 from ui.widgets.download_card import DownloadCard  # noqa: E402
 from ui.widgets.quality_chip import QualityChip  # noqa: E402
@@ -174,6 +176,24 @@ def sample_media() -> MediaInfo:
     )
 
 
+def sample_thumbnails(window: QWidget) -> None:
+    """Imágenes con detalle fino y colores distintos, sin salir a la red."""
+    from PySide6.QtGui import QColor, QImage, QPainter
+
+    for index, item in enumerate(window.model.visible()):  # type: ignore[attr-defined]
+        url = f"http://muestra.test/{item.id}.jpg"
+        image = QImage(320, 180, QImage.Format.Format_RGB32)
+        image.fill(QColor.fromHsv(index * 47 % 360, 160, 120))
+        painter = QPainter(image)
+        for n in range(0, 320, 10):
+            painter.setPen(QColor.fromHsv((index * 47 + 90) % 360, 200, 240))
+            painter.drawLine(n, 0, 320 - n, 180)
+        painter.end()
+        loader.images[url] = image
+        item.thumbnail_url = url
+    window.model.load(window.model.visible())  # type: ignore[attr-defined]
+
+
 def listing() -> list[Download]:
     """Una lista variada para la vista Descargas, la más reciente primero."""
     base = [
@@ -246,6 +266,15 @@ def main() -> int:
         window.model.load(listing())
         window.sidebar.select(0)
         shot("2b-descargas-lista", 1280, 800)
+        sample_thumbnails(window)
+        for level, name in (
+            ("mosaico", "mosaico"),
+            ("oculto", "oculto"),
+            ("off", "normal"),
+        ):
+            discreet.set_level(level)
+            shot(f"2d-discreto-{name}", 1280, 800)
+        discreet.set_level("mosaico")
         shot("2b-descargas-lista-minimo", 1024, 640)
         window.downloads.chips.chips[Filter.FAILED].click()
         shot("2b-descargas-fallidas", 1280, 800)

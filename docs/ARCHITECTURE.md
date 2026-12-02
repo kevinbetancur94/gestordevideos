@@ -491,6 +491,26 @@ Capturas `docs/ui-shots/2d-ajustes*.png`, **pendientes de que Kev las revise**.
 - Aviso: otra sesión subió el primer arranque (`2bcf02c`) mientras trabajaba; el
   rebase fue limpio. Conviene que solo una sesión toque la rama a la vez.
 
+### Implementación (Fase 2d, paso 4, 2/12/2026): modo discreto en miniaturas
+
+Hecho: `ui/discreet.py` (nivel y transformaciones), `ui/thumbs.py` (descarga y
+caché) y `Thumbnail` real en las tarjetas; `tests/test_ui_discreet.py` (18
+pruebas). Capturas `docs/ui-shots/2d-discreto-*.png`, **pendientes de que Kev
+las revise**.
+
+- Hasta ahora las tarjetas nunca mostraban la imagen (solo un hueco con icono).
+- `mosaico` (por defecto): se reduce a 32 px de ancho y se amplía sin suavizado;
+  `oculto`: rectángulo con icono; `off`: imagen normal. En los dos primeros la
+  versión nítida solo se ve con el cursor encima o con el foco en la tarjeta.
+- El nivel sale de `discreet_level` de los ajustes y cambia al guardarlos.
+- Las imágenes se bajan en hilos, solo http/https y sin localhost ni redes
+  privadas, máx. 5 MB, sin seguir redirecciones; se guardan solo en memoria
+  (300), así que «no guardar en disco» se cumple siempre.
+- Sin hacer: miniaturas en el panel de análisis, el Historial y el sniffer (aún
+  no las muestran; deberán usar `discreet`), bandeja y notificaciones neutras,
+  atajo Ctrl+Shift+H, «Vaciar caché de miniaturas». La subfase 2d sigue abierta.
+- Sin verificar en Windows ni con miniaturas reales de un sitio.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y

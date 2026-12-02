@@ -171,6 +171,7 @@ class DownloadCard(QFrame):
         downloading = state is JobState.DOWNLOADING and not download.paused
         title = download.title or download.url
         self.title.set_full(title)
+        self.thumbnail.set_url(download.thumbnail_url)
         self.toolbar.set_actions(actions_of(download))
 
         code = None
@@ -238,19 +239,24 @@ class DownloadCard(QFrame):
 
     def _sync_reveal(self) -> None:
         focused = self.hasFocus() or self.toolbar.has_focus()
-        self.toolbar.reveal(focused or self.underMouse())
+        self._reveal(focused or self.underMouse())
+
+    def _reveal(self, on: bool) -> None:
+        """Acciones y miniatura nítida: cursor o foco."""
+        self.toolbar.reveal(on)
+        self.thumbnail.set_revealed(on)
 
     def enterEvent(self, event: QEnterEvent) -> None:
         super().enterEvent(event)
-        self.toolbar.reveal(True)
+        self._reveal(True)
 
     def leaveEvent(self, event: QEvent) -> None:
         super().leaveEvent(event)
-        self.toolbar.reveal(self.hasFocus() or self.toolbar.has_focus())
+        self._reveal(self.hasFocus() or self.toolbar.has_focus())
 
     def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
-        self.toolbar.reveal(True)
+        self._reveal(True)
 
     def focusOutEvent(self, event: QFocusEvent) -> None:
         super().focusOutEvent(event)

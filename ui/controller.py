@@ -10,6 +10,7 @@ from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
 from ui.api_client import ApiClient, ApiFailure
 from ui.api_events import EventStream
 from ui.dialogs import Dialogs
+from ui.discreet import discreet
 from ui.shell import Shell
 from ui.widgets.error_actions import Action
 
@@ -105,6 +106,7 @@ class Controller(QObject):
 
     def _got_settings(self, settings: Settings) -> None:
         self.settings = settings
+        discreet.set_level(settings.discreet_level)
         self.window.status.low_space_bytes = int(settings.low_disk_gb * 10**9)
         self._status()
 
