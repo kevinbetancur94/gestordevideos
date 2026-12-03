@@ -109,3 +109,16 @@ def test_save_reset_and_cookies_with_fake_api(app_: App, qtbot: QtBot) -> None: 
     )
     assert view.form.ints["max_concurrent"].value() == 3
     assert link.view is view
+
+
+def test_template_preview(qapp: QApplication, qtbot: QtBot) -> None:
+    from ui.widgets.settings_form import SettingsForm
+
+    form = SettingsForm()
+    qtbot.addWidget(form)
+    form.template.setText("{sitio}/{titulo} [{id}]")
+    assert "ejemplo.test/Un video de ejemplo [a1b2c3d4e5].mp4" in form.preview.text()
+    form.template.setText("{nada}/{titulo}")
+    assert form.preview.text().startswith(strings.UI_SET_TEMPLATE_BAD.split("{")[0])
+    form.template.setText("../{titulo}")
+    assert form.preview.text().startswith(strings.UI_SET_TEMPLATE_BAD.split("{")[0])

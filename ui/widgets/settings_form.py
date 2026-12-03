@@ -1,5 +1,7 @@
 """Campos de los ajustes (anexo §12), con `fill` y `collect` contra `Settings`."""
 
+from pathlib import Path
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -17,6 +19,7 @@ from PySide6.QtWidgets import (
 
 import strings
 from core.api_schema import Settings
+from core.metadata.naming import NamingError, build_stem, with_suffix
 from ui.fonts import mono, text
 from ui.metrics import Metrics
 
@@ -97,6 +100,12 @@ class SettingsForm(QWidget):
         folder.addWidget(self.choose)
         general.addRow(strings.UI_SET_DIR, folder)
         general.addRow(strings.UI_SET_TEMPLATE, self.template)
+        self.preview = QLabel()
+        self.preview.setWordWrap(True)
+        self.preview.setProperty("role", "secondary")
+        self.preview.setFont(mono(Metrics.FONT_CAPTION))
+        general.addRow("", self.preview)
+        self.template.textChanged.connect(self._preview)
         general.addRow(strings.UI_SET_DUPLICATES, self.duplicates)
         network = self._block(strings.UI_SET_NETWORK)
         for name in ("max_concurrent", "fragment_concurrency", "segment_retries"):
@@ -117,6 +126,16 @@ class SettingsForm(QWidget):
             self._flag(advanced, name)
         self.choose.clicked.connect(self.pick_folder)
         self.cookies_slot = self._slot_after(strings.UI_SET_COOKIES)
+
+    def _preview(self, template: str) -> None:
+        """Cómo quedaría un nombre con datos de ejemplo, o por qué no vale."""
+        try:
+            stem = build_stem(Path(), template, dict(strings.UI_SET_TEMPLATE_SAMPLE))
+        except NamingError as error:
+            self.preview.setText(strings.UI_SET_TEMPLATE_BAD.format(reason=error))
+            return
+        path = with_suffix(stem, strings.UI_SET_TEMPLATE_EXT).as_posix()
+        self.preview.setText(strings.UI_SET_TEMPLATE_PREVIEW.format(path=path))
 
     # --- construcción
 

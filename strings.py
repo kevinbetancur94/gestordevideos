@@ -433,6 +433,15 @@ UI_SET_ABOUT = "Acerca de"
 UI_SET_DIR = "Carpeta de descargas"
 UI_SET_DIR_PICK = "Elegir…"
 UI_SET_TEMPLATE = "Plantilla de nombres"
+UI_SET_TEMPLATE_PREVIEW = "Ejemplo: {path}"
+UI_SET_TEMPLATE_BAD = "Plantilla no válida: {reason}"
+UI_SET_TEMPLATE_SAMPLE = {
+    "autor_o_estudio": "Canal de ejemplo",
+    "titulo": "Un video de ejemplo",
+    "id": "a1b2c3d4e5",
+    "sitio": "ejemplo.test",
+}
+UI_SET_TEMPLATE_EXT = ".mp4"
 UI_SET_DUPLICATES = "Si la descarga ya existe"
 UI_SET_DUP_SKIP = "Saltarla"
 UI_SET_DUP_RENAME = "Renombrar"

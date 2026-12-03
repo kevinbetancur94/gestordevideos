@@ -792,3 +792,9 @@ autorización, respetando términos de cada sitio y derechos de autor.
   contenedor (root sin `--no-sandbox`). Perfil, interceptor, página, cookies reales y
   el script de `--forzar` no se han ejecutado. Hipótesis del fallo de `--forzar` en
   el spike: el mundo de scripts por defecto es el aislado; aquí va en `MainWorld`.
+
+### Fase 2d, cierre (3/12/2026): vista previa de la plantilla de nombres
+
+- Ajustes muestra bajo la plantilla un nombre de ejemplo hecho con `build_stem` del
+  núcleo (mismas reglas que al descargar) o el motivo si no es válida. Sin cambios de
+  contrato. Prueba en `tests/test_ui_settings.py`.
