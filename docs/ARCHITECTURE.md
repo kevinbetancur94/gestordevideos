@@ -672,6 +672,37 @@ Registro (`CandidateRegistry`):
 - **Sin comprobar contra sitios reales ni en Windows**: las pruebas usan un
   transporte simulado de httpx.
 
+### Fase 3, paso 1 (2/12/2026): plan de descarga de DASH
+
+Hecho: `core/generic/mpd.py`, `mpd_segments.py`, `mpd_text.py` y
+`tests/test_generic_mpd.py` (28 pruebas). Es solo el **plan** (qué piezas pedir y
+en qué orden), sin red ni descarga: el motor genérico que lo consuma, junto con
+HLS y AES-128, es otro paso. `core/generic/` no tiene `__init__.py` todavía
+(paquete de espacio de nombres) para no chocar con el que cree el parser de HLS.
+
+- Soporta `SegmentTemplate` (`$Number$`, `$Time$`, `$Bandwidth$`,
+  `$RepresentationID$`, relleno `%05d` y `$$`), `SegmentTimeline` (`t`, `d`, `r`,
+  con `r=-1` hasta el final del periodo), `SegmentBase`, `SegmentList` con rangos
+  de bytes y `BaseURL` anidado (MPD, Period, AdaptationSet, Representation).
+- Los atributos de `SegmentTemplate` se heredan y el más cercano a la
+  representación manda. Un `SegmentBase` es un archivo entero (su `sidx` va
+  dentro).
+- Varios `Period`: se conservan en orden, con su inicio y duración (la duración
+  se deduce del siguiente periodo o de `mediaPresentationDuration`). Unirlos sin
+  recodificar es cosa del motor.
+- Por periodo elige una pista de video (la mejor, con tope `max_height`) y una de
+  audio (por idioma y, si no, la de más bitrate); los subtítulos salen aparte.
+- Cualquier `ContentProtection` lanza `EngineError(DRM)` antes de planificar.
+  Un DTD, un MPD de más de 2 MB o un XML ilegible lanzan `MpdError`.
+- Con `r=-1` el último segmento puede pasarse del final del periodo (así lo
+  define DASH); el motor debe recortar o aceptarlo.
+- **No hace todavía**: directos con plantilla por número sin `SegmentTimeline`
+  (la ventana depende del reloj), `presentationTimeOffset`, ni propagar el token
+  de la query del MPD a los segmentos relativos (queda como decisión del
+  descargador, que debe comprobar si el servidor lo exige). Hay una prueba que lo
+  documenta.
+- **Sin comprobar contra MPD de sitios reales**: solo textos escritos a mano.
+
 ### Fallos del banco A corregidos (29/11/2026)
 
 - Si el contenedor pedido no admite los códecs (visto con un `.webm` 4K y
