@@ -101,7 +101,7 @@ def test_invalid_url_adds_nothing(client: TestClient) -> None:
     assert client.get(f"{V1}/history").json()["total"] == 0
 
 
-def test_settings_cookies_and_pending_sniffer(client: TestClient, paths: Paths) -> None:
+def test_settings_cookies_and_empty_sniffer(client: TestClient, paths: Paths) -> None:
     settings = client.get(f"{V1}/settings").json()
     changed = client.put(f"{V1}/settings", json=settings | {"max_concurrent": 5})
     assert changed.status_code == 200
@@ -114,7 +114,7 @@ def test_settings_cookies_and_pending_sniffer(client: TestClient, paths: Paths) 
     assert imported.json()[0]["domain"] == "a.test" and "SECRETO" not in imported.text
     assert client.delete(f"{V1}/cookies/a.test").status_code == 204
     assert client.get(f"{V1}/candidates").json() == []
-    assert client.post(f"{V1}/candidates/x/download").status_code == 501
+    assert client.post(f"{V1}/candidates/x/download").status_code == 404
 
 
 def test_server_owns_the_queue(client: TestClient, paths: Paths) -> None:

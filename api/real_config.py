@@ -1,24 +1,38 @@
 """Ajustes, cookies y candidatos del backend real."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 from api.backend import ApiProblem
+from api.events import EventHub
 from core.api_schema import (
     Candidate,
+    CandidateEvent,
     CandidateIn,
     CookieDomain,
+    CreateResult,
     Download,
     Settings,
 )
 from core.auth.cookies import CookieError, CookieJar
-from core.contracts import DownloadEngine
+from core.contracts import (
+    DownloadEngine,
+    DownloadSpec,
+    DuplicatePolicy,
+    ErrorCode,
+    RequestContext,
+)
 from core.engine.download import YtDlpEngine
 from core.metadata.naming import NamingError, check_template
+from core.queue.urls import Resolver, check_public
 from core.queue.worker import Worker
+from core.sniffer.classify import Kind
+from core.sniffer.probe import ProbeResult, probe_url
+from core.sniffer.registry import CandidateRegistry, NotMedia
 from core.storage import config
 from core.storage.paths import Paths
 
-_SNIFFER_PENDING = "el sniffer llega en la subfase 2c"
+_NOT_MEDIA = "esa URL no es un manifiesto ni un video"
 
 
 class ConfigEndpoints:
@@ -28,6 +42,10 @@ class ConfigEndpoints:
     worker: Worker
     engine: DownloadEngine
     jar: CookieJar
+    events: EventHub
+    registry: CandidateRegistry
+    resolver: Resolver
+    create: Callable[[list[DownloadSpec]], CreateResult]
 
     # --- ajustes y cookies
 
@@ -75,19 +93,58 @@ class ConfigEndpoints:
         """Incluye subdominios."""
         self.jar.remove_domain(domain)
 
-    # --- sniffer: sin `core/sniffer` no hay candidatos
+    # --- sniffer
+
+    def make_registry(self) -> CandidateRegistry:
+        """Registro de candidatos que avisa por los eventos de la API."""
+
+        def probe(url: str, hint: Kind | None, context: RequestContext) -> ProbeResult:
+            return probe_url(
+                url,
+                hint,
+                context,
+                allow_private=self.worker.settings.allow_private_networks,
+                resolve=self.resolver,
+            )
+
+        return CandidateRegistry(
+            probe, lambda found: self.events.publish(CandidateEvent(candidate=found))
+        )
 
     def candidates(self) -> list[Candidate]:
-        """Vacío hasta la 2c."""
-        return []
+        """Los vistos, con los caducados al día."""
+        self.registry.sweep()
+        return self.registry.list()
 
     def add_candidate(self, candidate: CandidateIn) -> Candidate:
-        """Disponible en la 2c."""
-        raise ApiProblem(501, _SNIFFER_PENDING)
+        """Registra lo que vio el navegador; lo que no es media se rechaza."""
+        try:
+            check_public(
+                candidate.url,
+                self.worker.settings.allow_private_networks,
+                self.resolver,
+            )
+            return self.registry.add(candidate)
+        except NotMedia:
+            raise ApiProblem(422, _NOT_MEDIA) from None
+        except ValueError as error:
+            raise ApiProblem(422, str(error)) from None
 
     def clear_candidates(self) -> None:
-        """No hay nada que borrar todavía."""
+        """Descarta todos."""
+        self.registry.clear()
 
     def download_candidate(self, candidate_id: str) -> Download:
-        """Disponible en la 2c."""
-        raise ApiProblem(501, _SNIFFER_PENDING)
+        """Encola el candidato con los headers y cookies con que se capturó."""
+        found = self.registry.get(candidate_id)
+        if found is None:
+            raise ApiProblem(404, "ese candidato ya no existe")
+        if found.status != "valid":
+            raise ApiProblem(
+                409, f"el candidato está {found.status}", ErrorCode.UNKNOWN
+            )
+        context = self.registry.context_of(candidate_id) or RequestContext()
+        spec = DownloadSpec(
+            url=found.url, context=context, duplicate_policy=DuplicatePolicy.RENAME
+        )
+        return self.create([spec]).created[0]

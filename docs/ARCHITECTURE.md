@@ -597,6 +597,30 @@ registro de candidatos, API ni vista Capturar.
   rechaza por seguridad.
 - **Sin comprobar contra sitios reales**: solo contra textos escritos a mano.
 
+### Fase 2c, paso 3 (2/12/2026): sondeo y registro conectados a la API real
+
+Hecho: `RealBackend` crea el `CandidateRegistry` al arrancar y lo cierra al
+parar; `api/real_config.py` implementa `/candidates` (listar, añadir, vaciar) y
+`/candidates/{id}/download`; cada cambio sale por `/events` como `candidate`.
+`tests/test_api_candidates.py` (4 pruebas con un servidor local que exige cookie).
+Contrato y snapshot de OpenAPI sin cambios.
+
+- Añadir comprueba antes la red de destino (`check_public`; localhost y redes
+  privadas solo con `allow_private_networks`): 422 si no. Un segmento suelto o
+  algo que no es media también da 422. Listar marca como caducados los vencidos.
+- «Descargar esto» solo acepta candidatos `valid` (409 si no, 404 si ya no
+  existe) y encola la URL con el Referer, Origin, User-Agent y Cookie con que se
+  capturó, usando el motor de yt-dlp y política de duplicado «renombrar».
+- **Limitación conocida**: el motor genérico (Fase 3) aún no existe; si yt-dlp no
+  sabe descargar ese manifiesto, la descarga fallará y se verá en la tarjeta.
+  El camino captura → descarga queda sin cerrar hasta la Fase 3.
+- Sin hacer: `ui/browser/` (vista QtWebEngine, interceptor, cookies de Qt) y la
+  vista Capturar. Sigue sin resolver el aviso de la Fase 0 (script que fuerza
+  `isTypeSupported` sin efecto): hay que probarlo en el PC de Kev.
+- Sin comprobar con sitios reales ni en Windows. Banco B, URL con login: **Kev no
+  tiene cuenta en ningún sitio, así que se pospone**; sigue pendiente y las pruebas
+  de cookies usan un servidor local, no un login real.
+
 ### Implementación (Fase 2d, paso 8, 2/12/2026): miniaturas en panel e Historial
 
 Hecho: `Thumbnail` pasa a `ui/widgets/thumbnail.py` y admite modo ancho (16:9,

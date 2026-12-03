@@ -111,6 +111,7 @@ class RealBackend(ConfigEndpoints):
             "ffprobe_version": tool_version(ffprobe, "-version"),
             "js_runtime": tool_version(shutil.which("deno"), "--version"),
         }
+        self.registry = self.make_registry()
         self._stopping.clear()
         self._thread = threading.Thread(target=self._schedule, daemon=True)
         self._thread.start()
@@ -128,6 +129,7 @@ class RealBackend(ConfigEndpoints):
             return
         self._stopping.set()
         self._thread.join(timeout=10)
+        self.registry.close()
         self.queue.shutdown()
         self.db.close()
         self._release()
