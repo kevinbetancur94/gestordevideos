@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QFileDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox, QWidget
 
 import strings
 from ui.widgets.text_dialogs import BulkDialog, LogDialog
@@ -46,6 +46,11 @@ class Dialogs:
             self.parent, strings.UI_PICK_FOLDER, current
         )
         return name or None
+
+    def ask_text(self, title: str, label: str, current: str = "") -> str | None:
+        """Una línea de texto, o `None` si se cancela o queda vacía."""
+        text, accepted = QInputDialog.getText(self.parent, title, label, text=current)
+        return text.strip() or None if accepted else None
 
     def pick_cookies(self) -> str | None:
         """Contenido del cookies.txt elegido, o `None`."""

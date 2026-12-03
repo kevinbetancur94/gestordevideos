@@ -5,8 +5,14 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QTimer, Signal
 
 import strings
-from core.api_schema import CreateResult, DownloadList, Health, Settings
+from core.api_schema import (
+    CreateResult,
+    DownloadList,
+    Health,
+    Settings,
+)
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
+from ui import retry_actions
 from ui.api_client import ApiClient, ApiFailure
 from ui.api_events import EventStream
 from ui.dialogs import Dialogs
@@ -266,6 +272,10 @@ class Controller(QObject):
             self.dialogs.inform(strings.UI_INSTRUCTIONS[download.error.code])
         elif action is Action.LOG:
             self._show_log(id)
+        elif action is Action.CHANGE_FOLDER:
+            retry_actions.change_folder(self, id)
+        elif action is Action.EDIT_HEADERS:
+            retry_actions.edit_headers(self, id, download.url)
         elif action is Action.LOGIN_IN_CAPTURE:
             self.window.sidebar.select(1)
         else:

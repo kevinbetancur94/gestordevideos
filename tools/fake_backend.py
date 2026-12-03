@@ -15,6 +15,7 @@ from core.api_schema import (
     DownloadList,
     Health,
     RemovedEvent,
+    RetryChanges,
 )
 from core.contracts import (
     DownloadSpec,
@@ -184,7 +185,7 @@ class FakeBackend(Simulation, FakeConfig):
                 self._set(job, state=JobState.CANCELED, progress=None)
             return job.download
 
-    def retry(self, job_id: str) -> Download:
+    def retry(self, job_id: str, changes: RetryChanges | None = None) -> Download:
         with self._lock:
             job = self._job(job_id, JobState.FAILED, JobState.CANCELED)
             job.will_fail, job.done = False, 0.0

@@ -17,6 +17,7 @@ from core.api_schema import (
     Download,
     DownloadList,
     Health,
+    RetryChanges,
     Settings,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
@@ -119,10 +120,20 @@ class ApiClient(Transport):
         self._act(id, "resume", on_ok, on_error)
 
     def retry(
-        self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
+        self,
+        id: str,
+        on_ok: OnOk | None = None,
+        on_error: OnError | None = None,
+        changes: RetryChanges | None = None,
     ) -> None:
-        """Vuelve a encolar una fallida o cancelada."""
-        self._act(id, "retry", on_ok, on_error)
+        """Vuelve a encolar una fallida o cancelada, con correcciones opcionales."""
+        if changes is None:
+            self._act(id, "retry", on_ok, on_error)
+            return
+        body = changes.model_dump(mode="json", exclude_none=True)
+        self._send(
+            "POST", f"/downloads/{id}/retry", _DOWNLOAD, on_ok, on_error, body=body
+        )
 
     def dismiss(
         self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None

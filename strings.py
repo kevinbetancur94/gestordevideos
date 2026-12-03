@@ -281,6 +281,8 @@ UI_ACTION_LOGIN_IN_CAPTURE = "Iniciar sesión en Capturar"
 UI_ACTION_EDIT_HEADERS = "Reintentar editando headers"
 UI_ACTION_RERESOLVE = "Re-resolver y reintentar"
 UI_ACTION_SHOW_INSTRUCTIONS = "Ver instrucciones"
+UI_HEADERS_TITLE = "Reintentar con otra página de origen"
+UI_HEADERS_LABEL = "Dirección de la página donde viste el video:"
 UI_ACTION_CHANGE_FOLDER = "Cambiar carpeta"
 UI_ACTION_UPDATE_YTDLP = "Actualizar yt-dlp"
 UI_ACTION_KEEP_PARTIAL = "Conservar parcial"
@@ -506,9 +508,11 @@ UI_CAND_STATES = {
     "forbidden": "403",
     "drm": "DRM",
     "expired": "Caducado",
+    "error": "Error",
 }
 UI_CAND_DRM = "Protegido con DRM: no se puede descargar."
 UI_CAND_FORBIDDEN = "El servidor lo rechazó. Inicia sesión y vuelve a capturar."
+UI_CAND_ERROR = "El servidor no respondió bien. Prueba de nuevo en un momento."
 UI_CAND_EXPIRED = "Caducó. Recarga la página para capturarlo otra vez."
 UI_CAND_HEIGHT = "{height}p"
 UI_CAND_RATE = "{mbps:.1f} Mb/s"

@@ -798,3 +798,12 @@ autorización, respetando términos de cada sitio y derechos de autor.
 - Ajustes muestra bajo la plantilla un nombre de ejemplo hecho con `build_stem` del
   núcleo (mismas reglas que al descargar) o el motivo si no es válida. Sin cambios de
   contrato. Prueba en `tests/test_ui_settings.py`.
+
+### Cambios de contrato aprobados por Kev (3/12/2026)
+
+- `RetryChanges` (`directory`, `referer`, `origin`, `user_agent`): cuerpo opcional de
+  `POST /downloads/{id}/retry`. `RealBackend` reescribe el `spec_json` (carpeta
+  absoluta o 422); `spec_json` pasa a ser columna editable. Habilita "Cambiar carpeta" y
+  "Reintentar editando headers" en las tarjetas con error (`ui/retry_actions.py`).
+- Estado `error` de candidato: 5xx y fallos de red (antes `forbidden`). Se vuelve a
+  sondear como `forbidden` y `expired`. `docs/openapi.json` regenerado.

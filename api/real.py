@@ -19,6 +19,7 @@ from core.api_schema import (
     Health,
     ProgressEvent,
     RemovedEvent,
+    RetryChanges,
     Settings,
 )
 from core.auth.cookies import CookieJar
@@ -249,11 +250,27 @@ class RealBackend(ConfigEndpoints):
         self.queue.cancel(job_id, delete_part)
         return self._get(job_id)
 
-    def retry(self, job_id: str) -> Download:
-        """Fallida o cancelada."""
-        self._require(job_id, JobState.FAILED, JobState.CANCELED)
+    def retry(self, job_id: str, changes: RetryChanges | None = None) -> Download:
+        """Fallida o cancelada, con la carpeta o las cabeceras corregidas."""
+        job = self._require(job_id, JobState.FAILED, JobState.CANCELED)
+        if changes is not None:
+            self.db.update(job_id, spec_json=self._amended(job, changes))
         self.queue.retry(job_id)
         return self._get(job_id)
+
+    @staticmethod
+    def _amended(job: JobRecord, changes: RetryChanges) -> str:
+        spec = DownloadSpec.model_validate_json(job.spec_json)
+        wanted = changes.model_dump(exclude_none=True)
+        update: dict[str, object] = {}
+        folder = wanted.pop("directory", None)
+        if folder is not None:
+            if not Path(folder).is_absolute():
+                raise ApiProblem(422, "la carpeta debe ser una ruta absoluta")
+            update["directory"] = folder
+        if wanted:
+            update["context"] = spec.context.model_copy(update=wanted)
+        return spec.model_copy(update=update).model_dump_json()
 
     def dismiss(self, job_id: str) -> Download:
         """Sigue en el historial, marcada."""

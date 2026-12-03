@@ -224,3 +224,10 @@ def test_panel_set_all_and_clear(widgets: None, qtbot: QtBot) -> None:
     assert list(panel.rows) == ["c"]
     panel.clear_all()
     assert not panel.rows and not panel.best.isEnabled()
+
+
+def test_error_status_row_explains_and_blocks_download(qapp: QApplication) -> None:
+    row = CandidateRow(cand(status="error"))
+    assert row.pill.label == strings.UI_CAND_STATES["error"]
+    assert row.reason.text() == strings.UI_CAND_ERROR
+    assert not row.get.isEnabled()

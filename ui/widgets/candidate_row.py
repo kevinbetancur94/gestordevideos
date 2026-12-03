@@ -20,11 +20,13 @@ TONES = {
     "forbidden": Tone.FAILED,
     "drm": Tone.MUTED,
     "expired": Tone.FAILED,
+    "error": Tone.FAILED,
 }
 REASONS = {
     "drm": strings.UI_CAND_DRM,
     "forbidden": strings.UI_CAND_FORBIDDEN,
     "expired": strings.UI_CAND_EXPIRED,
+    "error": strings.UI_CAND_ERROR,
 }
 
 

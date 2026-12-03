@@ -20,7 +20,7 @@ from core.sniffer.probe import Probe, ProbeResult
 
 LIMIT = 200
 WORKERS = 4
-RETRY = ("forbidden", "expired")  # se vuelve a sondear si llega con otro token
+RETRY = ("forbidden", "expired", "error")  # se vuelve a sondear si llega con otro token
 
 Publish = Callable[[Candidate], None]
 Submit = Callable[[Callable[[], None]], object]

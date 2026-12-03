@@ -13,7 +13,9 @@ from test_queue import FakeEngine, clip  # noqa: F401  (clip es un fixture)
 from api.real import RealBackend
 from api.server import create_app
 from core.api_schema import ApiError, CreateResult, Download, DownloadList, Health
+from core.contracts import DownloadSpec
 from core.storage import config
+from core.storage.database import Database
 from core.storage.paths import Paths, try_lock
 
 pytestmark = pytest.mark.skipif(
@@ -119,3 +121,24 @@ def test_settings_cookies_and_empty_sniffer(client: TestClient, paths: Paths) ->
 
 def test_server_owns_the_queue(client: TestClient, paths: Paths) -> None:
     assert try_lock(paths.lock) is None
+
+
+def test_retry_applies_folder_and_headers(client: TestClient, paths: Paths) -> None:
+    job = add(client, "https://a.test/drm").created[0].id
+    wait(lambda: state(client, job).state == "failed")
+    folder = str(paths.base / "otra")
+    body = {"directory": folder, "referer": "https://a.test/", "user_agent": "UA/9"}
+    response = client.post(f"{V1}/downloads/{job}/retry", json=body)
+    assert response.status_code == 200, response.text
+    row = Database(paths.database).get(job)  # lo que usará el motor
+    spec = DownloadSpec.model_validate_json(row.spec_json)
+    assert spec.directory == folder
+    assert spec.context.referer == "https://a.test/"
+    assert spec.context.user_agent == "UA/9"
+
+
+def test_retry_rejects_relative_folder(client: TestClient) -> None:
+    job = add(client, "https://a.test/drm").created[0].id
+    wait(lambda: state(client, job).state == "failed")
+    response = client.post(f"{V1}/downloads/{job}/retry", json={"directory": "x/y"})
+    assert response.status_code == 422

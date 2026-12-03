@@ -27,6 +27,7 @@ from core.api_schema import (
     Download,
     DownloadList,
     Health,
+    RetryChanges,
     Settings,
 )
 from core.contracts import EngineError, ErrorCode, JobState, MediaInfo
@@ -80,8 +81,8 @@ def _routes(backend: Backend) -> APIRouter:
         return backend.cancel(id, delete_part)
 
     @api.post("/downloads/{id}/retry")
-    def retry(id: str) -> Download:
-        return backend.retry(id)
+    def retry(id: str, changes: RetryChanges | None = None) -> Download:
+        return backend.retry(id, changes)
 
     @api.post("/downloads/{id}/dismiss")
     def dismiss(id: str) -> Download:

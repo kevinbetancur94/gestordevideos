@@ -86,6 +86,15 @@ class DownloadList(Model):
     total: int
 
 
+class RetryChanges(Model):
+    """Lo que se puede corregir al reintentar una descarga fallida."""
+
+    directory: str | None = None
+    referer: str | None = None
+    origin: str | None = None
+    user_agent: str | None = None
+
+
 class Settings(Model):
     """Ajustes editables desde los clientes."""
 
@@ -139,7 +148,7 @@ class Candidate(Model):
     url: str
     page_url: str
     kind: Literal["hls", "dash", "mp4", "webm"]
-    status: Literal["probing", "valid", "forbidden", "drm", "expired"]
+    status: Literal["probing", "valid", "forbidden", "drm", "expired", "error"]
     max_height: int | None
     bandwidth_bps: int | None
     variant_count: int

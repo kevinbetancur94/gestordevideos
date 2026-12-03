@@ -74,6 +74,7 @@ _EDITABLE = frozenset(
         "attempts",
         "dismissed",
         "paused",
+        "spec_json",
     }
 )
 

@@ -82,7 +82,9 @@ def test_a_drm_manifest_is_reported_as_drm_with_the_reason() -> None:
         (403, "forbidden"),
         (404, "expired"),
         (410, "expired"),
-        (500, "forbidden"),
+        (500, "error"),
+        (503, "error"),
+        (418, "forbidden"),
     ],
 )
 def test_http_errors_map_to_a_marked_status_never_valid(code: int, status: str) -> None:
@@ -105,7 +107,7 @@ def test_network_failures_are_results_and_never_leak_the_cookie() -> None:
         raise httpx.ConnectError("conexión rechazada")
 
     result = run(httpx.MockTransport(boom))
-    assert result.status == "forbidden" and "sin respuesta" in result.detail
+    assert result.status == "error" and "sin respuesta" in result.detail
     assert "SECRETO" not in result.detail
 
 
@@ -168,7 +170,7 @@ def test_an_endless_redirect_loop_gives_up() -> None:
         lambda request: httpx.Response(302, headers={"location": str(request.url)})
     )
     result = run(loop)
-    assert result.status == "forbidden" and "sin respuesta" in result.detail
+    assert result.status == "error" and "sin respuesta" in result.detail
 
 
 def test_direct_media_is_probed_with_a_range_and_checked_by_type() -> None:

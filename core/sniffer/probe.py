@@ -27,7 +27,7 @@ from core.sniffer.content import (
 )
 from core.sniffer.expiry import is_expired
 
-Status = Literal["valid", "forbidden", "drm", "expired"]
+Status = Literal["valid", "forbidden", "drm", "expired", "error"]
 MAX_BYTES = 2_000_000
 MAX_REDIRECTS = 5
 TIMEOUT_S = 10.0
@@ -131,7 +131,7 @@ def probe_url(
             "forbidden", hint, detail=f"dirección bloqueada: {error.detail}"
         )
     except httpx.HTTPError as error:
-        return ProbeResult("forbidden", hint, detail=f"sin respuesta: {error}")
+        return ProbeResult("error", hint, detail=f"sin respuesta: {error}")
     finally:
         if client is None:
             own.close()
@@ -140,6 +140,8 @@ def probe_url(
         return ProbeResult("forbidden", hint, http_status=code, detail=f"HTTP {code}")
     if code in GONE:
         return ProbeResult("expired", hint, http_status=code, detail=f"HTTP {code}")
+    if code >= 500:  # falla el servidor, no es que nos rechace
+        return ProbeResult("error", hint, http_status=code, detail=f"HTTP {code}")
     if code not in (200, 206):
         return ProbeResult("forbidden", hint, http_status=code, detail=f"HTTP {code}")
     if hint in ("mp4", "webm"):

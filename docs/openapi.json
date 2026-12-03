@@ -108,7 +108,8 @@
               "valid",
               "forbidden",
               "drm",
-              "expired"
+              "expired",
+              "error"
             ],
             "title": "Status",
             "type": "string"
@@ -1000,6 +1001,58 @@
           }
         },
         "title": "RequestContext",
+        "type": "object"
+      },
+      "RetryChanges": {
+        "additionalProperties": false,
+        "description": "Lo que se puede corregir al reintentar una descarga fallida.",
+        "properties": {
+          "directory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Directory"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "referer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Referer"
+          },
+          "user_agent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Agent"
+          }
+        },
+        "title": "RetryChanges",
         "type": "object"
       },
       "Settings": {
@@ -2605,6 +2658,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RetryChanges"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Changes"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
