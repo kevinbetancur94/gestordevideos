@@ -6,6 +6,7 @@ fastapi==0.165.0
 uvicorn==0.55.0
 websockets==17.4  # uvicorn lo necesita para el WebSocket
 httpx==0.29.0
+cryptography==51.0.0  # AES-128 de HLS por segmento (claves rotadas); ruedas para todas las plataformas
 PySide6==6.12.0
 
 # Desarrollo y pruebas
