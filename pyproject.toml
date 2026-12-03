@@ -11,5 +11,6 @@ plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["webengine: necesita QtWebEngine real (se omite como root)"]
 pythonpath = ["."]
 filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]

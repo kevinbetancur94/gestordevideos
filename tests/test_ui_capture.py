@@ -14,6 +14,7 @@ from pytestqt.qtbot import QtBot
 import strings
 from core.api_schema import Candidate, CandidateEvent
 from ui import fonts, shell
+from ui.anim import AnimationClock
 from ui.browser.cookies import CookieMirror
 from ui.browser.runtime import BrowserRuntime
 from ui.capture_controller import CAPTURE_VIEW, CaptureController, origin_of
@@ -59,7 +60,7 @@ def candidate(id: str = "c1") -> Candidate:
 
 class Env:
     def __init__(self, qtbot: QtBot, runtime: FakeRuntime | None) -> None:
-        self.view = CaptureView()
+        self.view = CaptureView(AnimationClock())
         qtbot.addWidget(self.view)
         self.events = QObject()
         self.client = MagicMock()

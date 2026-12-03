@@ -7,6 +7,7 @@ la vista muestra un aviso en su lugar.
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 import strings
+from ui.anim import AnimationClock
 from ui.metrics import Metrics
 from ui.widgets.browser_bar import BrowserBar
 from ui.widgets.candidate_panel import CandidatePanel
@@ -16,10 +17,10 @@ from ui.widgets.empty_state import EmptyState
 class CaptureView(QWidget):
     """Barra, página y panel de candidatos colapsable."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, clock: AnimationClock, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.bar = BrowserBar()
-        self.panel = CandidatePanel()
+        self.panel = CandidatePanel(clock)
         self.unavailable = EmptyState(
             "radar", strings.UI_BROWSER_UNAVAILABLE, strings.UI_EMPTY_CAPTURE_HINT
         )

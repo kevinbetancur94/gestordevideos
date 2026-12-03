@@ -12,6 +12,7 @@ import strings
 from core.api_schema import Candidate
 from core.auth.cookies import CookieJar
 from ui import fonts, shell
+from ui.anim import AnimationClock
 from ui.browser.adblock import is_ad_host
 from ui.browser.cookies import CookieMirror
 from ui.widgets.candidate_panel import CandidatePanel, best_of
@@ -186,7 +187,7 @@ def test_best_prefers_masters_then_bandwidth() -> None:
 
 
 def test_panel_flow(widgets: None, qtbot: QtBot) -> None:
-    panel = CandidatePanel()
+    panel = CandidatePanel(AnimationClock())
     qtbot.addWidget(panel)
     panel.resize(360, 600)
     panel.show()
@@ -214,7 +215,7 @@ def test_panel_flow(widgets: None, qtbot: QtBot) -> None:
 
 
 def test_panel_set_all_and_clear(widgets: None, qtbot: QtBot) -> None:
-    panel = CandidatePanel()
+    panel = CandidatePanel(AnimationClock())
     qtbot.addWidget(panel)
     announced: list[int] = []
     panel.new_valid.connect(lambda: announced.append(1))
@@ -231,3 +232,17 @@ def test_error_status_row_explains_and_blocks_download(qapp: QApplication) -> No
     assert row.pill.label == strings.UI_CAND_STATES["error"]
     assert row.reason.text() == strings.UI_CAND_ERROR
     assert not row.get.isEnabled()
+
+
+def test_header_pulses_once_on_new_valid_and_clock_rests(qapp: QApplication) -> None:
+    clock = AnimationClock()
+    panel = CandidatePanel(clock)
+    panel.show()
+    assert not clock.is_running()
+    panel.show_candidate(cand("p1", status="valid"))
+    assert panel.title.is_pulsing() and clock.is_running()
+    panel.title.tick(2000)
+    assert not panel.title.is_pulsing() and not clock.is_running()
+    panel.show_candidate(cand("p1", status="valid"))  # el mismo: no vuelve a pulsar
+    assert not panel.title.is_pulsing()
+    panel.close()

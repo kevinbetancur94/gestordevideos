@@ -807,3 +807,25 @@ autorización, respetando términos de cada sitio y derechos de autor.
   "Reintentar editando headers" en las tarjetas con error (`ui/retry_actions.py`).
 - Estado `error` de candidato: 5xx y fallos de red (antes `forbidden`). Se vuelve a
   sondear como `forbidden` y `expired`. `docs/openapi.json` regenerado.
+
+### Fase 2, cierre (3/12/2026)
+
+- **2c, pulido:** el encabezado del panel de candidatos pulsa una vez (700 ms) cuando
+  entra un candidato válido (`PulseTitle`, sobre el único `AnimationClock`; en reposo
+  el reloj se para). `CaptureView` y `CandidatePanel` reciben el reloj.
+- **2c, prueba aparte y marcada** (anexo §17): `tests/test_ui_webengine.py`, marca
+  `webengine`, se omite como root. Con QtWebEngine real comprueba que se detecta un
+  `.m3u8` pedido por la página, que se bloquea un dominio publicitario y que
+  `MediaSource.isTypeSupported` y `canPlayType` devuelven verdadero (esto último
+  decide la hipótesis del `--forzar`). Ejecutar en el PC de Kev: `pytest -m webengine`.
+- **2e:** `tests/test_ui_real_e2e.py` levanta `RealBackend` (cola y base reales, motor
+  simulado) tras uvicorn y conduce la ventana completa: pegar enlace → analizar →
+  descargar → Historial con el archivo en disco; una descarga fallida (DRM) con su
+  código; ajustes leídos de la API real. El banco A con descargas reales ya se
+  verificó en Windows (tabla de validaciones).
+- Atajos del anexo §14 comprobados en el código: Ctrl+V, Ctrl+L, Ctrl+Enter, Esc,
+  Espacio, Supr, Ctrl+1..4, Ctrl+, y Ctrl+Shift+H.
+- **Pendiente de Kev antes de dar la Fase 2 por cerrada:** revisar las capturas
+  (`docs/ui-shots/`), probar en Windows bandeja, avisos, miniaturas, los diálogos de
+  "Cambiar carpeta" y "Reintentar editando headers", y ejecutar `pytest -m webengine`
+  y la vista Capturar con una página real.

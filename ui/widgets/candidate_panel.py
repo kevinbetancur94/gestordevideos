@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
-    QLabel,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -15,10 +14,11 @@ from PySide6.QtWidgets import (
 
 import strings
 from core.api_schema import Candidate
-from ui.fonts import text
+from ui.anim import AnimationClock
 from ui.metrics import Metrics
 from ui.widgets.candidate_row import CandidateRow
 from ui.widgets.empty_state import EmptyState
+from ui.widgets.pulse_title import PulseTitle
 
 TICK_MS = 1000
 
@@ -40,15 +40,14 @@ class CandidatePanel(QFrame):
     clear = Signal()
     new_valid = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, clock: AnimationClock, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("candidatePanel")
         self.setAccessibleName(strings.UI_CAND_PANEL_NAME)
         self.setFixedWidth(Metrics.CANDIDATES_W)
         self.rows: dict[str, CandidateRow] = {}
         self.items: dict[str, Candidate] = {}
-        self.title = QLabel(strings.UI_CAND_TITLE)
-        self.title.setFont(text(Metrics.FONT_TITLE))
+        self.title = PulseTitle(strings.UI_CAND_TITLE, clock)
         self.empty = EmptyState(
             "radar", strings.UI_EMPTY_CAPTURE, strings.UI_EMPTY_CAPTURE_HINT
         )
@@ -115,6 +114,7 @@ class CandidatePanel(QFrame):
         )
         self._refresh()
         if announce and became_valid:
+            self.title.pulse()
             self.new_valid.emit()
 
     def clear_all(self) -> None:
