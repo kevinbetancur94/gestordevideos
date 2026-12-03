@@ -483,3 +483,37 @@ UI_NOTIFY_FAILED = "Descarga fallida"
 UI_SET_CLEAR_THUMBS = "Vaciar caché de miniaturas"
 UI_TOAST_THUMBS_CLEARED = "Caché de miniaturas vaciada."
 UI_PANEL_THUMB = "Miniatura del video"
+
+# --- Capturar (2c)
+UI_CAND_TITLE = "Candidatos"
+UI_CAND_DOWNLOAD = "Descargar esto"
+UI_CAND_COPY = "Copiar URL"
+UI_CAND_BEST = "Capturar el mejor"
+UI_CAND_CLEAR = "Descartar todo"
+UI_CAND_KINDS = {"hls": "HLS", "dash": "DASH", "mp4": "MP4", "webm": "WEBM"}
+UI_CAND_STATES = {
+    "probing": "Sondeando",
+    "valid": "Válido",
+    "forbidden": "403",
+    "drm": "DRM",
+    "expired": "Caducado",
+}
+UI_CAND_DRM = "Protegido con DRM: no se puede descargar."
+UI_CAND_FORBIDDEN = "El servidor lo rechazó. Inicia sesión y vuelve a capturar."
+UI_CAND_EXPIRED = "Caducó. Recarga la página para capturarlo otra vez."
+UI_CAND_HEIGHT = "{height}p"
+UI_CAND_RATE = "{mbps:.1f} Mb/s"
+UI_CAND_VARIANTS = "{count} variantes"
+UI_CAND_EXPIRES = "caduca en {time}"
+UI_CAND_NONE_BEST = "Ningún candidato válido todavía."
+UI_CAND_PANEL_NAME = "Candidatos del sniffer"
+UI_CAND_TOGGLE = "Mostrar u ocultar candidatos"
+UI_TOAST_CAND_COPIED = "URL copiada."
+UI_BROWSER_BACK = "Atrás"
+UI_BROWSER_FORWARD = "Adelante"
+UI_BROWSER_RELOAD = "Recargar"
+UI_BROWSER_ADDRESS = "Dirección"
+UI_BROWSER_ADDRESS_HINT = "Escribe o pega una dirección…"
+UI_BROWSER_COOKIES = "Cookies compartidas"
+UI_BROWSER_POPUPS = "Bloqueé {count} ventanas emergentes"
+UI_BROWSER_UNAVAILABLE = "El navegador no está disponible en este equipo."

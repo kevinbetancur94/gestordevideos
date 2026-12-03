@@ -179,6 +179,24 @@ QSpinBox, QDoubleSpinBox {{
 }}
 QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {theme.accent}; }}
 QLineEdit:read-only {{ color: {theme.text_secondary}; }}
+#candidatePanel {{
+    background: {theme.bg_surface};
+    border-left: 1px solid {theme.border};
+}}
+QWidget#candidateBody {{ background: transparent; }}
+#candidateRow {{
+    background: {theme.bg_elevated};
+    border: 1px solid {theme.border};
+    border-radius: {radius}px;
+}}
+#candidateRow[dim="true"] QLabel {{ color: {theme.text_muted}; }}
+QLabel[role="badge"] {{
+    background: {theme.bg_base};
+    color: {theme.text_secondary};
+    border: 1px solid {theme.border_strong};
+    border-radius: {Metrics.XS}px;
+    padding: 0 {Metrics.XS}px;
+}}
 QDialog {{ background: {theme.bg_surface}; }}
 QDialog QPushButton {{
     background: {theme.bg_elevated};

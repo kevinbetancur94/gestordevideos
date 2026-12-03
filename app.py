@@ -14,6 +14,7 @@ from core.storage.paths import user_paths
 from ui import fonts, shell, smoke
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
+from ui.capture_controller import CaptureController
 from ui.controller import Controller
 from ui.first_run_controller import FirstRunController
 from ui.history_controller import HistoryController
@@ -59,6 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         HistoryController(window.history, controller),
         SettingsController(window.settings, controller),
         FirstRunController(controller),
+        CaptureController(window.capture, controller, config),
     ]
     window.show()
     controller.start()

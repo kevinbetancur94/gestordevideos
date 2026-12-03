@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QWidget,
 )
 
-from core.api_schema import CookieDomain, Download, Settings  # noqa: E402
+from core.api_schema import Candidate, CookieDomain, Download, Settings  # noqa: E402
 from core.contracts import ErrorCode, JobState, MediaInfo, Variant  # noqa: E402
 from ui import (  # noqa: E402
     analysis,  # noqa: E402
@@ -311,6 +311,29 @@ def main() -> int:
         history.states.setCurrentIndex(2)
         history.show_page([], 0, first=True)
         shot("2d-historial-sin-resultados", 1280, 800)
+        cands = window.capture.panel
+        now = datetime.now(UTC)
+        for n, (status, height) in enumerate(
+            (("valid", 1080), ("valid", 720), ("forbidden", None), ("drm", None))
+        ):
+            cands.show_candidate(
+                Candidate(
+                    id=f"c{n}",
+                    url=f"https://cdn{n}.muestra.test/v/master.m3u8",
+                    page_url="https://sitio.muestra.test/ver",
+                    kind="hls",
+                    status=status,
+                    max_height=height,
+                    bandwidth_bps=4_000_000 if height else None,
+                    variant_count=3 if height else 0,
+                    captured_at=now,
+                    expires_at=now + timedelta(minutes=9) if n == 0 else None,
+                ),
+                announce=False,
+            )
+        window.sidebar.select(1)
+        shot("2c-capturar", 1280, 800)
+        shot("2c-capturar-minimo", 1024, 640)
         settings = window.settings
         settings.fill(
             Settings(download_dir="C:/Videos/Descargas", rate_limit_bps=2_500_000)

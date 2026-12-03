@@ -93,6 +93,13 @@ class StatusPill(QWidget):
         """Tono vigente."""
         return self._tone
 
+    def set_text(self, text: str, tone: "Tone") -> None:
+        """Texto y tono libres (estados que no son de descarga)."""
+        self._text, self._tone = text, tone
+        self.setFixedWidth(self.sizeHint().width())
+        self.setAccessibleName(text)
+        self.update()
+
     def set_state(
         self, state: JobState, paused: bool = False, live: bool = False
     ) -> None:

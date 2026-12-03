@@ -15,6 +15,7 @@ class Metrics:
     FONT_CAPTION, FONT_BODY, FONT_STRONG = 12, 13, 14
     FONT_TITLE, FONT_H2, FONT_H1 = 16, 20, 28
     SIDEBAR_W = 72
+    CANDIDATES_W = 360  # panel de candidatos (anexo §5)
     NAV_H = 64
     ICON = 24
     ICON_EMPTY = 56

@@ -25,6 +25,7 @@ class EmptyState(QWidget):
         layout.addStretch()
         for label in (self.image, self.title, self.hint):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setWordWrap(True)  # en un panel estrecho el texto baja de línea
             layout.addWidget(label)
         layout.addStretch()
         theme.bus.changed.connect(self._paint_icon)

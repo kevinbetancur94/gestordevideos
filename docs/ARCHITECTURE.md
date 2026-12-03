@@ -766,3 +766,29 @@ DRM (Widevine, PlayReady, FairPlay): se detecta y se avisa. Captchas, torrents,
 paywalls y controles de acceso. Solo cookies y sesiones propias. El usuario es
 responsable de descargar contenido propio, de dominio público, con licencia o
 autorización, respetando términos de cada sitio y derechos de autor.
+
+### Fase 2c, paso 4 (3/12/2026): vista Capturar y navegador embebido
+
+- `ui/browser/`: `adblock.py` (dominios publicitarios), `cookies.py` (`CookieMirror`:
+  cabecera `Cookie` por URL y exportación cookies.txt), `profile.py` (perfil propio y
+  persistente, sin autoplay, sin ventanas de JS, sin plugins; sandbox de Chromium
+  activo, nunca `--no-sandbox`), `interceptor.py` (bloquea anuncios y avisa de lo que
+  `core.sniffer.classify` marca como candidato o sondeo), `page.py` (`createWindow`
+  devuelve `None` y cuenta popups; script `isTypeSupported`/`canPlayType` en
+  `MainWorld`; sin QWebChannel) y `runtime.py` (lo monta todo; es lo único que importa
+  QtWebEngine).
+- `ui/widgets/`: `candidate_row.py`, `candidate_panel.py` (colapsable, 360 px),
+  `browser_bar.py`. `ui/views/capture.py` pone el navegador con `attach`; sin
+  WebEngine muestra un aviso.
+- `ui/capture_controller.py`: crea el navegador al entrar por primera vez, registra
+  cada media vista con `add_candidate` (referer, origin, user agent y cookie),
+  recibe `CandidateEvent`, descarga/copia/descarta, envía las cookies a la jarra por
+  `/cookies/import` con 2 s de debounce y suma insignia en el sidebar si llegan
+  candidatos válidos fuera de la vista.
+- Capturas: `docs/ui-shots/2c-capturar*.png` (con el aviso en lugar de la página).
+- Pruebas: `test_ui_candidates.py` (20) y `test_ui_capture.py` (9, con navegador doble).
+  `scripts/check.py`: todo en verde, 503 pruebas.
+- **Sin validar (solo se puede en el PC de Kev):** QtWebEngine no arranca en el
+  contenedor (root sin `--no-sandbox`). Perfil, interceptor, página, cookies reales y
+  el script de `--forzar` no se han ejecutado. Hipótesis del fallo de `--forzar` en
+  el spike: el mundo de scripts por defecto es el aislado; aquí va en `MainWorld`.
