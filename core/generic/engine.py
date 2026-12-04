@@ -25,9 +25,11 @@ from core.contracts import (
     RequestContext,
     Variant,
 )
+from core.generic.dash import DashDownloader, describe
 from core.generic.direct import download_direct, extension_for, looks_like_media
 from core.generic.hls import HlsDownloader
 from core.generic.http import Fetcher, HttpStatus
+from core.generic.mpd_text import MpdError
 from core.generic.playlist import MasterPlaylist, MediaPlaylist, parse
 from core.generic.resolve import page_resolver
 from core.queue.urls import Resolver, system_resolver
@@ -141,7 +143,7 @@ class GenericEngine:
             if found.kind == "direct":
                 return self._direct_info(url, found)
             if found.kind == "dash":
-                raise EngineError(ErrorCode.UNSUPPORTED_URL, "DASH: aún no soportado")
+                return self._dash_info(url, found)
             return self._hls_info(fetcher, url, found)
         except HttpStatus as error:
             raise status_error(error) from None
@@ -158,6 +160,22 @@ class GenericEngine:
             extractor="generic",
             title=title_from(found.url),
             variants=[variant],
+        )
+
+    def _dash_info(self, url: str, found: Sniffed) -> MediaInfo:
+        assert found.text is not None
+        try:
+            variants, duration, live = describe(found.text, found.url)
+        except MpdError as error:
+            raise EngineError(ErrorCode.UNSUPPORTED_URL, str(error)) from None
+        return MediaInfo(
+            url=url,
+            engine=self.name,
+            extractor="generic",
+            title=title_from(found.url),
+            duration_s=None if live else duration,
+            variants=variants,
+            is_live=live,
         )
 
     def _hls_info(self, fetcher: Fetcher, url: str, found: Sniffed) -> MediaInfo:
@@ -279,7 +297,11 @@ class GenericEngine:
                     )  # fmt: skip
                 ]
             if found.kind == "dash":
-                raise EngineError(ErrorCode.UNSUPPORTED_URL, "DASH: aún no soportado")
+                assert found.text is not None
+                job = DashDownloader(
+                    fetcher, spec, work_dir, cancel, on_progress, self.fragments
+                )
+                return job.run(found.text, found.url)
             return self._hls(
                 fetcher, spec, url, work_dir, on_progress, cancel, resolver
             )

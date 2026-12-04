@@ -923,3 +923,21 @@ explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelac
   reacción al 403/410). Re-resolver depende de que la página sirva el manifiesto en su
   HTML; si lo pone un script que corre en el navegador, no lo encuentra (se avisa con el
   error). La re-resolución solo cubre HLS. **Sin probar en sitios reales.**
+
+### Fase 3, paso 5 (4/12/2026): DASH descargable
+
+- `core/generic/dash.py`: `describe` (calidades `v<n>` en orden del MPD, duración, directo),
+  `selection` (altura máxima por `v<n>` o preajuste) y `DashDownloader`. Usa el plan de
+  `mpd.py` (otra sesión); cada pista de cada periodo (inicialización + segmentos, con
+  `byte_range` → `ByteRange`) se baja con `fetch_all` (paralelo, reanudable por pieza),
+  se une como fMP4 con `-c copy`; video y audio se mezclan con `remux`; varios periodos
+  se concatenan sin recodificar (`assemble.join`). Preajuste AUDIO → `media.m4a`.
+- `GenericEngine.analyze/download` ya despachan DASH. DRM (`ContentProtection`) →
+  `drm`; directo (`type="dynamic"`) se lista con `is_live` y la descarga se rechaza
+  hasta el modo en vivo.
+- Pruebas: `tests/test_generic_dash.py` con DASH real de ffmpeg (SegmentTemplate +
+  SegmentTimeline, audio y video aparte, dos periodos, reanudación, AUDIO, DRM y directo).
+- **Límites:** DASH no usa aún la re-resolución por caducidad de piezas (solo la del
+  manifiesto); `SegmentBase`/`SegmentList` con rangos solo están verificados en el plan
+  (no con servidor); subtítulos de DASH no se descargan; `engine.py` ronda 310 líneas.
+  **Sin probar en sitios reales.**
