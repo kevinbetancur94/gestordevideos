@@ -21,10 +21,12 @@ from core.contracts import (
     EngineError,
     ErrorCode,
     MediaInfo,
+    Preset,
     ProgressCallback,
     RequestContext,
     Variant,
 )
+from core.generic.audio import to_audio
 from core.generic.dash import DashDownloader, describe
 from core.generic.direct import download_direct, extension_for, looks_like_media
 from core.generic.hls import HlsDownloader, IsLive
@@ -290,6 +292,18 @@ class GenericEngine:
         return job.run(url)
 
     def download(
+        self,
+        spec: DownloadSpec,
+        work_dir: Path,
+        on_progress: ProgressCallback,
+        cancel: CancelToken,
+    ) -> list[Path]:
+        files = self._download(spec, work_dir, on_progress, cancel)
+        if spec.preset is Preset.AUDIO and files:
+            return [to_audio(files[0], spec.audio_format, cancel), *files[1:]]
+        return files
+
+    def _download(
         self,
         spec: DownloadSpec,
         work_dir: Path,

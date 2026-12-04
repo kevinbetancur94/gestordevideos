@@ -16,6 +16,7 @@ from core.contracts import (
     EngineError,
     ErrorCode,
     MediaInfo,
+    Preset,
     RequestContext,
 )
 from core.engine.chain import ChainEngine, prefers_generic
@@ -218,3 +219,18 @@ def test_guest_quality_is_flagged_and_the_download_asks_for_login(
             DownloadSpec(url=site.base + "/m.m3u8"), tmp_path, lambda p: None, Flag()
         )
     assert raised.value.code is ErrorCode.LOGIN_REQUIRED
+
+
+@pytest.mark.parametrize("fmt", ["mp3", "opus", "m4a"])
+def test_audio_preset_converts_to_the_requested_format(
+    site: Site, assets: Assets, tmp_path: Path, fmt: str
+) -> None:
+    serve_plain(site, assets)
+    spec = DownloadSpec(
+        url=site.base + "/i.m3u8", preset=Preset.AUDIO, audio_format=fmt
+    )
+    [out] = engine().download(spec, tmp_path, lambda p: None, Flag())
+    assert out.suffix == f".{fmt}"
+    info = probe(out)
+    assert info.has_audio and not info.has_video
+    assert info.duration_s == pytest.approx(6.0, rel=0.15)

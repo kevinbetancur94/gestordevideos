@@ -983,3 +983,23 @@ explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelac
 - **Límites:** un reto con otro formato (sin `cf-mitigated`, HTML "Just a moment" con 200)
   no se detecta como tal; `sniff` lo rechaza como "no es un video ni un manifiesto".
   **Sin probar contra un Cloudflare real.**
+
+### Fase 3, paso 8 (4/12/2026): audio con formato y criterios de aceptación pendientes
+
+- `core/generic/audio.py` (`to_audio`): con el preajuste AUDIO el motor genérico entrega
+  `media.<audio_format>` (mp3 con libmp3lame, opus con libopus; m4a copia el AAC si
+  puede y si no recodifica a AAC). Vale para HLS, DASH, directos y archivos directos.
+- `tests/test_generic_byterange.py` con HLS real de un solo archivo (`EXT-X-MAP` +
+  `EXT-X-BYTERANGE`): descarga y reproduce, nunca pide el archivo entero, la
+  reanudación no repite trozos y un segmento 404 falla (`network`) sin dejar `media.*`.
+- Con esto los criterios de aceptación de la Fase 3 están cubiertos **contra servidores
+  locales**; pendiente lo que exige sitios reales (banco de URLs, Cloudflare, tokens).
+- **Límite:** subtítulos de DASH/HLS no se descargan.
+
+### Nota de pruebas (4/12/2026): SIGSEGV intermitente al cerrar
+
+Con las pruebas de UI, Qt a veces se cae al destruirse al final del intérprete (código
+139/-11 con todas las pruebas en verde; ~1 de cada 2 corridas de `tests/test_ui*.py` en
+el contenedor, sin marco de Python). `tests/conftest.py` sale con `os._exit(<código real>)`
+al terminar la sesión si Qt está cargado: un fallo real sigue dando código distinto de 0.
+No afecta a la aplicación (solo al cierre del proceso de pruebas).
