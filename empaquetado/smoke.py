@@ -72,6 +72,16 @@ def find_token(home: Path) -> str | None:
     return None
 
 
+def _stderr_tail(server: "subprocess.Popen[bytes]") -> str:
+    """Lo último que escribió el servidor, para saber por qué no arrancó."""
+    if server.poll() is None:
+        server.kill()
+    if server.stderr is None:
+        return ""
+    text = server.stderr.read().decode(errors="replace")
+    return f"\n{text[-1500:]}" if text.strip() else ""
+
+
 def api_problems(app: Path, env: dict[str, str], home: Path) -> list[str]:
     port = free_port()
     server = subprocess.Popen(
@@ -99,7 +109,7 @@ def api_problems(app: Path, env: dict[str, str], home: Path) -> list[str]:
                     pass
             time.sleep(0.5)
         else:
-            return ["API: no respondió a tiempo"]
+            return ["API: no respondió a tiempo" + _stderr_tail(server)]
     finally:
         if server.stdin:
             server.stdin.close()

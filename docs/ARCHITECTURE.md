@@ -1047,3 +1047,11 @@ Kev descartó la extensión del navegador (Fase 4) y pidió pasar al instalable.
   `libxcb-cursor0` en el sistema.
 - **Sin probar:** el instalable de Windows, una instalación limpia en otro PC y el
   navegador integrado dentro del paquete (aquí QtWebEngine no corre como root).
+
+### Hallazgo de la CI (4/12/2026): dependencia transitiva que rompía la API
+`fastapi==0.165.0` exige `opentelemetry-api>=1.44.0` sin tope; una instalación limpia
+trae la 1.46.0, cuyo `_logs.get_logger` ya no coincide con la telemetría de FastAPI y
+**toda petición HTTP/WebSocket falla** (`TypeError: get_logger()...`). Quedó fijada
+`opentelemetry-api==1.45.2` en `requirements.txt` (la del entorno de desarrollo). Esto
+afectaba también a una reinstalación limpia en tu PC. Además, `app.py` ya no depende de
+que existan `stdout`/`stderr` (el ejecutable de Windows no trae consola).

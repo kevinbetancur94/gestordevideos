@@ -28,7 +28,15 @@ def _offscreen_fonts() -> None:
         os.environ.setdefault("QT_QPA_FONTDIR", str(fonts.ASSETS / "fonts"))
 
 
+def _ensure_streams() -> None:
+    """Sin consola (Windows) no hay stdout/stderr, y uvicorn y print los usan."""
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))  # noqa: SIM115
+
+
 def main(argv: list[str] | None = None) -> int:
+    _ensure_streams()
     args = sys.argv[1:] if argv is None else argv
     if args[:1] == [SERVE_FLAG]:  # ejecutable empaquetado: hace de servidor de la API
         from api.__main__ import main as serve
