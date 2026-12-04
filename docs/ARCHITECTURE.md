@@ -860,3 +860,24 @@ autorización, respetando términos de cada sitio y derechos de autor.
   (`docs/ui-shots/`), probar en Windows bandeja, avisos, miniaturas, los diálogos de
   "Cambiar carpeta" y "Reintentar editando headers", y ejecutar `pytest -m webengine`
   y la vista Capturar con una página real.
+
+### Fase 3, paso 2 (3/12/2026): descargador HLS (sin motor ni re-resolución todavía)
+
+Hecho: `core/generic/playlist.py` (parser), `http.py` (cliente), `pieces.py` (piezas en
+paralelo, AES-128 por segmento con claves en caché, avance), `assemble.py` (tramos y
+`concat` con `-c copy`), `hls.py` (`HlsDownloader`: elige calidad por preajuste o
+`v<n>`, pista de audio aparte, mezcla en `media.<contenedor>`). Pruebas con
+segmentos reales de ffmpeg (TS, fMP4 con `EXT-X-MAP`, AES-128 con clave rotada y IV
+explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelación).
+
+- Reanudar: cada pieza se escribe en `.part` y se renombra; el nombre lleva el hash
+  de URL+rango+clave, así que una lista distinta reutiliza lo que sigue igual y avisa
+  ("la lista cambió: se reutilizan N de M"). `resume.json` guarda la huella de la lista.
+- La cookie solo viaja a hosts de la misma familia que la URL original.
+- Dependencia nueva: `cryptography==51.0.0` (AES-CBC). Justificación: segmentos con
+  claves rotadas se descifran uno a uno; ffmpeg no puede hacerlo por segmento suelto.
+- **Falta** (siguientes pasos): re-resolución por 403/410 y por caducidad, directos,
+  URL directa (mp4), `analyze` y el motor que se enchufa a la cola (yt-dlp → genérico),
+  DASH descargable (el plan ya existe, lo hizo la otra sesión), BYTERANGE probado solo
+  en el parser (no con descarga), audio-solo se copia a m4a sin convertir a mp3/opus.
+- **Sin probar contra sitios reales.**
