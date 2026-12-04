@@ -27,8 +27,9 @@ from core.contracts import (
 )
 from core.generic.dash import DashDownloader, describe
 from core.generic.direct import download_direct, extension_for, looks_like_media
-from core.generic.hls import HlsDownloader
+from core.generic.hls import HlsDownloader, IsLive
 from core.generic.http import Fetcher, HttpStatus
+from core.generic.live import Limits, LiveRecorder
 from core.generic.mpd_text import MpdError
 from core.generic.playlist import MasterPlaylist, MediaPlaylist, parse
 from core.generic.resolve import page_resolver
@@ -249,11 +250,34 @@ class GenericEngine:
         )  # fmt: skip
         try:
             return job.run(url)
+        except IsLive:
+            return self._record(fetcher, spec, url, work_dir, on_progress, cancel)
         except HttpStatus as error:  # caducó el propio manifiesto
             fresh = resolver() if resolver and error.status in EXPIRED else None
             if not fresh:
                 raise
             return job.run(fresh)
+
+    def _record(
+        self,
+        fetcher: Fetcher,
+        spec: DownloadSpec,
+        url: str,
+        work_dir: Path,
+        on_progress: ProgressCallback,
+        cancel: CancelToken,
+    ) -> list[Path]:
+        """Directo HLS: graba hasta el fin, el tope o la orden de terminar."""
+        s = self.settings
+        limits = Limits(
+            s.live_max_hours * 3600, int(s.live_max_gb * 1e9), s.live_stale_cycles
+        )
+        finish = getattr(cancel, "wants_finish", lambda: False)
+        job = LiveRecorder(
+            fetcher, spec, work_dir, cancel, finish, on_progress, limits,
+            self.fragments,
+        )  # fmt: skip
+        return job.run(url)
 
     def download(
         self,

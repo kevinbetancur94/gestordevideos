@@ -43,7 +43,15 @@ class Stop:
 
     def __init__(self) -> None:
         self._event = threading.Event()
+        self._finish = threading.Event()
         self.reason = ""
+
+    def request_finish(self) -> None:
+        """Terminar un directo conservando lo grabado (no es cancelar)."""
+        self._finish.set()
+
+    def wants_finish(self) -> bool:
+        return self._finish.is_set()
 
     def request(self, reason: str) -> None:
         """El primer motivo es el que vale."""
@@ -179,8 +187,8 @@ class Worker:
         )
         if info.drm:
             raise EngineError(ErrorCode.DRM)
-        if info.is_live:
-            raise EngineError(ErrorCode.UNSUPPORTED_URL, "directos: aún no soportados")
+        if info.is_live and info.engine != "generic":
+            raise EngineError(ErrorCode.UNSUPPORTED_URL, "directos: solo HLS")
         skip = spec.duplicate_policy is DuplicatePolicy.SKIP and info.media_id
         if skip and self.db.find_duplicate("", info.extractor, info.media_id, job.id):
             raise Duplicate

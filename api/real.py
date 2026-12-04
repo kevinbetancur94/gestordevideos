@@ -282,12 +282,14 @@ class RealBackend(ConfigEndpoints):
         return self._get(job_id)
 
     def stop(self, job_id: str) -> Download:
-        """Los directos se graban a partir de la Fase 3."""
+        """Termina un directo en grabación y conserva lo grabado."""
         self.db.get(job_id)
-        raise ApiProblem(
-            409, "la grabación de directos llega en la Fase 3",
-            ErrorCode.UNSUPPORTED_URL,
-        )  # fmt: skip
+        if not self.queue.finish(job_id):
+            raise ApiProblem(
+                409, "no hay una grabación en curso", ErrorCode.UNSUPPORTED_URL
+            )
+        self.worker.note(job_id, "terminar grabación: pedido por el usuario")
+        return self._get(job_id)
 
     def delete_history(self, job_id: str, delete_file: bool) -> None:
         """Nunca con la descarga en marcha."""

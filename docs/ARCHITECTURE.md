@@ -941,3 +941,28 @@ explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelac
   manifiesto); `SegmentBase`/`SegmentList` con rangos solo están verificados en el plan
   (no con servidor); subtítulos de DASH no se descargan; `engine.py` ronda 310 líneas.
   **Sin probar en sitios reales.**
+
+### Fase 3, paso 6 (4/12/2026): modo en vivo de HLS
+
+- `core/generic/live.py` (`LiveRecorder`): `HlsDownloader` lanza `IsLive` si la lista no
+  trae `ENDLIST`; el motor entonces graba. Cada ciclo recarga la lista (cada ½ duración
+  objetivo, mínimo 1 s), baja los segmentos de secuencia mayor que el último (nombre en
+  disco estable por secuencia → sin duplicados) y guarda `live.json` por pista (tramos y
+  última secuencia) para **reanudar tras pausa** sin rebajar lo grabado.
+- Termina con: `ENDLIST`; orden del usuario; `live_stale_cycles` recargas sin novedades;
+  `live_max_hours`; `live_max_gb`; o la lista cerrada por el servidor (401/403/404/410)
+  habiendo grabado algo. Siempre une lo grabado (`-c copy`, sin cancelar ffmpeg), así que
+  el archivo es reproducible. Cancelar/pausar sí interrumpe (la pausa conserva los
+  segmentos). Un segmento 404/410 se salta y se avisa en el registro ("hueco").
+- Cola: `Stop.request_finish()/wants_finish()` (no es cancelar: el worker sigue a
+  verificar y colocar). `QueueManager.finish`, y `POST /downloads/{id}/stop` ya no da
+  409 en HLS genérico en marcha; sin grabación en curso sigue siendo 409. El worker solo
+  acepta directos del motor genérico (los de yt-dlp siguen rechazados: `directos: solo HLS`).
+- `Tracker` admite `total=None` (progreso sin total ni ETA).
+- Pruebas: `test_generic_live.py` (ventana deslizante, fin por usuario, lista estancada,
+  tope de bytes, segmento perdido, pausa/reanudación, motor) y un e2e por la cola real
+  con `/stop` (`test_generic_e2e.py`).
+- **Límites:** el tope de horas no cuenta lo grabado antes de una pausa; un hueco deja un
+  salto en las marcas de tiempo; DASH en vivo y directos de yt-dlp siguen sin soporte; la
+  UI no muestra aún un botón "Terminar grabación" específico (usa el `stop` de la API).
+  **Sin probar en sitios reales.**

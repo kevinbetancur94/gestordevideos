@@ -10,7 +10,7 @@ from webserver import Reply, Site
 
 from core.contracts import DownloadSpec, EngineError, ErrorCode, Preset, RequestContext
 from core.engine.download import DownloadCanceled
-from core.generic.hls import HlsDownloader, choose_audio, choose_variant
+from core.generic.hls import HlsDownloader, IsLive, choose_audio, choose_variant
 from core.generic.http import Fetcher
 from core.generic.playlist import MasterPlaylist, parse
 from core.postprocess.verify import probe
@@ -149,12 +149,11 @@ def test_cancel_stops_the_download(site: Site, assets: Assets, tmp_path: Path) -
         job.run(site.base + "/i.m3u8")
 
 
-def test_live_playlist_is_refused_here(site: Site, tmp_path: Path) -> None:
+def test_live_playlist_is_handed_to_the_recorder(site: Site, tmp_path: Path) -> None:
     site.add("/l.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXTINF:2,\nx.ts\n")
     job, _, _ = downloader(site, tmp_path)
-    with pytest.raises(EngineError) as raised:
+    with pytest.raises(IsLive):
         job.run(site.base + "/l.m3u8")
-    assert raised.value.code is ErrorCode.UNSUPPORTED_URL
 
 
 def test_variant_choice_by_preset_and_audio_group() -> None:

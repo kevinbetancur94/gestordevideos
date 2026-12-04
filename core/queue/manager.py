@@ -139,6 +139,14 @@ class QueueManager:
             elif self.db.get(job_id).state is JobState.QUEUED:
                 self.db.update(job_id, paused=True)
 
+    def finish(self, job_id: str) -> bool:
+        """Termina una grabación en directo y conserva lo grabado."""
+        with self._lock:
+            if job_id not in self._running:
+                return False
+            self._running[job_id][1].request_finish()
+            return True
+
     def resume(self, job_id: str) -> None:
         """Quita la pausa."""
         self.db.update(job_id, paused=False)

@@ -33,6 +33,11 @@ from core.generic.playlist import (
 from core.generic.refresh import Refresher
 from core.postprocess.ffmpeg import remux
 
+
+class IsLive(Exception):
+    """La lista no termina: se graba con `live.LiveRecorder`."""
+
+
 MAX_PLAYLIST = 8_000_000
 INIT_BASE = 10_000_000  # índices de las inicializaciones, aparte de los segmentos
 Note = Callable[[str], None]
@@ -134,7 +139,7 @@ class HlsDownloader:
         loaded = self._load(url)
         video, audio = loaded["video"], loaded.get("audio")
         if not video.endlist:
-            raise EngineError(ErrorCode.UNSUPPORTED_URL, "directo: use el modo en vivo")
+            raise IsLive
         total = len(video.segments) + (len(audio.segments) if audio else 0)
         tracker = Tracker(total, self.report)
         tracks = [self._track(video, "video", tracker)]

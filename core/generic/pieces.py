@@ -75,7 +75,9 @@ def decrypt(data: bytes, key: bytes, iv: bytes) -> bytes:
 class Tracker:
     """Avance agregado entre hilos, con velocidad y ETA."""
 
-    def __init__(self, total: int, report: Callable[[Progress], None], done: int = 0):
+    def __init__(
+        self, total: int | None, report: Callable[[Progress], None], done: int = 0
+    ):
         self.total, self.done, self.bytes = total, done, 0
         self._report, self._start = report, time.monotonic()
         self._recent: deque[tuple[float, int]] = deque(maxlen=20)
@@ -92,7 +94,7 @@ class Tracker:
                 speed = (self.bytes - self._recent[0][1]) / (now - self._recent[0][0])
             elapsed = now - self._start
             eta = None
-            if self.done and self.total > self.done:
+            if self.total is not None and self.done and self.total > self.done:
                 eta = elapsed / self.done * (self.total - self.done)
             snapshot = Progress(
                 downloaded_bytes=self.bytes,

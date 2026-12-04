@@ -122,3 +122,35 @@ def test_forbidden_manifest_fails_with_an_actionable_code(
     done = run(client, site.base + "/p.m3u8")
     assert done.state == "failed"
     assert done.error and done.error.code == "forbidden_referer"
+
+
+def test_live_recording_is_stopped_by_the_user_and_kept(
+    client: TestClient, site: Site, assets: Assets
+) -> None:
+    serve_plain(site, assets)
+    live = (
+        "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:0\n"
+        "#EXTINF:2.0,\ns0.ts\n#EXTINF:2.0,\ns1.ts\n"
+    )
+    site.add("/live.m3u8", live)
+    response = client.post(
+        f"{V1}/downloads", json={"items": [{"url": site.base + "/live.m3u8"}]}
+    )
+    job = CreateResult.model_validate(response.json()).created[0].id
+
+    def current() -> Download:
+        found = DownloadList.model_validate(client.get(f"{V1}/history").json()).items
+        return next(d for d in found if d.id == job)
+
+    wait(lambda: len(site.hits("/s1.ts")) >= 1)
+    stopped = client.post(f"{V1}/downloads/{job}/stop")
+    assert stopped.status_code == 200, stopped.text
+    wait(lambda: current().state in ("completed", "failed"))
+    done = current()
+    assert done.state == "completed", done.error
+    assert done.is_live
+    assert done.path and probe(Path(done.path)).duration_s == pytest.approx(
+        4.0, rel=0.2
+    )
+    again = client.post(f"{V1}/downloads/{job}/stop")
+    assert again.status_code == 409
