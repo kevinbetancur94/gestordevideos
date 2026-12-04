@@ -51,7 +51,7 @@ class Refresher:
                 try:
                     return fetch(self.current(track, piece))
                 except HttpStatus as error:
-                    if error.status not in EXPIRED:
+                    if error.challenge or error.status not in EXPIRED:
                         raise
                     tries += 1
                     if self._reload is None or tries > self.max_attempts:

@@ -70,6 +70,12 @@ def status_error(error: HttpStatus) -> EngineError:
         410: ErrorCode.TOKEN_EXPIRED,
         451: ErrorCode.GEO_BLOCKED,
     }
+    if error.challenge:
+        return EngineError(
+            ErrorCode.FORBIDDEN_REFERER,
+            f"HTTP {error.status}: Cloudflare pide una verificación; ábrelo en el "
+            "navegador integrado, supérala y reintenta",
+        )
     code = codes.get(error.status, ErrorCode.NETWORK)
     return EngineError(code, f"HTTP {error.status}")
 
@@ -253,7 +259,11 @@ class GenericEngine:
         except IsLive:
             return self._record(fetcher, spec, url, work_dir, on_progress, cancel)
         except HttpStatus as error:  # caducó el propio manifiesto
-            fresh = resolver() if resolver and error.status in EXPIRED else None
+            fresh = (
+                resolver()
+                if resolver and error.status in EXPIRED and not error.challenge
+                else None
+            )
             if not fresh:
                 raise
             return job.run(fresh)
@@ -299,7 +309,11 @@ class GenericEngine:
             try:
                 found = self.sniff(fetcher, url)
             except HttpStatus as error:
-                fresh = resolver() if resolver and error.status in EXPIRED else None
+                fresh = (
+                    resolver()
+                    if resolver and error.status in EXPIRED and not error.challenge
+                    else None
+                )
                 if not fresh:
                     raise
                 url = fresh

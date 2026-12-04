@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from hls_fixtures import Assets, build, serve_encrypted, serve_plain
 from test_api import HEADERS, TOKEN, V1
-from webserver import Site
+from webserver import Reply, Req, Site
 
 from api.real import RealBackend
 from api.server import create_app
@@ -116,8 +116,6 @@ def test_direct_mp4_completes(client: TestClient, site: Site, assets: Assets) ->
 def test_forbidden_manifest_fails_with_an_actionable_code(
     client: TestClient, site: Site
 ) -> None:
-    from webserver import Reply
-
     site.add("/p.m3u8", lambda r: Reply(403))
     done = run(client, site.base + "/p.m3u8")
     assert done.state == "failed"
@@ -154,3 +152,38 @@ def test_live_recording_is_stopped_by_the_user_and_kept(
     )
     again = client.post(f"{V1}/downloads/{job}/stop")
     assert again.status_code == 409
+
+
+def test_pause_and_resume_do_not_download_again(
+    client: TestClient, site: Site, assets: Assets
+) -> None:
+    for name in ("i.m3u8", "s0.ts", "s2.ts"):
+        site.add(f"/{name}", assets.read(name))
+    slow = assets.read("s1.ts")
+    gate = {"open": False}
+
+    def segment(request: Req) -> Reply:
+        deadline = time.monotonic() + 10
+        while not gate["open"] and time.monotonic() < deadline:
+            time.sleep(0.02)
+        return Reply(200, slow)
+
+    site.add("/s1.ts", segment)
+    response = client.post(
+        f"{V1}/downloads", json={"items": [{"url": site.base + "/i.m3u8"}]}
+    )
+    job = CreateResult.model_validate(response.json()).created[0].id
+
+    def current() -> Download:
+        found = DownloadList.model_validate(client.get(f"{V1}/history").json()).items
+        return next(d for d in found if d.id == job)
+
+    wait(lambda: len(site.hits("/s1.ts")) >= 1 and len(site.hits("/s0.ts")) >= 1)
+    assert client.post(f"{V1}/downloads/{job}/pause").status_code == 200
+    wait(lambda: current().state == "queued")
+    first_hits = len(site.hits("/s0.ts"))
+    gate["open"] = True
+    assert client.post(f"{V1}/downloads/{job}/resume").status_code == 200
+    wait(lambda: current().state in ("completed", "failed"))
+    assert current().state == "completed", current().error
+    assert len(site.hits("/s0.ts")) == first_hits  # reutilizada, no rebajada

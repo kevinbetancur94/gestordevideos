@@ -966,3 +966,20 @@ explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelac
   salto en las marcas de tiempo; DASH en vivo y directos de yt-dlp siguen sin soporte; la
   UI no muestra aún un botón "Terminar grabación" específico (usa el `stop` de la API).
   **Sin probar en sitios reales.**
+
+### Fase 3, paso 7 (4/12/2026): Cloudflare por cookies y pausa/reanudación
+
+- Cloudflare no se evade: se reenvía lo que el navegador integrado ya obtuvo (cookie
+  `cf_clearance` del jar o de la captura) con el **mismo User-Agent** (viene en el
+  contexto de la captura) y solo al dominio de la misma familia. Un reto
+  (`cf-mitigated: challenge`, 403/503) llega como `HttpStatus.challenge`: no se reintenta,
+  no cuenta como caducidad (no dispara re-resolución) y se informa con
+  `forbidden_referer` y el detalle "Cloudflare pide una verificación; ábrelo en el
+  navegador integrado, supérala y reintenta". Sin código de error nuevo (contrato intacto).
+- Cola: 1 trabajo activo por dominio (ya existente) y pausas de 1–3 s en la re-resolución.
+- Pruebas: `test_generic_cloudflare.py` (cookie + UA pasan; reto explicado; el reto no
+  se reintenta y un 503 normal sí) y un e2e de pausa/reanudación por la cola real
+  (`test_generic_e2e.py`: las piezas ya bajadas no se piden otra vez).
+- **Límites:** un reto con otro formato (sin `cf-mitigated`, HTML "Just a moment" con 200)
+  no se detecta como tal; `sniff` lo rechaza como "no es un video ni un manifiesto".
+  **Sin probar contra un Cloudflare real.**

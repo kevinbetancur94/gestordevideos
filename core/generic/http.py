@@ -29,9 +29,10 @@ RETRYABLE = (429, 500, 502, 503, 504)
 class HttpStatus(Exception):
     """Respuesta HTTP que no se reintenta (403, 404, 410...)."""
 
-    def __init__(self, status: int, url: str) -> None:
+    def __init__(self, status: int, url: str, challenge: bool = False) -> None:
         super().__init__(f"HTTP {status}")
         self.status, self.url = status, url
+        self.challenge = challenge  # reto de Cloudflare: no es caducidad ni reintento
 
 
 class Throttle:
@@ -117,7 +118,10 @@ class Fetcher:
                     current = urljoin(current, target)
                     continue
                 if response.status_code >= 400:
-                    raise HttpStatus(response.status_code, current)
+                    mitigated = response.headers.get("cf-mitigated", "").lower()
+                    raise HttpStatus(
+                        response.status_code, current, mitigated == "challenge"
+                    )
                 yield response
                 return
         raise EngineError(ErrorCode.NETWORK, "demasiadas redirecciones")
@@ -154,7 +158,7 @@ class Fetcher:
             try:
                 return action()
             except HttpStatus as error:
-                if error.status not in RETRYABLE:
+                if error.challenge or error.status not in RETRYABLE:
                     raise
                 last = error
             except httpx.TransportError as error:
