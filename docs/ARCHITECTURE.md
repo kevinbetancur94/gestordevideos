@@ -1055,3 +1055,12 @@ trae la 1.46.0, cuyo `_logs.get_logger` ya no coincide con la telemetría de Fas
 `opentelemetry-api==1.45.2` en `requirements.txt` (la del entorno de desarrollo). Esto
 afectaba también a una reinstalación limpia en tu PC. Además, `app.py` ya no depende de
 que existan `stdout`/`stderr` (el ejecutable de Windows no trae consola).
+
+### Resultado de la CI (4/12/2026, ejecución 47410759804, commit 162dec2)
+Verde en `ubuntu-latest` (con `scripts/check.py` completo) y en `windows-latest`: el
+instalable se construye, y `empaquetado/smoke.py` comprueba en cada plataforma ffmpeg,
+ffprobe y yt-dlp de `bin/`, la interfaz (`--smoke-ui`) y la API empaquetada (la salud
+ve las tres herramientas). Artefactos de 30 días: `descargador-Windows` (374 MB) y
+`descargador-Linux` (427 MB) en Actions → ejecución → Artifacts.
+**Lo que la CI no cubre:** el navegador integrado dentro del paquete, tray y
+notificaciones en el Windows real, y una instalación limpia en otro PC (lo prueba Kev).
