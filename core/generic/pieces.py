@@ -36,7 +36,9 @@ class Piece:
 
     @property
     def filename(self) -> str:
-        tag = f"{self.url}|{self.span}|{self.key}"
+        # sin la query: los tokens rotan y la pieza sigue siendo la misma
+        key = self.key.uri.split("?")[0] if self.key else None
+        tag = f"{self.url.split('?')[0]}|{self.span}|{key}"
         return f"{self.index:08d}-{hashlib.sha1(tag.encode()).hexdigest()[:8]}.seg"
 
 
@@ -133,12 +135,16 @@ def fetch_all(
     cancel: CancelToken,
     concurrency: int,
     tracker: Tracker,
-    fetch: Callable[[Piece], Path] | None = None,
+    guard: Callable[[Callable[[Piece], Path]], Callable[[Piece], Path]] | None = None,
 ) -> list[Path]:
     """Todas las piezas en orden; con `concurrency` conexiones a la vez."""
     folder.mkdir(parents=True, exist_ok=True)
     keys = KeyCache(fetcher, cancel)
-    job = fetch or (lambda p: fetch_piece(p, folder, fetcher, keys, cancel, tracker))
+
+    def plain(piece: Piece) -> Path:
+        return fetch_piece(piece, folder, fetcher, keys, cancel, tracker)
+
+    job = guard(plain) if guard else plain
     pending = deque(pieces)
     running: dict[Future[Path], Piece] = {}
     done: dict[int, Path] = {}

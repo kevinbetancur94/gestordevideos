@@ -900,3 +900,26 @@ explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelac
 - **Falta:** re-resolución por caducidad/403/410, directos, DASH descargable, Cloudflare
   por cookies, `pausar y reanudar` probado en el motor genérico con la cola.
 - **Sin probar contra sitios reales** (en particular un 403 por Referer real).
+
+### Fase 3, paso 4 (3/12/2026): re-resolución por caducidad y calidad de invitado
+
+- `core/generic/refresh.py` (`Refresher`): ante 401/403/410 en una pieza se pide **una**
+  lista nueva (una "generación" compartida por los hilos), se sustituyen las URL por
+  índice y se reintenta; tope por pieza = `segment_retries` (3 por defecto). Si agota
+  los intentos: 410 → `token_expired`, 403 → `forbidden_referer`. El nombre en disco de
+  cada pieza ignora la query, así que lo ya bajado se conserva al cambiar el token.
+- `core/generic/resolve.py`: re-resolver = pedir la página (Referer y cookie de la
+  captura), buscar URL `.m3u8`/`.mpd` en su texto (JSON escapado, `&amp;`, relativas)
+  y elegir la de la misma ruta (o mismo host y extensión, o la única). Pausa de 1 a 3 s
+  antes de cada petición de resolución.
+- `GenericEngine.download`: si la URL trae una caducidad (`exp`, `expires`, `e`,
+  X-Amz-*) ya vencida, re-resuelve antes de empezar; si el propio manifiesto da
+  401/403/410, lo re-resuelve una vez.
+- Calidad de invitado: `analyze` comprueba las 3 mejores calidades; las que dan 401/403
+  salen `accessible=False` y `guest_quality_limited=True`; `download` no baja la baja
+  en silencio: falla con `login_required`.
+- **Límites conocidos:** no hay instante de captura en el contrato (`DownloadSpec`), así
+  que `manifest_max_age_min` no se aplica todavía (solo la caducidad de la URL y la
+  reacción al 403/410). Re-resolver depende de que la página sirva el manifiesto en su
+  HTML; si lo pone un script que corre en el navegador, no lo encuentra (se avisa con el
+  error). La re-resolución solo cubre HLS. **Sin probar en sitios reales.**

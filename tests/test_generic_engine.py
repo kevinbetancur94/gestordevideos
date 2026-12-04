@@ -197,3 +197,24 @@ def test_both_failing_reports_the_first_engines_error() -> None:
     with pytest.raises(EngineError) as raised:
         chain.analyze("https://s.test/watch", RequestContext())
     assert raised.value.code is ErrorCode.EXTRACTOR_OUTDATED
+
+
+def test_guest_quality_is_flagged_and_the_download_asks_for_login(
+    site: Site, assets: Assets, tmp_path: Path
+) -> None:
+    serve_plain(site, assets)
+    site.add(
+        "/m.m3u8",
+        "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=64x48\ni.m3u8\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080\nhd.m3u8\n",
+    )
+    site.add("/hd.m3u8", lambda r: Reply(403))
+    info = engine().analyze(site.base + "/m.m3u8", RequestContext())
+    assert info.guest_quality_limited
+    assert [v.accessible for v in info.variants] == [True, False]
+    assert info.duration_s == pytest.approx(6.0, rel=0.1)  # mide con la que sí abre
+    with pytest.raises(EngineError) as raised:
+        engine().download(
+            DownloadSpec(url=site.base + "/m.m3u8"), tmp_path, lambda p: None, Flag()
+        )
+    assert raised.value.code is ErrorCode.LOGIN_REQUIRED

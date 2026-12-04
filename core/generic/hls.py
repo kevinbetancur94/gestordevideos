@@ -20,7 +20,7 @@ from core.contracts import (
     Progress,
 )
 from core.generic import assemble
-from core.generic.http import Fetcher
+from core.generic.http import Fetcher, HttpStatus
 from core.generic.pieces import Piece, Tracker, fetch_all
 from core.generic.playlist import (
     MapInit,
@@ -30,6 +30,7 @@ from core.generic.playlist import (
     StreamVariant,
     parse,
 )
+from core.generic.refresh import Refresher
 from core.postprocess.ffmpeg import remux
 
 MAX_PLAYLIST = 8_000_000
@@ -116,27 +117,22 @@ class HlsDownloader:
         report: Callable[[Progress], None],
         concurrency: int = 4,
         note: Note = lambda message: None,
+        resolver: Callable[[], str | None] | None = None,
+        max_refresh: int = 3,
     ) -> None:
         self.fetcher, self.spec, self.folder = fetcher, spec, folder
         self.cancel, self.report, self.note = cancel, report, note
         self.concurrency = concurrency
         self._sha: dict[str, str] = {}
+        self.resolver = resolver
+        self.refresher = Refresher(
+            self._reload if resolver else None, max_refresh, note
+        )
 
     def run(self, url: str) -> list[Path]:
         """Devuelve el archivo final (`media.mp4`, `media.mkv`...)."""
-        text, final = self._text(url)
-        top = parse(text, final)
-        audio: MediaPlaylist | None = None
-        if isinstance(top, MasterPlaylist):
-            if not top.variants:
-                raise EngineError(ErrorCode.UNSUPPORTED_URL, "maestro sin calidades")
-            variant = choose_variant(top, self.spec)
-            video = self._media(variant.uri)
-            rendition = choose_audio(top, variant)
-            if rendition and rendition.uri:
-                audio = self._media(rendition.uri)
-        else:
-            video = self._remember(top, text, final)
+        loaded = self._load(url)
+        video, audio = loaded["video"], loaded.get("audio")
         if not video.endlist:
             raise EngineError(ErrorCode.UNSUPPORTED_URL, "directo: use el modo en vivo")
         total = len(video.segments) + (len(audio.segments) if audio else 0)
@@ -147,6 +143,37 @@ class HlsDownloader:
         return [self._finish(tracks)]
 
     # --- pasos
+
+    def _load(self, url: str) -> dict[str, MediaPlaylist]:
+        """Pistas (video y, si va aparte, audio) a partir de un maestro o una lista."""
+        text, final = self._text(url)
+        top = parse(text, final)
+        if not isinstance(top, MasterPlaylist):
+            return {"video": self._remember(top, text, final)}
+        if not top.variants:
+            raise EngineError(ErrorCode.UNSUPPORTED_URL, "maestro sin calidades")
+        variant = choose_variant(top, self.spec)
+        try:
+            loaded = {"video": self._media(variant.uri)}
+        except HttpStatus as error:
+            if error.status not in (401, 403):
+                raise
+            # no se baja la calidad baja en silencio: se pide iniciar sesión
+            raise EngineError(
+                ErrorCode.LOGIN_REQUIRED, "la calidad elegida exige iniciar sesión"
+            ) from None
+        rendition = choose_audio(top, variant)
+        if rendition and rendition.uri:
+            loaded["audio"] = self._media(rendition.uri)
+        return loaded
+
+    def _reload(self) -> dict[str, list[Piece]]:
+        """Pide a quien resuelve una URL nueva del manifiesto y rehace las piezas."""
+        assert self.resolver is not None
+        fresh = self.resolver()
+        if not fresh:
+            raise EngineError(ErrorCode.TOKEN_EXPIRED, "no se pudo re-resolver")
+        return {name: plan(pl)[1] for name, pl in self._load(fresh).items()}
 
     def _text(self, url: str) -> tuple[str, str]:
         body, final = self.fetcher.get(url, self.cancel, limit=MAX_PLAYLIST)
@@ -173,8 +200,15 @@ class HlsDownloader:
         self._align(folder, playlist, pieces)
         have = sum((folder / p.filename).exists() for p in pieces)
         tracker.done += have
+        self.refresher.register(name, pieces)
         paths = fetch_all(
-            pieces, folder, self.fetcher, self.cancel, self.concurrency, tracker
+            pieces,
+            folder,
+            self.fetcher,
+            self.cancel,
+            self.concurrency,
+            tracker,
+            lambda fetch: self.refresher.guard(name, fetch),
         )
         by_index = dict(zip((p.index for p in pieces), paths, strict=True))
         files: list[Path] = []

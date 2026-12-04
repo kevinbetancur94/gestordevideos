@@ -11,7 +11,7 @@ from webserver import Reply, Site
 from core.contracts import DownloadSpec, EngineError, ErrorCode, Preset, RequestContext
 from core.engine.download import DownloadCanceled
 from core.generic.hls import HlsDownloader, choose_audio, choose_variant
-from core.generic.http import Fetcher, HttpStatus
+from core.generic.http import Fetcher
 from core.generic.playlist import MasterPlaylist, parse
 from core.postprocess.verify import probe
 
@@ -117,8 +117,9 @@ def test_resume_downloads_only_the_missing_segments(
     healthy = site.routes["/s2.ts"]
     site.add("/s2.ts", lambda r: Reply(403))
     job, _, _ = downloader(site, tmp_path)
-    with pytest.raises(HttpStatus):
+    with pytest.raises(EngineError) as raised:
         job.run(site.base + "/i.m3u8")
+    assert raised.value.code is ErrorCode.FORBIDDEN_REFERER
     site.add("/s2.ts", healthy)
     again, _, _ = downloader(site, tmp_path)
     [output] = again.run(site.base + "/i.m3u8")

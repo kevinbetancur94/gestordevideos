@@ -4,6 +4,8 @@ Reconoce por contenido, no por extensión: pide el principio de la URL con las
 cabeceras y cookies del contexto y decide si es un manifiesto o un archivo.
 """
 
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -27,10 +29,14 @@ from core.generic.direct import download_direct, extension_for, looks_like_media
 from core.generic.hls import HlsDownloader
 from core.generic.http import Fetcher, HttpStatus
 from core.generic.playlist import MasterPlaylist, MediaPlaylist, parse
+from core.generic.resolve import page_resolver
 from core.queue.urls import Resolver, system_resolver
 from core.sniffer.content import looks_like_hls, looks_like_mpd
+from core.sniffer.expiry import is_expired
 
 HEAD_BYTES = 64 * 1024
+EXPIRED = (401, 403, 410)
+GUEST_PROBES = 3  # cuántas de las mejores calidades se comprueban
 MAX_MANIFEST = 8_000_000
 Kind = Literal["hls", "dash", "direct"]
 
@@ -89,6 +95,7 @@ class GenericEngine:
         resolve: Resolver = system_resolver,
     ) -> None:
         self.settings, self.jar, self.resolve = settings, jar, resolve
+        self.pause: Callable[[float], None] = time.sleep
         self.fragments = settings.fragment_concurrency
         self.retries = settings.segment_retries
 
@@ -105,22 +112,19 @@ class GenericEngine:
 
     def sniff(self, fetcher: Fetcher, url: str) -> Sniffed:
         """Pide el principio de la URL y la clasifica por contenido."""
-        try:
-            with fetcher.open(url) as response:
-                kind_type = response.headers.get("content-type")
-                chunks = response.iter_bytes(HEAD_BYTES)
-                head = next(chunks, b"")
-                final = str(response.url)
-                size = response.headers.get("content-length")
-                etag = response.headers.get("etag")
-                start = head.decode("utf-8", "ignore")
-                if looks_like_hls(start) or looks_like_mpd(start):
-                    rest = b"".join(chunks)
-                    text = (head + rest).decode("utf-8", "replace")
-                    kind: Kind = "hls" if looks_like_hls(text) else "dash"
-                    return Sniffed(kind, final, text, kind_type)
-        except HttpStatus as error:
-            raise status_error(error) from None
+        with fetcher.open(url) as response:
+            kind_type = response.headers.get("content-type")
+            chunks = response.iter_bytes(HEAD_BYTES)
+            head = next(chunks, b"")
+            final = str(response.url)
+            size = response.headers.get("content-length")
+            etag = response.headers.get("etag")
+            start = head.decode("utf-8", "ignore")
+            if looks_like_hls(start) or looks_like_mpd(start):
+                rest = b"".join(chunks)
+                text = (head + rest).decode("utf-8", "replace")
+                kind: Kind = "hls" if looks_like_hls(text) else "dash"
+                return Sniffed(kind, final, text, kind_type)
         if not looks_like_media(kind_type, head):
             raise EngineError(
                 ErrorCode.UNSUPPORTED_URL, "no es un video ni un manifiesto"
@@ -161,6 +165,7 @@ class GenericEngine:
         top = parse(found.text, found.url)
         never = Never()
         if isinstance(top, MasterPlaylist):
+            denied = self._denied(fetcher, top)
             variants = [
                 Variant(
                     id=f"v{i}",
@@ -169,10 +174,13 @@ class GenericEngine:
                     height=v.height,
                     bitrate_bps=v.bandwidth or None,
                     video_codec=(v.codecs or "").split(",")[0] or None,
+                    accessible=v.uri not in denied,
                 )
                 for i, v in enumerate(top.variants)
             ]
-            best = max(top.variants, key=lambda v: v.bandwidth, default=None)
+            limited = bool(denied)
+            open_ones = [v for v in top.variants if v.uri not in denied]
+            best = max(open_ones, key=lambda v: v.bandwidth, default=None)
             media = None
             if best:
                 body, final = fetcher.get(best.uri, never, limit=MAX_MANIFEST)
@@ -180,6 +188,7 @@ class GenericEngine:
                 media = parsed if isinstance(parsed, MediaPlaylist) else None
         else:
             media = top
+            limited = False
             variants = [Variant(id="v0", has_video=True, has_audio=True)]
         live = media is not None and not media.endlist
         duration = media.duration if media and media.endlist else None
@@ -191,7 +200,42 @@ class GenericEngine:
             duration_s=duration,
             variants=variants,
             is_live=live,
+            guest_quality_limited=limited,
         )
+
+    def _denied(self, fetcher: Fetcher, master: MasterPlaylist) -> set[str]:
+        """Calidades altas cuya lista responde 401/403 (solo con sesión iniciada)."""
+        denied: set[str] = set()
+        top = sorted(master.variants, key=lambda v: v.bandwidth, reverse=True)
+        for variant in top[:GUEST_PROBES]:
+            try:
+                fetcher.get(variant.uri, Never(), limit=MAX_MANIFEST)
+            except HttpStatus as error:
+                if error.status in (401, 403):
+                    denied.add(variant.uri)
+        return denied
+
+    def _hls(
+        self,
+        fetcher: Fetcher,
+        spec: DownloadSpec,
+        url: str,
+        work_dir: Path,
+        on_progress: ProgressCallback,
+        cancel: CancelToken,
+        resolver: Callable[[], str | None] | None,
+    ) -> list[Path]:
+        job = HlsDownloader(
+            fetcher, spec, work_dir, cancel, on_progress, self.fragments,
+            resolver=resolver, max_refresh=self.retries,
+        )  # fmt: skip
+        try:
+            return job.run(url)
+        except HttpStatus as error:  # caducó el propio manifiesto
+            fresh = resolver() if resolver and error.status in EXPIRED else None
+            if not fresh:
+                raise
+            return job.run(fresh)
 
     def download(
         self,
@@ -201,8 +245,23 @@ class GenericEngine:
         cancel: CancelToken,
     ) -> list[Path]:
         fetcher = self._fetcher(spec.url, spec.context)
+        resolver = None
+        if spec.context.referer:  # con la página se puede pedir un manifiesto nuevo
+            resolver = page_resolver(
+                fetcher, spec.context.referer, spec.url, cancel, self.pause
+            )
         try:
-            found = self.sniff(fetcher, spec.url)
+            url = spec.url
+            if resolver and is_expired(url):
+                url = resolver() or url
+            try:
+                found = self.sniff(fetcher, url)
+            except HttpStatus as error:
+                fresh = resolver() if resolver and error.status in EXPIRED else None
+                if not fresh:
+                    raise
+                url = fresh
+                found = self.sniff(fetcher, url)
             if found.kind == "direct":
                 ext = extension_for(
                     urlsplit(found.url).path, found.content_type, found.head
@@ -221,10 +280,9 @@ class GenericEngine:
                 ]
             if found.kind == "dash":
                 raise EngineError(ErrorCode.UNSUPPORTED_URL, "DASH: aún no soportado")
-            job = HlsDownloader(
-                fetcher, spec, work_dir, cancel, on_progress, self.fragments
+            return self._hls(
+                fetcher, spec, url, work_dir, on_progress, cancel, resolver
             )
-            return job.run(spec.url)
         except HttpStatus as error:
             raise status_error(error) from None
         finally:
