@@ -28,6 +28,15 @@ curl.exe -L -o "$bin\yt-dlp.exe" https://github.com/yt-dlp/yt-dlp/releases/lates
 
 Tras instalar ffmpeg o deno, abre otra terminal y vuelve a activar el entorno.
 
+## Instalable portátil
+
+Trae ffmpeg, ffprobe y yt-dlp dentro (no hace falta instalar nada más). Se construye
+con `python empaquetado/build.py` en la plataforma de destino, o en GitHub: pestaña
+**Actions → Instalable → Run workflow** y se descarga el artefacto de Windows o Linux.
+Descomprime y ejecuta `descargador` (`descargador.exe` en Windows). En Linux hace falta
+`libxcb-cursor0`. yt-dlp se actualiza con `python -m cli actualizar-ytdlp`
+(el botón de la ventana llega cuando se apruebe el endpoint).
+
 ## Ventana
 
 ```

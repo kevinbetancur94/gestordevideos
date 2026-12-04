@@ -18,7 +18,7 @@ from ui.capture_controller import CaptureController
 from ui.controller import Controller
 from ui.first_run_controller import FirstRunController
 from ui.history_controller import HistoryController
-from ui.launcher import ApiProcess, answers
+from ui.launcher import SERVE_FLAG, ApiProcess, answers
 from ui.settings_controller import SettingsController
 
 
@@ -29,6 +29,11 @@ def _offscreen_fonts() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == [SERVE_FLAG]:  # ejecutable empaquetado: hace de servidor de la API
+        from api.__main__ import main as serve
+
+        return serve(args[1:])
     parser = argparse.ArgumentParser()
     parser.add_argument("--smoke-ui", action="store_true")
     parser.add_argument("--api", help="URL de una API ya en marcha")

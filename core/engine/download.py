@@ -6,7 +6,6 @@ Prueba manual: `python -m core.engine.download URL [ID_DE_CALIDAD]`.
 import hashlib
 import os
 import queue
-import shutil
 import signal
 import subprocess
 import sys
@@ -29,6 +28,7 @@ from core.contracts import (
 from core.engine.options import download_args, parse_progress
 from core.engine.parse import classify_error
 from core.engine.ytdlp import YtDlpAnalyzer, context_args
+from core.tools import locate
 
 _PARTIAL = (".part", ".ytdl", ".temp")
 
@@ -105,7 +105,7 @@ class YtDlpEngine(YtDlpAnalyzer):
         retries: int = 3,
     ) -> None:
         super().__init__(command, jar)
-        self.ffmpeg = ffmpeg or shutil.which("ffmpeg")
+        self.ffmpeg = ffmpeg or locate("ffmpeg")
         self.fragments = fragments
         self.retries = retries
 

@@ -6,12 +6,12 @@ sitio no da duración, esa cabecera sirve de referencia.
 """
 
 import json
-import shutil
 import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
 from core.contracts import EngineError, ErrorCode, Model
+from core.tools import locate
 
 TOLERANCE = 0.02
 _FLOOR_S = 0.5  # en clips muy cortos el 2 % es menos que un par de fotogramas
@@ -33,7 +33,7 @@ class ProbeResult(Model):
 
 def find_tool(name: str) -> str:
     """Ruta de `ffmpeg` o `ffprobe`."""
-    path = shutil.which(name)
+    path = locate(name)
     if not path:
         raise EngineError(ErrorCode.FFMPEG_MISSING, name)
     return path

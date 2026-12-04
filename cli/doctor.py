@@ -8,6 +8,7 @@ import typer
 import strings
 from cli import output, runtime
 from core.engine.ytdlp import default_binary
+from core.tools import locate
 from core.versions import tool_version
 
 
@@ -15,9 +16,9 @@ def doctor() -> None:
     """Estado del entorno; sale con 1 si falta algo imprescindible."""
     binary = default_binary()
     ytdlp = tool_version(str(binary) if binary.is_file() else None, "--version")
-    found = {name: tool_version(shutil.which(name), "-version") for name in
+    found = {name: tool_version(locate(name), "-version") for name in
              ("ffmpeg", "ffprobe")}  # fmt: skip
-    found["deno"] = tool_version(shutil.which("deno"), "--version")
+    found["deno"] = tool_version(locate("deno"), "--version")
     if ytdlp:
         typer.echo(strings.D_FOUND.format(name="yt-dlp", value=ytdlp))
     else:

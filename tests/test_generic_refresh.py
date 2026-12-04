@@ -56,12 +56,14 @@ def job(
     folder: Path,
     resolver: Callable[[], str | None] | None,
     attempts: int = 3,
+    concurrency: int = 4,
 ) -> HlsDownloader:
     fetcher = Fetcher(RequestContext(), site.base, allow_private=True, retries=2,
                       sleep=lambda s: None)  # fmt: skip
     return HlsDownloader(
         fetcher, DownloadSpec(url=site.base + "/p.m3u8?t=old"), folder, Flag(),
         lambda p: None, resolver=resolver, max_refresh=attempts,
+        concurrency=concurrency,
     )  # fmt: skip
 
 
@@ -87,7 +89,10 @@ def test_expired_token_is_re_resolved_and_the_download_finishes(
         return original(request) if callable(original) else original
 
     site.add("/s1.ts", expire)
-    [output] = job(site, tmp_path, resolver).run(site.base + "/p.m3u8?t=old")
+    # en serie: con piezas en paralelo, una pudo pedirse ya con el token caducado
+    [output] = job(site, tmp_path, resolver, concurrency=1).run(
+        site.base + "/p.m3u8?t=old"
+    )
     assert probe(output).duration_s == pytest.approx(6.0, rel=0.1)
     assert len(calls) == 1
     assert len(site.hits("/s0.ts")) == 1  # lo ya bajado no se repite

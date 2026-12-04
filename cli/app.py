@@ -1,6 +1,5 @@
 """Comandos principales: analizar, descargar y ejecutar la cola."""
 
-import shutil
 import signal
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -30,6 +29,7 @@ from cli.args import (
 from cli.doctor import doctor
 from cli.manage import history_app, queue_app, register_job_commands
 from cli.settings import config_app, cookies_app
+from cli.update import update_ytdlp
 from core.auth.redact import redact
 from core.contracts import (
     DuplicatePolicy,
@@ -40,6 +40,7 @@ from core.contracts import (
 from core.metadata.files import public_url
 from core.queue.manager import QueueManager
 from core.queue.urls import check_public
+from core.tools import locate
 
 # Sin el volcado de variables locales: ahí podrían salir cookies.
 app = typer.Typer(
@@ -54,6 +55,7 @@ app.add_typer(cookies_app, name="cookies", help=strings.H_COOKIES)
 app.add_typer(config_app, name="config", help=strings.H_CONFIG)
 register_job_commands(app)
 app.command("comprobar", help=strings.H_DOCTOR)(doctor)
+app.command("actualizar-ytdlp", help=strings.H_UPDATE_YTDLP)(update_ytdlp)
 
 
 @app.command("analizar", help=strings.H_ANALYZE)
@@ -110,7 +112,7 @@ def _signals_as_interrupt() -> Iterator[None]:
 
 
 def _require_ffmpeg() -> None:
-    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+    if not (locate("ffmpeg") and locate("ffprobe")):
         runtime.fail(strings.ERRORS[ErrorCode.FFMPEG_MISSING])
 
 

@@ -14,3 +14,4 @@ mypy==2.3.1
 pytest==9.1.1
 pytest-qt==4.5.0  # pruebas de widgets (anexo UI §2)
 ruff==0.16.9
+pyinstaller==6.22.3  # empaquetado onedir (empaquetado/build.py)

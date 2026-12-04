@@ -1003,3 +1003,47 @@ Con las pruebas de UI, Qt a veces se cae al destruirse al final del intérprete 
 el contenedor, sin marco de Python). `tests/conftest.py` sale con `os._exit(<código real>)`
 al terminar la sesión si Qt está cargado: un fallo real sigue dando código distinto de 0.
 No afecta a la aplicación (solo al cierre del proceso de pruebas).
+
+## Fase 5 (4/12/2026): actualizador, herramientas empaquetadas e instalable
+
+Kev descartó la extensión del navegador (Fase 4) y pidió pasar al instalable.
+
+### Actualizador de yt-dlp (`core/updater/ytdlp.py`)
+- `update(binary)`: baja `SHA2-256SUMS` → si el SHA-256 del binario actual ya coincide,
+  "al día" sin descargar → baja el binario a `.new` → compara SHA-256 → `--version` y una
+  **extracción de prueba** sobre un archivo local (`--enable-file-urls --simulate
+  --dump-json`, sin red) → solo entonces reemplaza (`os.replace`) y deja el anterior como
+  `.bak`. Cualquier fallo borra el `.new` y conserva el binario actual. `restore()` vuelve
+  al `.bak`. Solo https (http únicamente en pruebas). El checksum viene del mismo origen:
+  detecta corrupción, no un origen comprometido.
+- CLI: `actualizar-ytdlp` y `actualizar-ytdlp --restaurar`. Probado además con el binario
+  real de GitHub (2026.11.23): primera instalación y segunda corrida "al día".
+- **Pendiente de aprobación (contrato congelado):** el botón «Actualizar yt-dlp» de la UI
+  necesita endpoints. Propuesta: `POST /api/v1/tools/ytdlp/update` y
+  `POST /api/v1/tools/ytdlp/restore`, ambos devolviendo `{before, after, changed}`
+  (o `ApiError`). Hasta que se apruebe, la UI no los usa.
+
+### Herramientas (`core/tools.py`)
+- `locate(nombre)`: variable `DESCARGADOR_BIN`, carpeta `bin/` junto al ejecutable
+  empaquetado, directorio de datos del usuario y por último el PATH. Sustituye a
+  `shutil.which` en motor, post-proceso, API, CLI y `comprobar`.
+- `seed_ytdlp()`: en la app empaquetada, si falta el yt-dlp del directorio de datos, copia
+  el de `bin/` (primer arranque); el actualizador lo mantiene después y no se pisa.
+
+### Instalable (`empaquetado/`)
+(La carpeta no se llama `packaging` porque taparía la biblioteca del mismo nombre.)
+- `descargador.spec` (PyInstaller 6.22.3, **onedir**), `build.py` (PyInstaller + ffmpeg y
+  ffprobe de BtbN rama n8.1 con SHA-256 verificado + yt-dlp con el actualizador + prueba +
+  `.tar.gz`/`.zip`), `smoke.py` (herramientas de `bin/`, `--smoke-ui` y la API empaquetada
+  con un HOME temporal: la salud debe ver yt-dlp, ffmpeg y ffprobe).
+- El ejecutable se relanza como servidor con `--servir-api` (`ui/launcher.api_command`):
+  empaquetado no hay `python -m api`.
+- `.github/workflows/instalable.yml`: construye en `windows-latest` y `ubuntu-latest`,
+  corre `scripts/check.py` en Linux y sube el artefacto (Actions → Instalable → Run
+  workflow). **El `.exe` solo se puede construir ahí o en un Windows**: PyInstaller no
+  compila para otra plataforma.
+- Resultado verificado aquí (Linux): 409 MB comprimido (QtWebEngine pesa ~600 MB sin
+  comprimir); `empaquetado/smoke.py` → "instalable en verde". Linux necesita
+  `libxcb-cursor0` en el sistema.
+- **Sin probar:** el instalable de Windows, una instalación limpia en otro PC y el
+  navegador integrado dentro del paquete (aquí QtWebEngine no corre como root).

@@ -8,7 +8,22 @@ import httpx
 
 from core.api_schema import API_PREFIX, AUTH_HEADER, CLIENT_ORIGIN
 
-ROOT = Path(__file__).resolve().parent.parent
+FROZEN = bool(getattr(sys, "frozen", False))
+ROOT = (
+    Path(sys.executable).resolve().parent
+    if FROZEN
+    else Path(__file__).resolve().parent.parent
+)
+SERVE_FLAG = "--servir-api"  # el ejecutable empaquetado se relanza como servidor
+
+
+def api_command() -> list[str]:
+    """Cómo lanzar la API: desde el código fuente o desde el ejecutable empaquetado."""
+    if FROZEN:
+        return [sys.executable, SERVE_FLAG, "--vigilar-stdin"]
+    return [sys.executable, "-m", "api", "--vigilar-stdin"]
+
+
 STOP_TIMEOUT_S = 20
 
 
@@ -34,7 +49,7 @@ class ApiProcess:
         self.log.parent.mkdir(parents=True, exist_ok=True)
         with self.log.open("wb") as errors:
             self.process = subprocess.Popen(
-                [sys.executable, "-m", "api", "--vigilar-stdin"],
+                api_command(),
                 cwd=ROOT,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,

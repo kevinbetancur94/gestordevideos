@@ -47,6 +47,7 @@ from core.storage.database import Database, JobRecord
 from core.storage.joblog import JobLog
 from core.storage.observed import ObservedDatabase
 from core.storage.paths import Paths, try_lock
+from core.tools import locate, seed_ytdlp
 from core.versions import tool_version
 
 ACTIVE = (JobState.RESOLVING, JobState.DOWNLOADING, JobState.PROCESSING)
@@ -105,7 +106,8 @@ class RealBackend(ConfigEndpoints):
             log=self.log_store,
         )
         self.queue = QueueManager(self.worker, on_progress=self._advanced)
-        ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
+        ffmpeg, ffprobe = locate("ffmpeg"), locate("ffprobe")
+        seed_ytdlp()
         binary = default_binary()
         self._versions = {
             "ytdlp_version": tool_version(
@@ -113,7 +115,7 @@ class RealBackend(ConfigEndpoints):
             ),
             "ffmpeg_version": tool_version(ffmpeg, "-version"),
             "ffprobe_version": tool_version(ffprobe, "-version"),
-            "js_runtime": tool_version(shutil.which("deno"), "--version"),
+            "js_runtime": tool_version(locate("deno"), "--version"),
         }
         self.registry = self.make_registry()
         self._stopping.clear()
