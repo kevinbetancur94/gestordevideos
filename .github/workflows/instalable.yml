@@ -1,11 +1,14 @@
 # Construye el instalable portátil en Windows y Linux, lo prueba y lo deja como artefacto.
-# Se lanza a mano (Actions → Instalable → Run workflow) o al subir una etiqueta v*.
+# Se lanza a mano (solo si el archivo ya está en la rama principal), al subir una
+# etiqueta v* o al cambiar el empaquetado en fase-2.
 name: Instalable
 
 on:
   workflow_dispatch:
   push:
     tags: ["v*"]
+    branches: [fase-2]
+    paths: [".github/workflows/instalable.yml", "empaquetado/**", "requirements.txt"]
 
 jobs:
   construir:
