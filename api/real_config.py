@@ -22,6 +22,7 @@ from core.contracts import (
     ErrorCode,
     RequestContext,
 )
+from core.engine.chain import ChainEngine
 from core.engine.download import YtDlpEngine
 from core.metadata.naming import NamingError, check_template
 from core.queue.urls import Resolver, check_public
@@ -73,7 +74,9 @@ class ConfigEndpoints:
 
     def _apply(self, settings: Settings) -> None:
         self.worker.settings = settings
-        if isinstance(self.engine, YtDlpEngine):
+        if isinstance(self.engine, ChainEngine):
+            self.engine.configure(settings)
+        elif isinstance(self.engine, YtDlpEngine):
             self.engine.fragments = settings.fragment_concurrency
             self.engine.retries = settings.segment_retries
 

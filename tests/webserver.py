@@ -32,6 +32,7 @@ class Site:
     def __init__(self) -> None:
         self.routes: dict[str, Route] = {}
         self.log: list[Req] = []
+        self.extra: dict[str, dict[str, str]] = {}  # cabeceras fijas por ruta
         self.lock = threading.Lock()
         site = self
 
@@ -77,6 +78,7 @@ class Site:
             reply = made if isinstance(made, Reply) else _reply(made)
         else:
             reply = _reply(route)
+        reply.headers = {**self.extra.get(parts.path, {}), **reply.headers}
         body, status = reply.body, reply.status
         span = request.headers.get("Range")
         if span and status == 200 and not callable(route):

@@ -1,0 +1,231 @@
+"""Motor genérico: URL directa de media, HLS (y, más adelante, DASH).
+
+Reconoce por contenido, no por extensión: pide el principio de la URL con las
+cabeceras y cookies del contexto y decide si es un manifiesto o un archivo.
+"""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Literal
+from urllib.parse import unquote, urlsplit
+
+from pydantic import SecretStr
+
+from core.api_schema import Settings
+from core.auth.cookies import CookieJar
+from core.contracts import (
+    CancelToken,
+    DownloadSpec,
+    EngineError,
+    ErrorCode,
+    MediaInfo,
+    ProgressCallback,
+    RequestContext,
+    Variant,
+)
+from core.generic.direct import download_direct, extension_for, looks_like_media
+from core.generic.hls import HlsDownloader
+from core.generic.http import Fetcher, HttpStatus
+from core.generic.playlist import MasterPlaylist, MediaPlaylist, parse
+from core.queue.urls import Resolver, system_resolver
+from core.sniffer.content import looks_like_hls, looks_like_mpd
+
+HEAD_BYTES = 64 * 1024
+MAX_MANIFEST = 8_000_000
+Kind = Literal["hls", "dash", "direct"]
+
+
+class Never:
+    def is_set(self) -> bool:
+        return False
+
+
+@dataclass(frozen=True)
+class Sniffed:
+    """Qué hay detrás de una URL."""
+
+    kind: Kind
+    url: str  # tras redirecciones
+    text: str | None = None
+    content_type: str | None = None
+    size: int | None = None
+    etag: str | None = None
+    head: bytes = b""
+
+
+def status_error(error: HttpStatus) -> EngineError:
+    """Código accionable para un HTTP que no se reintenta."""
+    codes = {
+        401: ErrorCode.LOGIN_REQUIRED,
+        403: ErrorCode.FORBIDDEN_REFERER,
+        410: ErrorCode.TOKEN_EXPIRED,
+        451: ErrorCode.GEO_BLOCKED,
+    }
+    code = codes.get(error.status, ErrorCode.NETWORK)
+    return EngineError(code, f"HTTP {error.status}")
+
+
+def cookie_header(jar: CookieJar | None, url: str) -> str | None:
+    found = jar.for_url(url) if jar else []
+    return "; ".join(f"{c.name}={c.value}" for c in found) or None
+
+
+def title_from(url: str) -> str:
+    parts = urlsplit(url)
+    stem = Path(unquote(parts.path)).stem
+    generic = {"", "index", "master", "playlist", "manifest", "stream", "video"}
+    return stem if stem.lower() not in generic else (parts.hostname or "video")
+
+
+class GenericEngine:
+    """Implementa `DownloadEngine` para lo que yt-dlp no resuelve."""
+
+    name = "generic"
+
+    def __init__(
+        self,
+        settings: Settings,
+        jar: CookieJar | None = None,
+        resolve: Resolver = system_resolver,
+    ) -> None:
+        self.settings, self.jar, self.resolve = settings, jar, resolve
+        self.fragments = settings.fragment_concurrency
+        self.retries = settings.segment_retries
+
+    def _fetcher(self, url: str, context: RequestContext) -> Fetcher:
+        if context.cookie is None and (header := cookie_header(self.jar, url)):
+            context = context.model_copy(update={"cookie": SecretStr(header)})
+        return Fetcher(
+            context,
+            url,
+            retries=self.retries,
+            allow_private=self.settings.allow_private_networks,
+            resolve=self.resolve,
+        )
+
+    def sniff(self, fetcher: Fetcher, url: str) -> Sniffed:
+        """Pide el principio de la URL y la clasifica por contenido."""
+        try:
+            with fetcher.open(url) as response:
+                kind_type = response.headers.get("content-type")
+                chunks = response.iter_bytes(HEAD_BYTES)
+                head = next(chunks, b"")
+                final = str(response.url)
+                size = response.headers.get("content-length")
+                etag = response.headers.get("etag")
+                start = head.decode("utf-8", "ignore")
+                if looks_like_hls(start) or looks_like_mpd(start):
+                    rest = b"".join(chunks)
+                    text = (head + rest).decode("utf-8", "replace")
+                    kind: Kind = "hls" if looks_like_hls(text) else "dash"
+                    return Sniffed(kind, final, text, kind_type)
+        except HttpStatus as error:
+            raise status_error(error) from None
+        if not looks_like_media(kind_type, head):
+            raise EngineError(
+                ErrorCode.UNSUPPORTED_URL, "no es un video ni un manifiesto"
+            )
+        total = int(size) if size and size.isdigit() else None
+        return Sniffed("direct", final, None, kind_type, total, etag, head[:16])
+
+    # --- DownloadEngine
+
+    def analyze(self, url: str, context: RequestContext) -> MediaInfo:
+        fetcher = self._fetcher(url, context)
+        try:
+            found = self.sniff(fetcher, url)
+            if found.kind == "direct":
+                return self._direct_info(url, found)
+            if found.kind == "dash":
+                raise EngineError(ErrorCode.UNSUPPORTED_URL, "DASH: aún no soportado")
+            return self._hls_info(fetcher, url, found)
+        except HttpStatus as error:
+            raise status_error(error) from None
+        finally:
+            fetcher.close()
+
+    def _direct_info(self, url: str, found: Sniffed) -> MediaInfo:
+        variant = Variant(
+            id="v0", has_video=True, has_audio=True, size_bytes=found.size
+        )
+        return MediaInfo(
+            url=url,
+            engine=self.name,
+            extractor="generic",
+            title=title_from(found.url),
+            variants=[variant],
+        )
+
+    def _hls_info(self, fetcher: Fetcher, url: str, found: Sniffed) -> MediaInfo:
+        assert found.text is not None
+        top = parse(found.text, found.url)
+        never = Never()
+        if isinstance(top, MasterPlaylist):
+            variants = [
+                Variant(
+                    id=f"v{i}",
+                    has_video=True,
+                    has_audio=bool(v.audio_group) or "mp4a" in (v.codecs or ""),
+                    height=v.height,
+                    bitrate_bps=v.bandwidth or None,
+                    video_codec=(v.codecs or "").split(",")[0] or None,
+                )
+                for i, v in enumerate(top.variants)
+            ]
+            best = max(top.variants, key=lambda v: v.bandwidth, default=None)
+            media = None
+            if best:
+                body, final = fetcher.get(best.uri, never, limit=MAX_MANIFEST)
+                parsed = parse(body.decode("utf-8", "replace"), final)
+                media = parsed if isinstance(parsed, MediaPlaylist) else None
+        else:
+            media = top
+            variants = [Variant(id="v0", has_video=True, has_audio=True)]
+        live = media is not None and not media.endlist
+        duration = media.duration if media and media.endlist else None
+        return MediaInfo(
+            url=url,
+            engine=self.name,
+            extractor="generic",
+            title=title_from(found.url),
+            duration_s=duration,
+            variants=variants,
+            is_live=live,
+        )
+
+    def download(
+        self,
+        spec: DownloadSpec,
+        work_dir: Path,
+        on_progress: ProgressCallback,
+        cancel: CancelToken,
+    ) -> list[Path]:
+        fetcher = self._fetcher(spec.url, spec.context)
+        try:
+            found = self.sniff(fetcher, spec.url)
+            if found.kind == "direct":
+                ext = extension_for(
+                    urlsplit(found.url).path, found.content_type, found.head
+                )
+                return [
+                    download_direct(
+                        fetcher,
+                        found.url,
+                        work_dir,
+                        cancel,
+                        on_progress,
+                        ext,
+                        found.etag,
+                        found.size,
+                    )  # fmt: skip
+                ]
+            if found.kind == "dash":
+                raise EngineError(ErrorCode.UNSUPPORTED_URL, "DASH: aún no soportado")
+            job = HlsDownloader(
+                fetcher, spec, work_dir, cancel, on_progress, self.fragments
+            )
+            return job.run(spec.url)
+        except HttpStatus as error:
+            raise status_error(error) from None
+        finally:
+            fetcher.close()

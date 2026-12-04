@@ -34,8 +34,10 @@ from core.contracts import (
     Progress,
     RequestContext,
 )
+from core.engine.chain import ChainEngine
 from core.engine.download import YtDlpEngine
 from core.engine.ytdlp import default_binary
+from core.generic.engine import GenericEngine
 from core.metadata.files import companion_files
 from core.queue.manager import QueueManager
 from core.queue.urls import Resolver, check_public, normalize_url, system_resolver
@@ -51,13 +53,14 @@ ACTIVE = (JobState.RESOLVING, JobState.DOWNLOADING, JobState.PROCESSING)
 EngineFactory = Callable[[Settings, CookieJar], DownloadEngine]
 
 
-def default_engine(settings: Settings, jar: CookieJar) -> YtDlpEngine:
-    """Motor con la concurrencia y los reintentos configurados."""
-    return YtDlpEngine(
+def default_engine(settings: Settings, jar: CookieJar) -> ChainEngine:
+    """yt-dlp y, si no resuelve, el motor genérico; con lo configurado."""
+    ytdlp = YtDlpEngine(
         jar=jar,
         fragments=settings.fragment_concurrency,
         retries=settings.segment_retries,
     )
+    return ChainEngine(ytdlp, GenericEngine(settings, jar))
 
 
 class RealBackend(ConfigEndpoints):

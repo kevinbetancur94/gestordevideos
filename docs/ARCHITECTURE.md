@@ -881,3 +881,22 @@ explícito/por secuencia, audio separado, reanudación, lista cambiada, cancelac
   DASH descargable (el plan ya existe, lo hizo la otra sesión), BYTERANGE probado solo
   en el parser (no con descarga), audio-solo se copia a m4a sin convertir a mp3/opus.
 - **Sin probar contra sitios reales.**
+
+### Fase 3, paso 3 (3/12/2026): motor genérico enchufado a la cola
+
+- `core/generic/engine.py` (`GenericEngine`): reconoce por contenido (HLS, MPD, archivo
+  directo por tipo MIME o bytes), `analyze` (variantes, duración, directo) y
+  `download`. `core/generic/direct.py`: archivo directo con `.part`, rango y `direct.json`
+  (ETag y tamaño; si cambian, se empieza de cero). Usa la jarra de cookies si el
+  contexto no trae cookie propia.
+- `core/engine/chain.py` (`ChainEngine`): manifiestos y archivos por extensión van
+  primero al genérico; lo demás, a yt-dlp y, si dice `unsupported_url`,
+  `extractor_outdated` o `unknown`, al genérico. DRM, geobloqueo, login y dirección
+  bloqueada no se reintentan con el otro motor. Si fallan los dos, se informa el error
+  del primero. Enchufado en `api/real.py` y `cli/runtime.py`.
+- Códigos HTTP del genérico: 401 login, 403 Referer, 410 token caducado, 451 geo.
+- Pruebas: `test_generic_engine.py` y `test_generic_e2e.py` (cola, base de datos y
+  verificación reales; HLS, AES-128, mp4 directo y 403).
+- **Falta:** re-resolución por caducidad/403/410, directos, DASH descargable, Cloudflare
+  por cookies, `pausar y reanudar` probado en el motor genérico con la cola.
+- **Sin probar contra sitios reales** (en particular un 403 por Referer real).

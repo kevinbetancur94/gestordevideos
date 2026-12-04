@@ -14,7 +14,9 @@ import strings
 from core.api_schema import Settings
 from core.auth.cookies import CookieError, CookieJar
 from core.auth.secrets import SecretStore
+from core.engine.chain import ChainEngine
 from core.engine.download import YtDlpEngine
+from core.generic.engine import GenericEngine
 from core.queue.manager import QueueManager
 from core.queue.worker import ProgressSink, Worker
 from core.storage import config
@@ -70,13 +72,14 @@ def database() -> Iterator[Database]:
         db.close()
 
 
-def engine(settings: Settings, jar: CookieJar) -> YtDlpEngine:
-    """Motor con la concurrencia y los reintentos configurados."""
-    return YtDlpEngine(
+def engine(settings: Settings, jar: CookieJar) -> ChainEngine:
+    """yt-dlp y, si no resuelve, el motor genérico; con lo configurado."""
+    ytdlp = YtDlpEngine(
         jar=jar,
         fragments=settings.fragment_concurrency,
         retries=settings.segment_retries,
     )
+    return ChainEngine(ytdlp, GenericEngine(settings, jar))
 
 
 @contextmanager
