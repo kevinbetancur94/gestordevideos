@@ -19,10 +19,11 @@ from PySide6.QtWidgets import (
 )
 
 import strings
-from ui import qss, theme
+from ui import nav, qss, theme
 from ui.anim import AnimationClock
 from ui.fonts import ASSETS, text
 from ui.metrics import Metrics
+from ui.nav import ITEMS
 from ui.state import DownloadListModel
 from ui.tray import Tray
 from ui.views.capture import CaptureView
@@ -30,6 +31,7 @@ from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
 from ui.views.onboarding import OnboardingView
 from ui.views.settings import SettingsView
+from ui.views.stats import StatsView
 from ui.views.suggestions import SuggestionsView
 from ui.widgets.sidebar import Sidebar
 from ui.widgets.status_bar import StatusBar
@@ -73,12 +75,14 @@ class Shell(QMainWindow):
         self.capture = CaptureView(self.clock)
         self.history = HistoryView()
         self.suggestions = SuggestionsView()
+        self.stats = StatsView()
         self.settings = SettingsView()
         for view in (
             self.downloads,
             self.capture,
             self.history,
             self.suggestions,
+            self.stats,
             self.settings,
         ):
             self.views.addWidget(view)
@@ -111,7 +115,8 @@ class Shell(QMainWindow):
         panic.activated.connect(self.hide_away)
 
         self.sidebar.selected.connect(self.views.setCurrentIndex)
-        keys = [(f"Ctrl+{n}", n - 1) for n in range(1, 6)] + [("Ctrl+,", 4)]
+        keys = [(f"Ctrl+{n}", n - 1) for n in range(1, len(ITEMS) + 1)]
+        keys.append(("Ctrl+,", nav.SETTINGS))
         for sequence, index in keys:
             shortcut = QShortcut(QKeySequence(sequence), self)
             shortcut.activated.connect(lambda index=index: self.sidebar.select(index))

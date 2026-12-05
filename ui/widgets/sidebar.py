@@ -14,14 +14,8 @@ import strings
 from ui import icons, theme
 from ui.fonts import ASSETS, mono
 from ui.metrics import Metrics
+from ui.nav import ITEMS
 
-ITEMS = (
-    ("download", strings.UI_NAV_DOWNLOADS),
-    ("radar", strings.UI_NAV_CAPTURE),
-    ("history", strings.UI_NAV_HISTORY),
-    ("lightbulb", strings.UI_NAV_SUGGESTIONS),
-    ("settings", strings.UI_NAV_SETTINGS),
-)
 BADGE = 16
 
 

@@ -18,6 +18,7 @@ from core.api_schema import (
     Health,
     RemovedEvent,
     RetryChanges,
+    Stats,
     Suggestion,
     SuggestionKind,
     SuggestionList,
@@ -248,6 +249,13 @@ class FakeBackend(Simulation, FakeConfig):
                 raise ApiProblem(409, "la descarga está en marcha")
             del self.jobs[job_id]
         self.events.publish(RemovedEvent(id=job_id))
+
+    def stats(self) -> Stats:
+        from datetime import date
+
+        from core import stats
+
+        return stats.compute(self._list(None), date.today(), 50 * 10**9)
 
     def app_update(self) -> AppUpdate:
         return AppUpdate(current="dev", latest="2099.01.01.1", available=True, notes="")

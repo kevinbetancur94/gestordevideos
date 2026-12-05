@@ -31,6 +31,7 @@ from core.api_schema import (
     Health,
     RetryChanges,
     Settings,
+    Stats,
     SuggestionList,
     ToolUpdate,
 )
@@ -103,6 +104,10 @@ def _routes(backend: Backend) -> APIRouter:
     @api.post("/tools/ytdlp/restore")
     def restore_ytdlp() -> ToolUpdate:
         return backend.restore_ytdlp()
+
+    @api.get("/stats")
+    def stats() -> Stats:
+        return backend.stats()
 
     @api.get("/app/update")
     def app_update() -> AppUpdate:

@@ -3,11 +3,12 @@
 import strings
 from core.api_schema import CreateResult, Suggestion, SuggestionKind, SuggestionList
 from core.contracts import DownloadSpec, DuplicatePolicy
+from ui import nav
 from ui.api_http import ApiFailure
 from ui.controller import Controller
 from ui.views.suggestions import SuggestionsView
 
-SUGGESTIONS_VIEW = 3
+SUGGESTIONS_VIEW = nav.SUGGESTIONS
 
 
 class SuggestionsController:

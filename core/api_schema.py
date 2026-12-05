@@ -1,6 +1,6 @@
 """Contrato de la API local (REST y WebSocket). Congelado en la Fase 0."""
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -92,6 +92,32 @@ class ClearResult(Model):
     """Entradas quitadas del historial en una limpieza (los archivos no se tocan)."""
 
     removed: int
+
+
+class WeekStat(Model):
+    """Una semana (desde su lunes) de descargas completadas."""
+
+    start: date
+    count: int
+    bytes: int
+
+
+class SiteStat(Model):
+    site: str
+    count: int
+    bytes: int
+
+
+class Stats(Model):
+    """Lo descargado en este PC; `weeks` va de la más antigua a la actual."""
+
+    completed: int
+    failed: int
+    total_bytes: int
+    media_seconds: float
+    weeks: list[WeekStat]
+    sites: list[SiteStat]  # por tamaño, de mayor a menor
+    free_bytes: int | None
 
 
 class AppUpdate(Model):

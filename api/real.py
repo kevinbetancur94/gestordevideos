@@ -4,6 +4,7 @@ import logging
 import shutil
 import threading
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 from api import APP_VERSION
@@ -24,6 +25,7 @@ from core.api_schema import (
     RemovedEvent,
     RetryChanges,
     Settings,
+    Stats,
     ToolUpdate,
 )
 from core.auth.cookies import CookieJar
@@ -46,6 +48,7 @@ from core.metadata.files import companion_files
 from core.queue.manager import QueueManager
 from core.queue.urls import Resolver, check_public, normalize_url, system_resolver
 from core.queue.worker import Worker
+from core.stats import compute as compute_stats
 from core.storage import config
 from core.storage.database import Database, JobRecord
 from core.storage.joblog import JobLog
@@ -208,6 +211,14 @@ class RealBackend(ConfigEndpoints, SuggestEndpoints, AppUpdateEndpoints):
             app_version=APP_VERSION,
             free_bytes=shutil.disk_usage(existing).free,
             **self._versions,
+        )
+
+    def stats(self) -> Stats:
+        """Totales, semanas y sitios de lo descargado en este PC."""
+        folder = Path(self.worker.settings.download_dir)
+        existing = next(p for p in (folder, *folder.parents) if p.exists())
+        return compute_stats(
+            self._all(), date.today(), shutil.disk_usage(existing).free
         )
 
     def update_ytdlp(self) -> ToolUpdate:

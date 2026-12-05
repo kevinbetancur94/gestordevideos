@@ -1271,6 +1271,88 @@
         "title": "Settings",
         "type": "object"
       },
+      "SiteStat": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "site": {
+            "title": "Site",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site",
+          "count",
+          "bytes"
+        ],
+        "title": "SiteStat",
+        "type": "object"
+      },
+      "Stats": {
+        "additionalProperties": false,
+        "description": "Lo descargado en este PC; `weeks` va de la m\u00e1s antigua a la actual.",
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "free_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Free Bytes"
+          },
+          "media_seconds": {
+            "title": "Media Seconds",
+            "type": "number"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteStat"
+            },
+            "title": "Sites",
+            "type": "array"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/WeekStat"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "completed",
+          "failed",
+          "total_bytes",
+          "media_seconds",
+          "weeks",
+          "sites",
+          "free_bytes"
+        ],
+        "title": "Stats",
+        "type": "object"
+      },
       "Suggestion": {
         "additionalProperties": false,
         "description": "Algo que se puede descargar con un clic; la descarga usa `POST /downloads`.",
@@ -1535,6 +1617,32 @@
           "has_audio"
         ],
         "title": "Variant",
+        "type": "object"
+      },
+      "WeekStat": {
+        "additionalProperties": false,
+        "description": "Una semana (desde su lunes) de descargas completadas.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "count",
+          "bytes"
+        ],
+        "title": "WeekStat",
         "type": "object"
       }
     }
@@ -3899,6 +4007,84 @@
           }
         },
         "summary": "Reset Settings"
+      }
+    },
+    "/api/v1/stats": {
+      "get": {
+        "operationId": "stats_api_v1_stats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Stats"
       }
     },
     "/api/v1/suggestions": {

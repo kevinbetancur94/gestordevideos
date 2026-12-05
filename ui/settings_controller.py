@@ -4,12 +4,12 @@ from pydantic import ValidationError
 
 import strings
 from core.api_schema import CookieDomain, Settings
-from ui import app_update, ytdlp_actions
+from ui import app_update, nav, ytdlp_actions
 from ui.controller import Controller
 from ui.thumbs import loader
 from ui.views.settings import SettingsView
 
-SETTINGS_VIEW = 4
+SETTINGS_VIEW = nav.SETTINGS
 
 
 class SettingsController:

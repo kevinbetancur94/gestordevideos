@@ -145,6 +145,6 @@ def test_settings_roundtrip_through_real_api(
     app: tuple[shell.Shell, Controller], qtbot: QtBot
 ) -> None:
     window, _ = app
-    window.sidebar.select(4)
+    window.sidebar.select(5)
     qtbot.waitUntil(lambda: bool(window.settings.form.directory.text()), timeout=8000)
     assert window.settings.form.directory.text().endswith("salida")

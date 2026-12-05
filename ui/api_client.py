@@ -21,6 +21,7 @@ from core.api_schema import (
     Health,
     RetryChanges,
     Settings,
+    Stats,
     SuggestionList,
     ToolUpdate,
 )
@@ -55,6 +56,7 @@ _CANDIDATES = _adapter(list[Candidate])
 _CANDIDATE = _adapter(Candidate)
 _TOOL = _adapter(ToolUpdate)
 _APP_UPDATE = _adapter(AppUpdate)
+_STATS = _adapter(Stats)
 _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
 
@@ -227,6 +229,10 @@ class ApiClient(Transport):
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
         )
+
+    def stats(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`Stats`: lo descargado en este PC."""
+        self._send("GET", "/stats", _STATS, on_ok, on_error)
 
     def app_update(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
         """`AppUpdate`: ¿hay una versión nueva de la aplicación?"""
