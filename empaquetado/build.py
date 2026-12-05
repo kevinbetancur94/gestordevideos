@@ -9,6 +9,7 @@ PyInstaller no cruza de plataforma.
 
 import argparse
 import hashlib
+import os
 import shutil
 import subprocess
 import sys
@@ -21,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from core.updater import ytdlp  # noqa: E402
-from empaquetado import smoke  # noqa: E402
+from empaquetado import icono, smoke  # noqa: E402
 
 FFMPEG_BASE = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
 FFMPEG_SERIES = "n8.1"  # rama estable fijada; no la de desarrollo
@@ -73,6 +74,15 @@ def add_ffmpeg(bin_dir: Path, work: Path) -> None:
         raise SystemExit(f"faltan en el paquete de ffmpeg: {missing}")
 
 
+def stamp_version(version: str | None) -> None:
+    """La CI fija la versión (`AAAA.MM.DD.N`) en `core/buildinfo.py`."""
+    if version:
+        (ROOT / "core" / "buildinfo.py").write_text(
+            f'"""Escrito por la CI al construir."""\n\nVERSION = "{version}"\n',
+            encoding="utf-8",
+        )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--sin-prueba", action="store_true")
@@ -80,6 +90,11 @@ def main() -> int:
     options = parser.parse_args()
     dist, work = options.dist.resolve(), ROOT / "build"
     work.mkdir(exist_ok=True)
+    stamp_version(os.environ.get("APP_VERSION"))
+    if WINDOWS:  # el .exe y los accesos directos usan el icono neutro
+        icono.make(
+            ROOT / "assets" / "app-icon-neutral.svg", ROOT / "assets" / "app-icon.ico"
+        )
     subprocess.run(
         [
             sys.executable, "-m", "PyInstaller",

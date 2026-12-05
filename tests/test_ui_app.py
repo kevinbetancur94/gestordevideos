@@ -42,10 +42,16 @@ class Answers(Dialogs):
         self.cookies_text: str | None = None
         self.deleted_asked: list[bool] = []
         self.cleared_asked: list[bool] = []
+        self.update_asked: list[str] = []
+        self.update_answer = False
 
     def confirm_cancel(self, title: str) -> bool:
         self.asked.append(title)
         return self.yes
+
+    def confirm_update(self, current: str, latest: str, notes: str) -> bool:
+        self.update_asked.append(latest)
+        return self.update_answer
 
     def confirm_clear(self, failed_only: bool) -> bool:
         self.cleared_asked.append(failed_only)

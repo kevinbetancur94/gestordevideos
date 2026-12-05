@@ -1,0 +1,41 @@
+"""Actualizar la app desde Ajustes y al abrir (la API falsa siempre ofrece una)."""
+
+import pytest
+from pytestqt.qtbot import QtBot
+from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
+from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
+
+from ui import app_update
+from ui.settings_controller import SettingsController
+
+
+def test_button_asks_and_declining_changes_nothing(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, dialogs = app_
+    SettingsController(window.settings, controller)
+    window.settings.app_button.click()
+    qtbot.waitUntil(lambda: bool(dialogs.update_asked), timeout=5000)
+    assert dialogs.update_asked == ["2099.01.01.1"]
+
+
+def test_accepting_installs_and_quits(
+    app_: App,  # noqa: F811
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    window, controller, dialogs = app_
+    dialogs.update_answer = True
+    quits: list[bool] = []
+    monkeypatch.setattr(window, "quit", lambda: quits.append(True))
+    monkeypatch.setattr(app_update, "QUIT_DELAY_MS", 10)
+    app_update.check(controller, silent=False)
+    qtbot.waitUntil(lambda: bool(quits), timeout=5000)
+
+
+def test_check_on_start_runs_once(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, dialogs = app_
+    app_update.check_on_start(controller)
+    controller.events.connected.emit()
+    qtbot.waitUntil(lambda: len(dialogs.update_asked) == 1, timeout=5000)
+    controller.events.connected.emit()
+    qtbot.wait(300)
+    assert len(dialogs.update_asked) == 1

@@ -41,6 +41,20 @@ class Dialogs:
         box.exec()
         return box.clickedButton() is yes
 
+    def confirm_update(self, current: str, latest: str, notes: str) -> bool:
+        box = QMessageBox(self.parent)
+        box.setWindowTitle(strings.UI_UPDATE_TITLE)
+        box.setText(strings.UI_UPDATE_ASK.format(latest=latest, current=current))
+        if notes:
+            box.setTextFormat(box.textFormat().PlainText)
+            box.setInformativeText(notes)
+        yes = box.addButton(strings.UI_UPDATE_YES, QMessageBox.ButtonRole.YesRole)
+        later = box.addButton(strings.UI_UPDATE_LATER, QMessageBox.ButtonRole.NoRole)
+        box.setDefaultButton(yes)
+        box.setEscapeButton(later)
+        box.exec()
+        return box.clickedButton() is yes
+
     def confirm_clear(self, failed_only: bool) -> bool:
         box = QMessageBox(self.parent)
         box.setWindowTitle(strings.UI_DELETE_TITLE)

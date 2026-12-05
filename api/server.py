@@ -18,6 +18,7 @@ from core.api_schema import (
     API_PREFIX,
     AnalyzeRequest,
     ApiError,
+    AppUpdate,
     Candidate,
     CandidateIn,
     ClearResult,
@@ -102,6 +103,14 @@ def _routes(backend: Backend) -> APIRouter:
     @api.post("/tools/ytdlp/restore")
     def restore_ytdlp() -> ToolUpdate:
         return backend.restore_ytdlp()
+
+    @api.get("/app/update")
+    def app_update() -> AppUpdate:
+        return backend.app_update()
+
+    @api.post("/app/update")
+    def apply_app_update() -> AppUpdate:
+        return backend.apply_app_update()
 
     @api.get("/downloads/{id}/log", response_class=PlainTextResponse)
     def log(id: str) -> str:

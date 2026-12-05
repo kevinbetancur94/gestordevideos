@@ -1,6 +1,7 @@
-# Construye el instalable portátil en Windows y Linux, lo prueba y lo deja como artefacto.
-# Se lanza a mano (solo si el archivo ya está en la rama principal), al subir una
-# etiqueta v* o al cambiar el empaquetado en fase-2.
+# Construye el instalable en Windows y Linux, lo prueba y, si todo pasa, publica el
+# instalador de Windows como «última versión»: la app instalada lo detecta y se
+# actualiza sola. Se lanza al subir cambios a fase-2 (salvo solo documentación), al
+# subir una etiqueta v* o a mano (solo si el archivo ya está en la rama principal).
 name: Instalable
 
 on:
@@ -8,15 +9,26 @@ on:
   push:
     tags: ["v*"]
     branches: [fase-2]
-    paths: [".github/workflows/instalable.yml", "empaquetado/**", "requirements.txt"]
+    paths-ignore: ["docs/**", "**.md"]
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      numero: ${{ steps.v.outputs.numero }}
+    steps:
+      - id: v
+        run: echo "numero=$(date -u +%Y.%m.%d).${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
   construir:
+    needs: version
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      APP_VERSION: ${{ needs.version.outputs.numero }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,6 +48,24 @@ jobs:
           python scripts/check.py
       - name: Construir y probar el instalable
         run: python empaquetado/build.py
+      - name: Instalador de Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" empaquetado\instalador.iss
+          if (-not (Test-Path dist\Descargador-Setup.exe)) { throw "no se creó el instalador" }
+      - name: Probar la instalación (icono, archivos y arranque)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "instalado"
+          Start-Process dist\Descargador-Setup.exe -Wait -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/DIR=$dir"
+          $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "Descargador.lnk"
+          if (-not (Test-Path $lnk)) { throw "falta el icono del escritorio" }
+          if (-not (Test-Path "$dir\descargador.exe")) { throw "falta el ejecutable instalado" }
+          python -c "import sys; from pathlib import Path; from empaquetado import smoke; p = smoke.check(Path(sys.argv[1])); print(p); sys.exit(1 if p else 0)" $dir
+          if ($LASTEXITCODE -ne 0) { throw "la prueba de humo del instalado falló" }
       - uses: actions/upload-artifact@v4
         with:
           name: descargador-${{ runner.os }}
@@ -44,3 +74,48 @@ jobs:
             dist/descargador-*.tar.gz
           if-no-files-found: error
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: instalador-Windows
+          path: dist/Descargador-Setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  publicar:
+    needs: [version, construir]
+    if: github.ref_type == 'branch' && github.ref_name == 'fase-2'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP_VERSION: ${{ needs.version.outputs.numero }}
+      COMMIT_MSG: ${{ github.event.head_commit.message }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: instalador-Windows
+      - name: Publicar como «última versión»
+        run: |
+          SHA=$(sha256sum Descargador-Setup.exe | cut -d' ' -f1)
+          NOTES=$(printf '%s' "$COMMIT_MSG" | head -n 1 | cut -c1-200)
+          python3 - "$SHA" "$NOTES" <<'PY'
+          import json, os, sys
+          repo = os.environ["GITHUB_REPOSITORY"]
+          json.dump(
+              {
+                  "version": os.environ["APP_VERSION"],
+                  "url": f"https://github.com/{repo}/releases/download/ultima/Descargador-Setup.exe",
+                  "sha256": sys.argv[1],
+                  "notes": sys.argv[2],
+              },
+              open("version.json", "w"),
+              ensure_ascii=False,
+          )
+          PY
+          gh release delete ultima --cleanup-tag --yes || true
+          gh release create ultima Descargador-Setup.exe version.json \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Última versión ($APP_VERSION)" \
+            --notes "Publicada automáticamente; la aplicación instalada la usa para actualizarse."

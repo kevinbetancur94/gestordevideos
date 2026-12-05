@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 import strings
 from core.api_schema import CookieDomain, Settings
-from ui import ytdlp_actions
+from ui import app_update, ytdlp_actions
 from ui.controller import Controller
 from ui.thumbs import loader
 from ui.views.settings import SettingsView
@@ -25,6 +25,7 @@ class SettingsController:
         view.pick_folder.connect(self.pick_folder)
         view.form.pick_sync_folder.connect(self.pick_sync_folder)
         view.clear_thumbnails.connect(self.clear_thumbnails)
+        view.update_app.connect(lambda: app_update.check(main, silent=False))
         view.update_ytdlp.connect(lambda: ytdlp_actions.update(main))
         view.restore_ytdlp.connect(lambda: ytdlp_actions.restore(main))
         main.events.connected.connect(self.load)

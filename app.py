@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from api.security import load_credentials
 from core.storage.paths import user_paths
-from ui import fonts, shell, smoke
+from ui import app_update, fonts, shell, smoke
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
 from ui.capture_controller import CaptureController
@@ -77,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         FirstRunController(controller),
         CaptureController(window.capture, controller, config),
     ]
+    app_update.check_on_start(controller)
     window.show()
     controller.start()
     try:

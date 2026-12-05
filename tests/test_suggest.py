@@ -252,3 +252,26 @@ def test_download_removes_the_suggestion_and_failure_keeps_the_old_ones(
     job = add(client, YT + "new").created[0].id
     wait(lambda: state(client, job).state is JobState.COMPLETED)
     assert all(i.kind is not SuggestionKind.RELATED for i in ask(client).items)
+
+
+def test_app_update_endpoints(
+    parts: tuple[TestClient, FakeSearch, Paths], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from core.updater import app as updater
+
+    client, _, _ = parts
+    newer = updater.Manifest("2099.01.01.1", "https://github.com/x", "a" * 64, "nota")
+    monkeypatch.setattr("api.real_update.VERSION", "2026.12.05.1")
+    monkeypatch.setattr(RealBackend, "app_manifest", staticmethod(lambda: newer))
+    launched: list[Path] = []
+    monkeypatch.setattr(
+        RealBackend, "app_download", staticmethod(lambda m: Path("/tmp/setup.exe"))
+    )
+    monkeypatch.setattr(RealBackend, "app_launch", staticmethod(launched.append))
+    status = client.get(f"{V1}/app/update").json()
+    assert status["available"] is True and status["latest"] == "2099.01.01.1"
+    applied = client.post(f"{V1}/app/update")
+    assert applied.status_code == 200 and launched == [Path("/tmp/setup.exe")]
+    monkeypatch.setattr("api.real_update.VERSION", "2099.01.01.1")
+    again = client.post(f"{V1}/app/update")
+    assert again.status_code == 409 and "última" in again.json()["detail"]

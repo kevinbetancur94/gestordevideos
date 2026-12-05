@@ -10,6 +10,7 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from core.api_schema import (
+    AppUpdate,
     Candidate,
     CandidateIn,
     ClearResult,
@@ -53,6 +54,7 @@ _COOKIES = _adapter(list[CookieDomain])
 _CANDIDATES = _adapter(list[Candidate])
 _CANDIDATE = _adapter(Candidate)
 _TOOL = _adapter(ToolUpdate)
+_APP_UPDATE = _adapter(AppUpdate)
 _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
 
@@ -225,6 +227,17 @@ class ApiClient(Transport):
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
         )
+
+    def app_update(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`AppUpdate`: ¿hay una versión nueva de la aplicación?"""
+        self._send("GET", "/app/update", _APP_UPDATE, on_ok, on_error)
+
+    def apply_app_update(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """Baja e instala la nueva versión; después hay que cerrar la app."""
+        self._send(
+            "POST", "/app/update", _APP_UPDATE, on_ok, on_error,
+            timeout=SLOW_TIMEOUT_S * 10,
+        )  # fmt: skip
 
     def clear_history(
         self,

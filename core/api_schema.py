@@ -94,6 +94,15 @@ class ClearResult(Model):
     removed: int
 
 
+class AppUpdate(Model):
+    """Estado de la actualización de la propia app (`POST` la aplica)."""
+
+    current: str
+    latest: str
+    available: bool
+    notes: str = ""
+
+
 class SuggestionKind(StrEnum):
     """Origen de una sugerencia."""
 

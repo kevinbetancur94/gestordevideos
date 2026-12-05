@@ -45,6 +45,7 @@ class SettingsView(QWidget):
     clear_thumbnails = Signal()
     update_ytdlp = Signal()
     restore_ytdlp = Signal()
+    update_app = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -73,11 +74,14 @@ class SettingsView(QWidget):
         self.update_button = _button(strings.UI_SET_UPDATE_YTDLP)
         self.update_button.setMinimumWidth(2 * BUTTON_W)
         self.restore_button = _button(strings.UI_SET_RESTORE_YTDLP)
+        self.app_button = _button(strings.UI_SET_UPDATE_APP)
+        self.app_button.setMinimumWidth(2 * BUTTON_W)
         self.restore_button.setMinimumWidth(2 * BUTTON_W)
         self.form.append(
             strings.UI_SET_ABOUT,
             self.about,
             self.legal,
+            self.app_button,
             self.update_button,
             self.restore_button,
             self.clear_button,
@@ -114,6 +118,7 @@ class SettingsView(QWidget):
         self.delete_button.clicked.connect(self._delete)
         self.form.pick_folder.connect(self.pick_folder)
         self.clear_button.clicked.connect(self.clear_thumbnails)
+        self.app_button.clicked.connect(self.update_app)
         self.update_button.clicked.connect(self.update_ytdlp)
         self.restore_button.clicked.connect(self.restore_ytdlp)
         self.domains.currentRowChanged.connect(

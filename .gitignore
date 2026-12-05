@@ -5,6 +5,7 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 build/
+assets/app-icon.ico
 dist/
 *.spec
 !empaquetado/*.spec
