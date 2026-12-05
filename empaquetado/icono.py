@@ -6,8 +6,8 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QRectF, Qt  # noqa: E402
-from PySide6.QtGui import QGuiApplication, QImage, QPainter  # noqa: E402
+from PySide6.QtCore import QByteArray, QRectF, Qt  # noqa: E402
+from PySide6.QtGui import QGuiApplication, QImage, QImageWriter, QPainter  # noqa: E402
 from PySide6.QtSvg import QSvgRenderer  # noqa: E402
 
 SIZE = 256
@@ -21,7 +21,8 @@ def make(svg: Path, target: Path) -> Path:
     painter = QPainter(image)
     QSvgRenderer(str(svg)).render(painter, QRectF(0, 0, SIZE, SIZE))
     painter.end()
-    if not image.save(str(target), b"ICO"):
-        raise SystemExit(f"no se pudo escribir {target}")
+    writer = QImageWriter(str(target), QByteArray(b"ico"))
+    if not writer.write(image):
+        raise SystemExit(f"no se pudo escribir {target}: {writer.errorString()}")
     assert app is not None
     return target
