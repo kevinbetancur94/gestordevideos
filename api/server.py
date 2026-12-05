@@ -33,6 +33,8 @@ from core.api_schema import (
     Settings,
     Stats,
     SuggestionList,
+    TagMap,
+    TagSet,
     ToolUpdate,
 )
 from core.contracts import EngineError, ErrorCode, JobState, MediaInfo
@@ -104,6 +106,14 @@ def _routes(backend: Backend) -> APIRouter:
     @api.post("/tools/ytdlp/restore")
     def restore_ytdlp() -> ToolUpdate:
         return backend.restore_ytdlp()
+
+    @api.get("/tags")
+    def tags() -> TagMap:
+        return backend.tags()
+
+    @api.put("/tags/{id}")
+    def set_tags(id: str, body: TagSet) -> TagSet:
+        return backend.set_tags(id, body)
 
     @api.get("/stats")
     def stats() -> Stats:

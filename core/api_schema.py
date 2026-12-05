@@ -120,6 +120,18 @@ class Stats(Model):
     free_bytes: int | None
 
 
+class TagSet(Model):
+    """Etiquetas de una descarga (se normalizan al guardarlas)."""
+
+    tags: list[str]
+
+
+class TagMap(Model):
+    """Etiquetas de todas las descargas que tienen; clave: id de la descarga."""
+
+    tags: dict[str, list[str]]
+
+
 class AppUpdate(Model):
     """Estado de la actualización de la propia app (`POST` la aplica)."""
 

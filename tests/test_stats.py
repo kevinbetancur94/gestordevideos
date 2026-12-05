@@ -11,6 +11,7 @@ from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 import strings
 from core import stats
 from core.contracts import JobState
+from ui import nav
 from ui.stats_controller import StatsController
 
 TODAY = date(2026, 12, 9)  # miércoles; su semana empieza el lunes 7
@@ -64,7 +65,7 @@ def test_compute_empty() -> None:
 def test_stats_tab_loads_on_enter(app_: App, qtbot: QtBot) -> None:  # noqa: F811
     window, controller, _ = app_
     keep = StatsController(window.stats, controller)  # sin referencia se descarta
-    window.sidebar.select(4)
+    window.sidebar.select(nav.STATS)
     qtbot.waitUntil(
         lambda: window.stats.cards["completed"].value.text() != strings.UI_STATS_NONE,
         timeout=5000,
@@ -76,7 +77,7 @@ def test_stats_tab_loads_on_enter(app_: App, qtbot: QtBot) -> None:  # noqa: F81
     assert keep.view is window.stats
 
 
-@pytest.mark.parametrize("index", [0, 1, 2, 3, 4, 5])
+@pytest.mark.parametrize("index", range(len(nav.ITEMS)))
 def test_every_sidebar_entry_has_a_view(app_: App, index: int) -> None:  # noqa: F811
     window, _, _ = app_
     window.sidebar.select(index)

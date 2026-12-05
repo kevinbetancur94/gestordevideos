@@ -41,6 +41,16 @@ class Dialogs:
         box.exec()
         return box.clickedButton() is yes
 
+    def ask_tags(self, current: list[str]) -> list[str] | None:
+        """Etiquetas separadas por comas; `None` si se cancela."""
+        answer, ok = QInputDialog.getText(
+            self.parent,
+            strings.UI_LIB_TAGS_TITLE,
+            strings.UI_LIB_TAGS_PROMPT,
+            text=", ".join(current),
+        )
+        return answer.split(",") if ok else None
+
     def confirm_update(self, current: str, latest: str, notes: str) -> bool:
         box = QMessageBox(self.parent)
         box.setWindowTitle(strings.UI_UPDATE_TITLE)

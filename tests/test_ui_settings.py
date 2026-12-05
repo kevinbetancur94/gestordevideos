@@ -8,7 +8,7 @@ from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
 import strings
 from core.api_schema import CookieDomain, Health, Settings
-from ui import fonts, shell
+from ui import fonts, nav, shell
 from ui.settings_controller import SettingsController
 from ui.views.settings import SettingsView
 
@@ -84,7 +84,7 @@ def test_save_reset_and_cookies_with_fake_api(app_: App, qtbot: QtBot) -> None: 
     window, controller, dialogs = app_
     link = SettingsController(window.settings, controller)
     view = window.settings
-    window.sidebar.select(5)
+    window.sidebar.select(nav.SETTINGS)
     qtbot.waitUntil(lambda: bool(view.form.directory.text()), timeout=5000)
     view.form.ints["max_concurrent"].setValue(7)
     dialogs.folder = "/tmp/otra-carpeta"
@@ -128,7 +128,7 @@ def test_ytdlp_buttons_call_the_api_and_report(app_: App, qtbot: QtBot) -> None:
     window, controller, _ = app_
     link = SettingsController(window.settings, controller)
     view = window.settings
-    window.sidebar.select(5)
+    window.sidebar.select(nav.SETTINGS)
     view.update_button.click()
     qtbot.waitUntil(
         lambda: any(

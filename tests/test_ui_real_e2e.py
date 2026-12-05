@@ -25,7 +25,7 @@ from api.server import create_app
 from core.contracts import DownloadSpec, JobState
 from core.storage import config
 from core.storage.paths import Paths
-from ui import fonts, shell
+from ui import fonts, nav, shell
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
 from ui.capture_controller import CaptureController
@@ -145,6 +145,6 @@ def test_settings_roundtrip_through_real_api(
     app: tuple[shell.Shell, Controller], qtbot: QtBot
 ) -> None:
     window, _ = app
-    window.sidebar.select(5)
+    window.sidebar.select(nav.SETTINGS)
     qtbot.waitUntil(lambda: bool(window.settings.form.directory.text()), timeout=8000)
     assert window.settings.form.directory.text().endswith("salida")

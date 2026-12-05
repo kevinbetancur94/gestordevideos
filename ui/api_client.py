@@ -23,6 +23,8 @@ from core.api_schema import (
     Settings,
     Stats,
     SuggestionList,
+    TagMap,
+    TagSet,
     ToolUpdate,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
@@ -57,6 +59,8 @@ _CANDIDATE = _adapter(Candidate)
 _TOOL = _adapter(ToolUpdate)
 _APP_UPDATE = _adapter(AppUpdate)
 _STATS = _adapter(Stats)
+_TAG_MAP = _adapter(TagMap)
+_TAG_SET = _adapter(TagSet)
 _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
 
@@ -228,6 +232,27 @@ class ApiClient(Transport):
             on_error,
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
+        )
+
+    def tags(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`TagMap`: etiquetas de todas las descargas."""
+        self._send("GET", "/tags", _TAG_MAP, on_ok, on_error)
+
+    def set_tags(
+        self,
+        job_id: str,
+        tags: list[str],
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+    ) -> None:
+        """`TagSet` con las etiquetas ya normalizadas."""
+        self._send(
+            "PUT",
+            f"/tags/{job_id}",
+            _TAG_SET,
+            on_ok,
+            on_error,
+            body=TagSet(tags=tags).model_dump(mode="json"),
         )
 
     def stats(self, on_ok: OnOk, on_error: OnError | None = None) -> None:

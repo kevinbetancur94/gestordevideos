@@ -1,0 +1,67 @@
+"""Conecta la Biblioteca con la API: cargar, reproducir y etiquetar."""
+
+from core.api_schema import Download, DownloadList, TagMap, TagSet
+from core.contracts import JobState
+from ui import nav
+from ui.controller import Controller
+from ui.views.library import LibraryView
+from ui.widgets.error_actions import Action
+
+LIMIT = 500
+
+
+class LibraryController:
+    """Al entrar en la pestaña pide lo completado y sus etiquetas."""
+
+    def __init__(self, view: LibraryView, main: Controller) -> None:
+        self.view, self.main = view, main
+        self._ticket = 0
+        view.play.connect(lambda id: self._open(id, Action.PLAY))
+        view.folder.connect(lambda id: self._open(id, Action.OPEN_FOLDER))
+        view.edit_tags.connect(self._edit_tags)
+        main.window.sidebar.selected.connect(self._entered)
+
+    def _entered(self, index: int) -> None:
+        if index == nav.LIBRARY and self.main.online:
+            self.load()
+
+    def load(self) -> None:
+        self._ticket += 1
+        ticket = self._ticket
+
+        def got_tags(found: list[Download], tags: TagMap) -> None:
+            if ticket == self._ticket:
+                self.view.set_items(found, tags.tags)
+
+        def got_page(page: DownloadList) -> None:
+            if ticket != self._ticket:
+                return
+            mine = [d for d in page.items if not d.device]
+            self.main.client.tags(lambda tags: got_tags(mine, tags), self.main._failed)
+
+        self.main.client.history(
+            got_page,
+            self.main._failed,
+            state=JobState.COMPLETED,
+            sort="-created_at",
+            limit=LIMIT,
+        )
+
+    def _find(self, id: str) -> Download | None:
+        return next((d for d in self.view.items if d.id == id), None)
+
+    def _open(self, id: str, action: Action) -> None:
+        download = self._find(id)
+        if download:
+            self.main._open(download.path, action)
+
+    def _edit_tags(self, id: str) -> None:
+        current = self.view.tags.get(id, [])
+        chosen = self.main.dialogs.ask_tags(current)
+        if chosen is None:
+            return
+
+        def saved(result: TagSet) -> None:
+            self.view.set_tags(id, result.tags)
+
+        self.main.client.set_tags(id, chosen, saved, self.main._failed)

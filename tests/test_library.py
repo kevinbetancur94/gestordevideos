@@ -1,0 +1,148 @@
+"""Biblioteca: etiquetas (almacén y API) y vista."""
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from pytestqt.qtbot import QtBot
+from test_api import V1
+from test_queue import clip  # noqa: F401  (fixture: video de prueba)
+from test_suggest import download, parts  # noqa: F401  (fixture: API real y cliente)
+from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
+from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
+
+import strings
+from core import tags
+from core.contracts import JobState
+from core.tags import TagStore
+from ui import nav
+from ui.library_controller import LibraryController
+from ui.views.library import LibraryView
+
+
+def test_clean_normalizes_and_limits() -> None:
+    assert tags.clean([" #Rock ", "rock", "  Mi   lista ", "", "x" * 40]) == [
+        "rock",
+        "mi lista",
+        "x" * tags.MAX_LEN,
+    ]
+    assert len(tags.clean([str(n) for n in range(20)])) == tags.MAX_TAGS
+
+
+def test_store_roundtrip_survives_damage_and_forgets(tmp_path: Path) -> None:
+    store = TagStore(tmp_path / "t.json")
+    assert store.all() == {}
+    assert store.set("a", ["Uno", "dos"]) == ["uno", "dos"]
+    store.set("b", ["tres"])
+    assert TagStore(tmp_path / "t.json").all() == {"a": ["uno", "dos"], "b": ["tres"]}
+    store.forget("a")
+    assert store.all() == {"b": ["tres"]}
+    (tmp_path / "t.json").write_text("[1, 2")  # dañado
+    assert store.all() == {}
+    (tmp_path / "t.json").write_text('{"a": "no-lista", "b": ["Ok", 3]}')
+    assert store.all() == {"b": ["ok"]}
+
+
+def test_tags_endpoints_and_cleanup_on_delete(parts) -> None:  # type: ignore[no-untyped-def]  # noqa: F811
+    from test_suggest import finish_one
+
+    client: TestClient = parts[0]
+    finish_one(client)
+    job = client.get(f"{V1}/history").json()["items"][0]["id"]
+    put = client.put(f"{V1}/tags/{job}", json={"tags": ["Música", "música", " #Rock"]})
+    assert put.status_code == 200 and put.json() == {"tags": ["música", "rock"]}
+    assert client.get(f"{V1}/tags").json() == {"tags": {job: ["música", "rock"]}}
+    assert client.put(f"{V1}/tags/no-existe", json={"tags": ["x"]}).status_code == 404
+    client.put(f"{V1}/tags/{job}", json={"tags": []})
+    assert client.get(f"{V1}/tags").json() == {"tags": {}}
+    client.put(f"{V1}/tags/{job}", json={"tags": ["otra"]})
+    assert client.delete(f"{V1}/history/{job}").status_code == 204
+    assert client.get(f"{V1}/tags").json() == {"tags": {}}
+
+
+def make_view(qtbot: QtBot, tmp_path: Path) -> LibraryView:
+    view = LibraryView()
+    qtbot.addWidget(view)
+    view.resize(1000, 600)
+    view.show()
+    video = tmp_path / "v.mp4"
+    video.write_text("x")
+    items = [
+        download(
+            "1",
+            "https://youtube.com/1",
+            JobState.COMPLETED,
+            "Gatos graciosos",
+            str(video),
+        ),
+        download(
+            "2", "https://vimeo.com/2", JobState.COMPLETED, "Receta de pan", str(video)
+        ),
+        download(
+            "3",
+            "https://youtube.com/3",
+            JobState.COMPLETED,
+            "Borrado",
+            str(tmp_path / "no.mp4"),
+        ),
+    ]
+    items[1] = items[1].model_copy(update={"site": "vimeo"})
+    view.set_items(items, {"1": ["mascotas", "humor"], "2": ["cocina"]})
+    return view
+
+
+def test_filters_by_text_site_and_tag(qtbot: QtBot, tmp_path: Path) -> None:
+    view = make_view(qtbot, tmp_path)
+    assert view.model.rowCount() == 3
+    assert view.count.text() == strings.UI_LIB_COUNT.format(shown=3, total=3)
+    view.search.setText("pan")
+    assert view.model.rowCount() == 1
+    view.search.setText("vimeo")  # por sitio
+    assert view.model.rowCount() == 1
+    view.search.setText("humor")  # por etiqueta
+    assert view.model.rowCount() == 1
+    view.search.clear()
+    view.tag_filter.setCurrentIndex(view.tag_filter.findData("cocina"))
+    assert view.model.rowCount() == 1
+    assert view.model.item(0).text() == "Receta de pan"
+    view.search.setText("zzz")
+    assert view.model.rowCount() == 0 and view.empty.isVisible()
+
+
+def test_missing_file_is_marked_and_actions_emit(qtbot: QtBot, tmp_path: Path) -> None:
+    from ui.widgets.library_delegate import META, MISSING
+
+    view = make_view(qtbot, tmp_path)
+    assert view.model.item(2).data(MISSING) is True
+    assert view.model.item(2).data(META) == strings.UI_LIB_MISSING
+    assert view.model.item(0).data(MISSING) is False
+    got: list[str] = []
+    view.play.connect(got.append)
+    view.list.setCurrentIndex(view.model.index(0, 0))
+    view._play(view.model.index(0, 0))
+    assert got == ["1"]
+    view.set_tags("1", [])  # quitar etiquetas actualiza el filtro
+    assert view.tag_filter.findData("humor") == -1
+
+
+def test_controller_loads_completed_and_edits_tags(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, dialogs = app_
+    keep = LibraryController(window.library, controller)  # sin referencia se descarta
+    window.sidebar.select(nav.LIBRARY)
+
+    def loaded() -> bool:
+        if (
+            not window.library.items
+        ):  # la API falsa termina «normal» a los pocos segundos
+            keep.load()
+        return bool(window.library.items)
+
+    qtbot.waitUntil(loaded, timeout=30000)
+    assert all(d.state is JobState.COMPLETED for d in window.library.items)
+    first = window.library.items[0].id
+    dialogs.tags_answer = ["Prueba", "otra"]
+    window.library.edit_tags.emit(first)
+    qtbot.waitUntil(
+        lambda: window.library.tags.get(first) == ["prueba", "otra"], timeout=5000
+    )
+    assert dialogs.tags_asked == [[]]
+    assert keep.view is window.library

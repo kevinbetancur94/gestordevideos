@@ -43,11 +43,17 @@ class Answers(Dialogs):
         self.deleted_asked: list[bool] = []
         self.cleared_asked: list[bool] = []
         self.update_asked: list[str] = []
+        self.tags_asked: list[list[str]] = []
+        self.tags_answer: list[str] | None = None
         self.update_answer = False
 
     def confirm_cancel(self, title: str) -> bool:
         self.asked.append(title)
         return self.yes
+
+    def ask_tags(self, current: list[str]) -> list[str] | None:
+        self.tags_asked.append(list(current))
+        return self.tags_answer
 
     def confirm_update(self, current: str, latest: str, notes: str) -> bool:
         self.update_asked.append(latest)

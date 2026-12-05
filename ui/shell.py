@@ -29,6 +29,7 @@ from ui.tray import Tray
 from ui.views.capture import CaptureView
 from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
+from ui.views.library import LibraryView
 from ui.views.onboarding import OnboardingView
 from ui.views.settings import SettingsView
 from ui.views.stats import StatsView
@@ -74,6 +75,7 @@ class Shell(QMainWindow):
         self.downloads = DownloadsView(self.model, self.clock)
         self.capture = CaptureView(self.clock)
         self.history = HistoryView()
+        self.library = LibraryView()
         self.suggestions = SuggestionsView()
         self.stats = StatsView()
         self.settings = SettingsView()
@@ -81,6 +83,7 @@ class Shell(QMainWindow):
             self.downloads,
             self.capture,
             self.history,
+            self.library,
             self.suggestions,
             self.stats,
             self.settings,

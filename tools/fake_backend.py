@@ -22,6 +22,8 @@ from core.api_schema import (
     Suggestion,
     SuggestionKind,
     SuggestionList,
+    TagMap,
+    TagSet,
     ToolUpdate,
 )
 from core.contracts import (
@@ -31,6 +33,7 @@ from core.contracts import (
     MediaInfo,
     RequestContext,
 )
+from core.tags import clean as clean_tags
 from tools.fake_config import FakeConfig
 from tools.fake_scenarios import SCRIPTS, TOTAL_BYTES, media_info, pick
 from tools.fake_sim import ACTIVE, Job, Simulation
@@ -46,6 +49,7 @@ class FakeBackend(Simulation, FakeConfig):
         self.events = EventHub(0.25 if rate_hz <= 4 else 0)
         self.rate_hz, self.auto = rate_hz, auto
         self.jobs: dict[str, Job] = {}
+        self._tag_map: dict[str, list[str]] = {}
         self._lock = threading.RLock()
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
@@ -249,6 +253,18 @@ class FakeBackend(Simulation, FakeConfig):
                 raise ApiProblem(409, "la descarga está en marcha")
             del self.jobs[job_id]
         self.events.publish(RemovedEvent(id=job_id))
+
+    def tags(self) -> TagMap:
+        return TagMap(tags=dict(self._tag_map))
+
+    def set_tags(self, job_id: str, tags: TagSet) -> TagSet:
+        self._job(job_id)
+        cleaned = clean_tags(tags.tags)
+        if cleaned:
+            self._tag_map[job_id] = cleaned
+        else:
+            self._tag_map.pop(job_id, None)
+        return TagSet(tags=cleaned)
 
     def stats(self) -> Stats:
         from datetime import date

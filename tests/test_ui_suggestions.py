@@ -8,7 +8,7 @@ from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
 import strings
 from core.api_schema import Suggestion, SuggestionKind
-from ui import fonts, shell
+from ui import fonts, nav, shell
 from ui.suggestions_controller import SuggestionsController
 from ui.views.suggestions import SuggestionsView
 
@@ -65,7 +65,7 @@ def test_busy_disables_refresh(view: SuggestionsView) -> None:
 def test_controller_loads_on_enter_and_downloads(app_: App, qtbot: QtBot) -> None:  # noqa: F811
     window, controller, _ = app_
     link = SuggestionsController(window.suggestions, controller)
-    window.sidebar.select(3)
+    window.sidebar.select(nav.SUGGESTIONS)
     qtbot.waitUntil(lambda: window.suggestions.model.rowCount() == 2, timeout=5000)
     assert strings.UI_SUGGEST_NEVER in window.suggestions.status.text()
     assert window.suggestions.button.isEnabled()

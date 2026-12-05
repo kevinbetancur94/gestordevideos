@@ -26,6 +26,8 @@ from core.api_schema import (
     RetryChanges,
     Settings,
     Stats,
+    TagMap,
+    TagSet,
     ToolUpdate,
 )
 from core.auth.cookies import CookieJar
@@ -57,6 +59,7 @@ from core.storage.paths import Paths, try_lock
 from core.suggest.cache import RelatedCache
 from core.suggest.related import RelatedSearch
 from core.sync import share
+from core.tags import TagStore
 from core.tools import locate, seed_ytdlp
 from core.updater import ytdlp as updater
 from core.versions import tool_version
@@ -92,6 +95,7 @@ class RealBackend(ConfigEndpoints, SuggestEndpoints, AppUpdateEndpoints):
         self._stopping = threading.Event()
         self._release: Callable[[], None] | None = None
         self._related = RelatedCache(paths.base / "sugerencias.json")
+        self._tags = TagStore(paths.base / "etiquetas.json")
         self.searcher = lambda settings: RelatedSearch(proxy=settings.proxy)
 
     # --- ciclo de vida
@@ -212,6 +216,13 @@ class RealBackend(ConfigEndpoints, SuggestEndpoints, AppUpdateEndpoints):
             free_bytes=shutil.disk_usage(existing).free,
             **self._versions,
         )
+
+    def tags(self) -> TagMap:
+        return TagMap(tags=self._tags.all())
+
+    def set_tags(self, job_id: str, tags: TagSet) -> TagSet:
+        self.db.get(job_id)  # 404 si no existe
+        return TagSet(tags=self._tags.set(job_id, tags.tags))
 
     def stats(self) -> Stats:
         """Totales, semanas y sitios de lo descargado en este PC."""
@@ -430,5 +441,6 @@ class RealBackend(ConfigEndpoints, SuggestEndpoints, AppUpdateEndpoints):
                     path.unlink(missing_ok=True)
             shutil.rmtree(self.worker.work_dir(job), ignore_errors=True)
         self.db.delete(job_id)
+        self._tags.forget(job_id)
         self.worker.secrets.delete(job_id)
         self.log_store.delete(job_id)

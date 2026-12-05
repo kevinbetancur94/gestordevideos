@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication, QWidget
 from pytestqt.qtbot import QtBot
 
-from ui import fonts, icons, shell, theme
+from ui import fonts, icons, nav, shell, theme
 from ui.anim import AnimatedWidget, AnimationClock
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,9 +82,9 @@ def test_theme_change_repaints_without_rebuilding(window: shell.Shell) -> None:
 def test_navigation(window: shell.Shell) -> None:
     window.sidebar.buttons[2].click()
     assert window.views.currentIndex() == 2
-    window.sidebar.select(5)
-    assert window.views.currentIndex() == 5
-    assert window.sidebar.buttons[5].isChecked()
+    window.sidebar.select(nav.SETTINGS)
+    assert window.views.currentIndex() == nav.SETTINGS
+    assert window.sidebar.buttons[nav.SETTINGS].isChecked()
     window.sidebar.buttons[1].set_badge(2)
     assert "2" in window.sidebar.buttons[1].accessibleName()
 
