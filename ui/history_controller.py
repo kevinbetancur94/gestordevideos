@@ -3,7 +3,13 @@
 from PySide6.QtGui import QGuiApplication
 
 import strings
-from core.api_schema import CreateResult, Download, DownloadList, RemovedEvent
+from core.api_schema import (
+    CreateResult,
+    Download,
+    DownloadList,
+    RemovedEvent,
+    Settings,
+)
 from core.contracts import DownloadSpec, DuplicatePolicy
 from ui.controller import Controller
 from ui.views.history import HistoryView
@@ -31,7 +37,15 @@ class HistoryController:
         view.copy_url.connect(self._copy)
         view.delete.connect(self._delete)
         main.events.connected.connect(self.load)
+        main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
+
+    def _settings(self, settings: Settings) -> None:
+        multi = settings.sync_main and bool(settings.sync_dir)
+        if multi != self.view.devices.isVisibleTo(self.view):
+            self.view.set_multi_pc(multi)
+            if self.main.online:
+                self.load()
 
     def _entered(self, index: int) -> None:
         if index == HISTORY_VIEW and self.main.online:
@@ -52,7 +66,7 @@ class HistoryController:
                 self.view.show_page(page.items, page.total, first=True)
 
         self.client.history(
-            got, self.main._failed, q.q, q.state, q.site, q.sort, 0, PAGE
+            got, self.main._failed, q.q, q.state, q.site, q.sort, 0, PAGE, q.device
         )
 
     def _more(self) -> None:
@@ -68,7 +82,7 @@ class HistoryController:
 
         offset = self.view.model.rowCount()
         self.client.history(
-            got, self.main._failed, q.q, q.state, q.site, q.sort, offset, PAGE
+            got, self.main._failed, q.q, q.state, q.site, q.sort, offset, PAGE, q.device
         )
 
     # --- acciones

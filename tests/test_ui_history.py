@@ -206,3 +206,43 @@ def test_copy_url_uses_clipboard(app_: App) -> None:  # noqa: F811
     window.history.copy_url.emit("h0")
     assert QApplication.clipboard().text() == "https://fake.test/h0"
     assert link.view is window.history
+
+
+def test_pc_column_and_filter_only_when_main_pc(view: HistoryView) -> None:
+    from ui.views.history import _column
+
+    column = _column("device")
+    assert view.table.isColumnHidden(column) and not view.devices.isVisibleTo(view)
+    view.set_multi_pc(True)
+    assert not view.table.isColumnHidden(column) and view.devices.isVisibleTo(view)
+    view.show_page([download("Casa:a1", device="Casa")], 1, first=True)
+    assert [view.devices.itemText(i) for i in range(view.devices.count())] == [
+        strings.UI_HISTORY_ALL_PCS,
+        "Casa",
+    ]
+    view.devices.setCurrentIndex(1)
+    assert view.query().device == "Casa"
+    view.set_multi_pc(False)
+    assert view.query().device is None and view.table.isColumnHidden(column)
+
+
+def test_other_pc_rows_are_read_only(view: HistoryView) -> None:
+    remote = download(
+        "Casa:a1", state=JobState.COMPLETED, device="Casa", path=None, title="Ajeno"
+    )
+    view.show_page([remote], 1, first=True)
+    rect = view.table.visualRect(view.model.index(0, 0))
+    view._menu(QPoint(rect.center().x(), rect.center().y()))
+    state = {a.text(): a.isEnabled() for a in view.menu.actions()}
+    assert not state[strings.UI_MENU_PLAY] and not state[strings.UI_MENU_OPEN_FOLDER]
+    assert not state[strings.UI_MENU_DELETE_FILE]
+    assert state[strings.UI_MENU_COPY_URL] and state[strings.UI_MENU_REDOWNLOAD]
+    assert state[strings.UI_MENU_DELETE]  # solo la quita de esta vista
+    view.menu.close()
+    view.show_page(
+        [failed(ErrorCode.NETWORK, "Casa:f1").model_copy(update={"device": "Casa"})],
+        1,
+        first=True,
+    )
+    view.table.selectRow(0)
+    assert not view.errors.isVisibleTo(view)  # reintentar no existe para lo ajeno

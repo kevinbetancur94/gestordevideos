@@ -1120,3 +1120,14 @@ solo lo quita de esta vista, `ocultos.json`). Un fallo de la carpeta se registra
 afecta a la descarga; una línea rota no tumba la lectura (la prueba lo encontró: una línea
 JSON que no es objeto la hacía fallar). Sin migración de esquema.
 **Falta:** la ventana (campos en Ajustes, etiqueta y filtro «PC» en Historial).
+
+### Historial compartido, paso 2 (4/12/2026): ventana
+Ajustes → «Historial compartido»: nombre de este PC, carpeta sincronizada (elegir/quitar) y
+«Este es el PC principal». Historial: con `sync_main` y carpeta aparecen la columna y el
+filtro «PC» (`HistoryView.set_multi_pc`, reacciona a `settings_changed`); las filas de
+otro PC (`id` con «PC:id») son de solo lectura en la ventana: sin abrir carpeta,
+reproducir ni borrar archivo, sin acciones de reintento; «Eliminar» solo las quita de esa
+vista. En los demás PCs no aparece nada de esto. Pruebas: `test_sync_share.py`
+(núcleo y API con varios PCs sobre una carpeta común), `test_ui_history.py` y
+`test_ui_settings.py`. **Sin probar con carpetas sincronizadas reales** (Syncthing,
+OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las revisa Kev).

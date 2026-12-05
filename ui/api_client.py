@@ -190,6 +190,7 @@ class ApiClient(Transport):
         sort: str = "-created_at",
         offset: int = 0,
         limit: int = 100,
+        device: str | None = None,
     ) -> None:
         """Una página del historial."""
         params: dict[str, Any] = {
@@ -202,6 +203,8 @@ class ApiClient(Transport):
             params["state"] = state.value
         if site:
             params["site"] = site
+        if device:
+            params["device"] = device
         self._send("GET", "/history", _LIST, on_ok, on_error, params=params)
 
     def delete_history(

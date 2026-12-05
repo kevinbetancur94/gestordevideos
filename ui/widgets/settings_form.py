@@ -41,6 +41,7 @@ FLAGS = (
     ("clipboard_monitor", strings.UI_SET_CLIPBOARD),
     ("close_to_tray", strings.UI_SET_TRAY),
     ("cache_thumbnails", strings.UI_SET_CACHE),
+    ("sync_main", strings.UI_SET_SYNC_MAIN),
 )
 # (campo, texto, mínimo, máximo) de los números enteros y decimales
 INTS = (
@@ -67,6 +68,7 @@ class SettingsForm(QWidget):
     """Todos los campos editables, agrupados por secciones."""
 
     pick_folder = Signal()
+    pick_sync_folder = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -125,7 +127,36 @@ class SettingsForm(QWidget):
         for name in ("clipboard_monitor", "close_to_tray"):
             self._flag(advanced, name)
         self.choose.clicked.connect(self.pick_folder)
+        self._sync_block()
         self.cookies_slot = self._slot_after(strings.UI_SET_COOKIES)
+
+    def _sync_block(self) -> None:
+        """Historial compartido entre PCs: nombre, carpeta y si este es el principal."""
+        self.device = QLineEdit()
+        self.device.setPlaceholderText(strings.UI_SET_SYNC_DEVICE_HINT)
+        self.sync_dir = QLineEdit()
+        self.sync_dir.setReadOnly(True)
+        for edit in (self.device, self.sync_dir):
+            edit.setMaximumWidth(EDIT_W)
+        self.sync_pick = QPushButton(strings.UI_SET_DIR_PICK)
+        self.sync_clear = QPushButton(strings.UI_SET_SYNC_CLEAR)
+        for button in (self.sync_pick, self.sync_clear):
+            button.setProperty("role", "action")
+            button.setFixedSize(Metrics.XXL * 3, Metrics.COMMAND_H)
+        help_text = QLabel(strings.UI_SET_SYNC_HELP)
+        help_text.setWordWrap(True)
+        help_text.setProperty("role", "secondary")
+        block = self._block(strings.UI_SET_SYNC)
+        block.addRow("", help_text)
+        block.addRow(strings.UI_SET_SYNC_DEVICE, self.device)
+        folder = QHBoxLayout()
+        folder.addWidget(self.sync_dir, 1)
+        folder.addWidget(self.sync_pick)
+        folder.addWidget(self.sync_clear)
+        block.addRow(strings.UI_SET_SYNC_FOLDER, folder)
+        self._flag(block, "sync_main")
+        self.sync_pick.clicked.connect(self.pick_sync_folder)
+        self.sync_clear.clicked.connect(self.sync_dir.clear)
 
     def _preview(self, template: str) -> None:
         """Cómo quedaría un nombre con datos de ejemplo, o por qué no vale."""
@@ -215,6 +246,8 @@ class SettingsForm(QWidget):
         self._select(self.level, settings.discreet_level)
         self.rate.setValue((settings.rate_limit_bps or 0) / MB)
         self.proxy.setText(settings.proxy or "")
+        self.device.setText(settings.device_name)
+        self.sync_dir.setText(settings.sync_dir or "")
         for name, box in self.ints.items():
             box.setValue(getattr(settings, name))
         for name, spin in self.floats.items():
@@ -231,6 +264,8 @@ class SettingsForm(QWidget):
             "discreet_level": self.level.currentData(),
             "rate_limit_bps": int(self.rate.value() * MB) or None,
             "proxy": self.proxy.text().strip() or None,
+            "device_name": self.device.text().strip(),
+            "sync_dir": self.sync_dir.text().strip() or None,
         }
         values |= {name: box.value() for name, box in self.ints.items()}
         values |= {name: spin.value() for name, spin in self.floats.items()}

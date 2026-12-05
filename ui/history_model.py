@@ -30,6 +30,7 @@ COLUMNS = (
     ("size_bytes", strings.UI_HISTORY_COL_SIZE),
     ("duration_s", strings.UI_HISTORY_COL_DURATION),
     ("created_at", strings.UI_HISTORY_COL_DATE),
+    ("device", strings.UI_HISTORY_COL_PC),
     ("path", strings.UI_HISTORY_COL_PATH),
 )
 SORTABLE = {"title", "site", "size_bytes", "duration_s", "created_at"}

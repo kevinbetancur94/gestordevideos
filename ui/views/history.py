@@ -33,9 +33,10 @@ from ui.widgets.thumb_delegate import ThumbDelegate
 
 DEBOUNCE_MS = 300
 ROW_H = 48
-WIDTHS = (84, 300, 120, 100, 90, 80, 140)  # la ruta ocupa lo que sobra
+WIDTHS = (84, 300, 120, 100, 90, 80, 140, 110)  # la ruta ocupa lo que sobra
 STATES = (JobState.COMPLETED, JobState.FAILED, JobState.CANCELED)
 PLAYABLE_STATE = JobState.COMPLETED
+REMOTE_MARK = ":"  # el id de una descarga de otro PC lleva «PC:id»
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class Query:
     state: JobState | None = None
     site: str | None = None
     sort: str = "-created_at"
+    device: str | None = None
 
 
 class HistoryView(QWidget):
@@ -76,6 +78,10 @@ class HistoryView(QWidget):
         self.sites = QComboBox()
         self.sites.setAccessibleName(strings.UI_HISTORY_SITE_NAME)
         self.sites.addItem(strings.UI_HISTORY_ALL_SITES, None)
+        self.devices = QComboBox()
+        self.devices.setAccessibleName(strings.UI_HISTORY_PC_NAME)
+        self.devices.addItem(strings.UI_HISTORY_ALL_PCS, None)
+        self.devices.hide()  # solo en el PC principal con historial compartido
         self.count = QLabel()
         self.count.setProperty("role", "secondary")
         self.count.setFont(mono(Metrics.FONT_CAPTION))
@@ -133,6 +139,7 @@ class HistoryView(QWidget):
         tools.addWidget(self.search, 1)
         tools.addWidget(self.states)
         tools.addWidget(self.sites)
+        tools.addWidget(self.devices)
         tools.addWidget(self.count)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(Metrics.XL, Metrics.L, Metrics.XL, Metrics.L)
@@ -150,6 +157,8 @@ class HistoryView(QWidget):
         self.search.textChanged.connect(lambda _: self._timer.start())
         self.states.currentIndexChanged.connect(lambda _: self.query_changed.emit())
         self.sites.currentIndexChanged.connect(lambda _: self.query_changed.emit())
+        self.devices.currentIndexChanged.connect(lambda _: self.query_changed.emit())
+        self.table.setColumnHidden(_column("device"), True)
         header.sectionClicked.connect(self._sort_by)
         self.table.verticalScrollBar().valueChanged.connect(self._scrolled)
         self.table.selectionModel().selectionChanged.connect(self._selected)
@@ -160,7 +169,15 @@ class HistoryView(QWidget):
     def query(self) -> Query:
         wanted, site = self.states.currentData(), self.sites.currentData()
         state = JobState(wanted) if wanted else None  # Qt guarda el valor como str
-        return Query(self.search.text().strip(), state, site, self.sort)
+        device = self.devices.currentData()
+        return Query(self.search.text().strip(), state, site, self.sort, device)
+
+    def set_multi_pc(self, on: bool) -> None:
+        """Columna y filtro de PC: solo cuando este PC junta los historiales."""
+        self.table.setColumnHidden(_column("device"), not on)
+        self.devices.setVisible(on)
+        if not on and self.devices.currentIndex() != 0:
+            self.devices.setCurrentIndex(0)
 
     # --- datos
 
@@ -171,6 +188,7 @@ class HistoryView(QWidget):
         else:
             self.model.append(items, total)
         self._learn_sites(items)
+        self._learn_devices(items)
         self.refresh()
 
     def remove(self, id: str) -> None:
@@ -194,6 +212,13 @@ class HistoryView(QWidget):
             self.sites.blockSignals(True)  # añadir una opción no cambia la consulta
             self.sites.addItem(name, name)
             self.sites.blockSignals(False)
+
+    def _learn_devices(self, items: list[Download]) -> None:
+        known = {self.devices.itemText(i) for i in range(self.devices.count())}
+        for name in sorted({d.device for d in items if d.device} - known):
+            self.devices.blockSignals(True)
+            self.devices.addItem(name, name)
+            self.devices.blockSignals(False)
 
     # --- interacción
 
@@ -231,8 +256,9 @@ class HistoryView(QWidget):
         code = download.error.code if download.error else ErrorCode.UNKNOWN
         message = strings.UI_ERRORS[code] if failed else strings.UI_HISTORY_NO_ERROR
         self.detail_error.setText(message)
-        self.errors.setVisible(failed)
-        self.errors.set_code(code if failed else None)
+        local = REMOTE_MARK not in download.id
+        self.errors.setVisible(failed and local)
+        self.errors.set_code(code if failed and local else None)
 
     def _error_action(self, value: str) -> None:
         download = self.current()
@@ -246,7 +272,8 @@ class HistoryView(QWidget):
             return
         self.table.selectRow(index.row())
         menu = QMenu(self)
-        id, done = download.id, download.state is PLAYABLE_STATE
+        id = download.id
+        done = download.state is PLAYABLE_STATE and REMOTE_MARK not in id
         entries = [
             (strings.UI_MENU_OPEN_FOLDER, done, lambda: self.open_folder.emit(id)),
             (strings.UI_MENU_PLAY, done, lambda: self.play.emit(id)),

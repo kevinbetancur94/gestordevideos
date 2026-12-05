@@ -23,6 +23,7 @@ class SettingsController:
         view.import_cookies.connect(self.import_cookies)
         view.delete_domain.connect(self.delete_domain)
         view.pick_folder.connect(self.pick_folder)
+        view.form.pick_sync_folder.connect(self.pick_sync_folder)
         view.clear_thumbnails.connect(self.clear_thumbnails)
         view.update_ytdlp.connect(lambda: ytdlp_actions.update(main))
         view.restore_ytdlp.connect(lambda: ytdlp_actions.restore(main))
@@ -76,6 +77,11 @@ class SettingsController:
         chosen = self.dialogs.pick_folder(current)
         if chosen:
             self.view.form.directory.setText(chosen)
+
+    def pick_sync_folder(self) -> None:
+        chosen = self.dialogs.pick_folder(self.view.form.sync_dir.text())
+        if chosen:
+            self.view.form.sync_dir.setText(chosen)
 
     def import_cookies(self) -> None:
         content = self.dialogs.pick_cookies()

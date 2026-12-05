@@ -146,3 +146,23 @@ def test_ytdlp_buttons_call_the_api_and_report(app_: App, qtbot: QtBot) -> None:
         timeout=5000,
     )
     assert link is not None
+
+
+def test_shared_history_fields_roundtrip(view: SettingsView) -> None:
+    custom = BASE.model_copy(
+        update={
+            "device_name": "Portátil",
+            "sync_dir": "/nube/historial",
+            "sync_main": True,
+        }
+    )
+    view.fill(custom)
+    assert view.form.device.text() == "Portátil"
+    assert view.form.sync_dir.text() == "/nube/historial"
+    assert view.form.flags["sync_main"].isChecked()
+    assert view.form.collect(BASE) == custom
+    view.form.sync_clear.click()
+    collected = view.form.collect(custom)
+    assert collected.sync_dir is None
+    view.fill(BASE)
+    assert view.form.collect(BASE).sync_dir is None and not view.form.sync_dir.text()
