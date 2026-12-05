@@ -122,3 +122,27 @@ def test_template_preview(qapp: QApplication, qtbot: QtBot) -> None:
     assert form.preview.text().startswith(strings.UI_SET_TEMPLATE_BAD.split("{")[0])
     form.template.setText("../{titulo}")
     assert form.preview.text().startswith(strings.UI_SET_TEMPLATE_BAD.split("{")[0])
+
+
+def test_ytdlp_buttons_call_the_api_and_report(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, _ = app_
+    link = SettingsController(window.settings, controller)
+    view = window.settings
+    window.sidebar.select(3)
+    view.update_button.click()
+    qtbot.waitUntil(
+        lambda: any(
+            strings.UI_TOAST_YTDLP_UPDATED.format(after="2026.12.01") == t.label.text()
+            for t in window.toasts.shown
+        ),
+        timeout=5000,
+    )
+    view.restore_button.click()
+    qtbot.waitUntil(
+        lambda: any(
+            strings.UI_TOAST_YTDLP_RESTORED.format(after="2026.11.23") == t.label.text()
+            for t in window.toasts.shown
+        ),
+        timeout=5000,
+    )
+    assert link is not None

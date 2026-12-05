@@ -29,6 +29,7 @@ from core.api_schema import (
     Health,
     RetryChanges,
     Settings,
+    ToolUpdate,
 )
 from core.contracts import EngineError, ErrorCode, JobState, MediaInfo
 
@@ -91,6 +92,14 @@ def _routes(backend: Backend) -> APIRouter:
     @api.post("/downloads/{id}/stop")
     def stop(id: str) -> Download:
         return backend.stop(id)
+
+    @api.post("/tools/ytdlp/update")
+    def update_ytdlp() -> ToolUpdate:
+        return backend.update_ytdlp()
+
+    @api.post("/tools/ytdlp/restore")
+    def restore_ytdlp() -> ToolUpdate:
+        return backend.restore_ytdlp()
 
     @api.get("/downloads/{id}/log", response_class=PlainTextResponse)
     def log(id: str) -> str:

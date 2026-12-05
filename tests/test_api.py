@@ -27,6 +27,7 @@ from core.api_schema import (
     Health,
     ProgressEvent,
     Settings,
+    ToolUpdate,
 )
 from core.contracts import ErrorCode, JobState, MediaInfo, Progress
 from tools.fake_backend import FakeBackend
@@ -112,6 +113,9 @@ def test_every_response_matches_the_contract(client: TestClient) -> None:
     assert listed(client).total == len(SCRIPTS)
     DownloadList.model_validate(get("/history?sort=title&q=clip"))
     Settings.model_validate(get("/settings"))
+    for verb in ("update", "restore"):
+        done = client.post(f"{V1}/tools/ytdlp/{verb}")
+        assert ToolUpdate.model_validate(done.json()).changed
     TypeAdapter(list[CookieDomain]).validate_python(get("/cookies"))
     found = TypeAdapter(list[Candidate]).validate_python(get("/candidates"))
     assert {c.status for c in found} == {

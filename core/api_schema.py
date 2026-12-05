@@ -86,6 +86,14 @@ class DownloadList(Model):
     total: int
 
 
+class ToolUpdate(Model):
+    """Resultado de actualizar o restaurar una herramienta (yt-dlp)."""
+
+    before: str | None
+    after: str
+    changed: bool
+
+
 class RetryChanges(Model):
     """Lo que se puede corregir al reintentar una descarga fallida."""
 

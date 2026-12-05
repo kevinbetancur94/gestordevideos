@@ -116,6 +116,8 @@ Prefijo `/api/v1`. Los errores devuelven `ApiError`.
 | POST `/downloads/{id}/retry` | | `Download` |
 | POST `/downloads/{id}/dismiss` | | `Download` |
 | POST `/downloads/{id}/stop` (directo: cerrar y remuxar) | | `Download` |
+| POST `/tools/ytdlp/update` (aprobado 4/12/2026) | | `ToolUpdate` |
+| POST `/tools/ytdlp/restore` | | `ToolUpdate` |
 | GET `/downloads/{id}/log` | | texto redactado |
 | GET `/history?q&state&site&sort&offset&limit` | | `DownloadList` |
 | DELETE `/history/{id}?delete_file=false` | | 204 |
@@ -1064,3 +1066,12 @@ ve las tres herramientas). Artefactos de 30 días: `descargador-Windows` (374 MB
 `descargador-Linux` (427 MB) en Actions → ejecución → Artifacts.
 **Lo que la CI no cubre:** el navegador integrado dentro del paquete, tray y
 notificaciones en el Windows real, y una instalación limpia en otro PC (lo prueba Kev).
+
+### Endpoints de yt-dlp (4/12/2026, aprobados por Kev)
+Contrato ampliado (solo adición): `ToolUpdate{before, after, changed}`, `POST
+/api/v1/tools/ytdlp/update` y `/restore` (`docs/openapi.json` regenerado). La API real
+rechaza con 409 si hay descargas en curso o en cola (en Windows no se puede reemplazar un
+ejecutable en uso) y mapea `UpdateError` a 409 con el mensaje; tras actualizar refresca
+la versión que muestra `/health`. UI: botones «Actualizar yt-dlp» y «Volver a la versión
+anterior» en Ajustes, y la acción «Actualizar yt-dlp» de un error `extractor_outdated`
+actualiza y, si cambió, reintenta esa descarga (`ui/ytdlp_actions.py`).

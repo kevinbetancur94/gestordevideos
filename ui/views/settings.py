@@ -43,6 +43,8 @@ class SettingsView(QWidget):
     delete_domain = Signal(str)
     pick_folder = Signal()
     clear_thumbnails = Signal()
+    update_ytdlp = Signal()
+    restore_ytdlp = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -68,8 +70,17 @@ class SettingsView(QWidget):
         self.legal.setProperty("role", "secondary")
         self.clear_button = _button(strings.UI_SET_CLEAR_THUMBS)
         self.clear_button.setMinimumWidth(2 * BUTTON_W)
+        self.update_button = _button(strings.UI_SET_UPDATE_YTDLP)
+        self.update_button.setMinimumWidth(2 * BUTTON_W)
+        self.restore_button = _button(strings.UI_SET_RESTORE_YTDLP)
+        self.restore_button.setMinimumWidth(2 * BUTTON_W)
         self.form.append(
-            strings.UI_SET_ABOUT, self.about, self.legal, self.clear_button
+            strings.UI_SET_ABOUT,
+            self.about,
+            self.legal,
+            self.update_button,
+            self.restore_button,
+            self.clear_button,
         )
 
         body = QWidget()
@@ -103,6 +114,8 @@ class SettingsView(QWidget):
         self.delete_button.clicked.connect(self._delete)
         self.form.pick_folder.connect(self.pick_folder)
         self.clear_button.clicked.connect(self.clear_thumbnails)
+        self.update_button.clicked.connect(self.update_ytdlp)
+        self.restore_button.clicked.connect(self.restore_ytdlp)
         self.domains.currentRowChanged.connect(
             lambda row: self.delete_button.setEnabled(row >= 0)
         )

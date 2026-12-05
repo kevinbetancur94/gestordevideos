@@ -142,3 +142,64 @@ def test_retry_rejects_relative_folder(client: TestClient) -> None:
     wait(lambda: state(client, job).state == "failed")
     response = client.post(f"{V1}/downloads/{job}/retry", json={"directory": "x/y"})
     assert response.status_code == 422
+
+
+def fake_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, version: str) -> Path:
+    binary = tmp_path / "yt-dlp"
+    binary.write_text(f"#!/bin/sh\necho {version}\n")
+    binary.chmod(0o755)
+    monkeypatch.setattr("api.real.default_binary", lambda: binary)
+    return binary
+
+
+def test_ytdlp_update_and_restore_endpoints(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from core.updater import ytdlp
+
+    binary = fake_binary(monkeypatch, tmp_path, "2099.01.01")
+    monkeypatch.setattr(
+        ytdlp,
+        "update",
+        lambda path: ytdlp.UpdateResult("2000.01.01", "2099.01.01", True),
+    )
+    done = client.post(f"{V1}/tools/ytdlp/update")
+    assert done.status_code == 200, done.text
+    assert done.json()["after"] == "2099.01.01" and done.json()["changed"] is True
+    assert client.get(f"{V1}/health").json()["ytdlp_version"] == "2099.01.01"
+    monkeypatch.setattr(
+        ytdlp,
+        "update",
+        lambda path: ytdlp.UpdateResult("2099.01.01", "2099.01.01", False),
+    )
+    assert client.post(f"{V1}/tools/ytdlp/update").json()["changed"] is False
+    assert client.post(f"{V1}/tools/ytdlp/restore").status_code == 409  # sin .bak
+    ytdlp.backup_of(binary).write_text("#!/bin/sh\necho 2000.01.01\n")
+    ytdlp.backup_of(binary).chmod(0o755)
+    back = client.post(f"{V1}/tools/ytdlp/restore")
+    assert back.status_code == 200 and back.json()["after"] == "2000.01.01"
+
+
+def test_ytdlp_update_failure_is_a_clear_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from core.updater import ytdlp
+
+    fake_binary(monkeypatch, tmp_path, "2000.01.01")
+
+    def boom(path: Path) -> ytdlp.UpdateResult:
+        raise ytdlp.UpdateError("el checksum del binario descargado no coincide")
+
+    monkeypatch.setattr(ytdlp, "update", boom)
+    failed = client.post(f"{V1}/tools/ytdlp/update")
+    assert failed.status_code == 409
+    assert "checksum" in ApiError.model_validate(failed.json()).detail
+
+
+def test_ytdlp_update_waits_for_the_queue(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    fake_binary(monkeypatch, tmp_path, "2000.01.01")
+    add(client, "https://example.test/video")
+    busy = client.post(f"{V1}/tools/ytdlp/update")
+    assert busy.status_code == 409 and "descargas" in busy.json()["detail"]

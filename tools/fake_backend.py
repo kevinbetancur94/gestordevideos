@@ -16,6 +16,7 @@ from core.api_schema import (
     Health,
     RemovedEvent,
     RetryChanges,
+    ToolUpdate,
 )
 from core.contracts import (
     DownloadSpec,
@@ -110,6 +111,12 @@ class FakeBackend(Simulation, FakeConfig):
             js_runtime="deno 2.0",
             free_bytes=184_000_000_000,
         )
+
+    def update_ytdlp(self) -> ToolUpdate:
+        return ToolUpdate(before="2026.11.23", after="2026.12.01", changed=True)
+
+    def restore_ytdlp(self) -> ToolUpdate:
+        return ToolUpdate(before="2026.12.01", after="2026.11.23", changed=True)
 
     def analyze(self, url: str, context: RequestContext) -> MediaInfo:
         if not url.startswith(("http://", "https://")):

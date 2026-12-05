@@ -21,6 +21,7 @@ from core.api_schema import (
     RemovedEvent,
     RetryChanges,
     Settings,
+    ToolUpdate,
 )
 from core.auth.cookies import CookieJar
 from core.auth.secrets import SecretStore
@@ -48,6 +49,7 @@ from core.storage.joblog import JobLog
 from core.storage.observed import ObservedDatabase
 from core.storage.paths import Paths, try_lock
 from core.tools import locate, seed_ytdlp
+from core.updater import ytdlp as updater
 from core.versions import tool_version
 
 ACTIVE = (JobState.RESOLVING, JobState.DOWNLOADING, JobState.PROCESSING)
@@ -179,6 +181,33 @@ class RealBackend(ConfigEndpoints):
             free_bytes=shutil.disk_usage(existing).free,
             **self._versions,
         )
+
+    def update_ytdlp(self) -> ToolUpdate:
+        """Última versión verificada de yt-dlp; con descargas en curso no se toca."""
+        return self._swap_ytdlp(lambda binary: updater.update(binary), restoring=False)
+
+    def restore_ytdlp(self) -> ToolUpdate:
+        """Vuelve a la versión anterior guardada."""
+        return self._swap_ytdlp(updater.restore, restoring=True)
+
+    def _swap_ytdlp(
+        self, action: Callable[[Path], object], restoring: bool
+    ) -> ToolUpdate:
+        if not self.queue.idle():
+            raise ApiProblem(
+                409, "hay descargas en curso o en cola; espera a que terminen",
+                ErrorCode.NETWORK,
+            )  # fmt: skip
+        binary = default_binary()
+        before = self._versions.get("ytdlp_version")
+        try:
+            outcome = action(binary)
+        except updater.UpdateError as error:
+            raise ApiProblem(409, str(error), ErrorCode.NETWORK) from None
+        after = tool_version(str(binary), "--version") or ""
+        self._versions["ytdlp_version"] = after or None
+        changed = True if restoring else bool(getattr(outcome, "changed", True))
+        return ToolUpdate(before=before, after=after, changed=changed)
 
     def analyze(self, url: str, context: RequestContext) -> MediaInfo:
         """Análisis previo con el proxy general si no se indica otro."""

@@ -19,6 +19,7 @@ from core.api_schema import (
     Health,
     RetryChanges,
     Settings,
+    ToolUpdate,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
 from ui.api_http import (
@@ -49,6 +50,7 @@ _SETTINGS = _adapter(Settings)
 _COOKIES = _adapter(list[CookieDomain])
 _CANDIDATES = _adapter(list[Candidate])
 _CANDIDATE = _adapter(Candidate)
+_TOOL = _adapter(ToolUpdate)
 
 
 class ApiClient(Transport):
@@ -63,6 +65,15 @@ class ApiClient(Transport):
     def health(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
         """`Health`."""
         self._send("GET", "/health", _HEALTH, on_ok, on_error)
+
+    def update_ytdlp(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`ToolUpdate`: baja, verifica y prueba el yt-dlp nuevo (tarda)."""
+        self._send("POST", "/tools/ytdlp/update", _TOOL, on_ok, on_error,
+                   timeout=SLOW_TIMEOUT_S * 3)  # fmt: skip
+
+    def restore_ytdlp(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`ToolUpdate`: vuelve al yt-dlp anterior."""
+        self._send("POST", "/tools/ytdlp/restore", _TOOL, on_ok, on_error)
 
     def analyze(
         self,
