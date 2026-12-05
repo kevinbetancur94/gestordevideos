@@ -1139,3 +1139,8 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 - Atajos del historial: `core/suggest/tips.py` (falló, se canceló, o completada pero sin archivo en disco). Solo descargas de este PC.
 - UI: sidebar con 5 entradas (Sugerencias = índice 3, Ajustes pasa a 4; Ctrl+4 / Ctrl+5), `ui/views/suggestions.py`, `ui/suggestions_controller.py`.
 - Sin probar con YouTube real desde el entorno de desarrollo (sin red a YouTube): solo con yt-dlp simulado.
+
+## Limpiar historial
+
+- Contrato nuevo: `DELETE /history?state=` → `ClearResult{removed}`. Sin `state` quita completadas, fallidas y canceladas; solo acepta esos tres estados (422 si no). Nunca borra archivos ni toca lo activo o en cola. Solo entradas de este PC (las de otros PCs se quitan una a una con «Eliminar»).
+- UI: botones «Borrar fallidas» y «Borrar historial» en la barra de Historial, con confirmación.

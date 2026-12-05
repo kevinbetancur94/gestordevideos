@@ -246,3 +246,30 @@ def test_other_pc_rows_are_read_only(view: HistoryView) -> None:
     )
     view.table.selectRow(0)
     assert not view.errors.isVisibleTo(view)  # reintentar no existe para lo ajeno
+
+
+def test_clear_buttons_ask_and_remove_failed_then_all(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, dialogs = app_
+    history = window.history
+    HistoryController(history, controller)
+    window.sidebar.select(2)
+    qtbot.waitUntil(lambda: history.model.rowCount() > 3, timeout=5000)
+
+    def failed() -> int:
+        return sum(1 for d in history.model.items if d.state is JobState.FAILED)
+
+    assert failed() > 0
+    dialogs.delete_answer = False
+    history.clear_failed.click()
+    assert dialogs.cleared_asked == [True] and failed() > 0  # dijo que no
+    dialogs.delete_answer = True
+    history.clear_failed.click()
+    qtbot.waitUntil(lambda: failed() == 0, timeout=5000)
+    assert history.model.rowCount() > 0  # lo completado sigue
+    history.clear_all.click()
+    assert dialogs.cleared_asked[-1] is False
+    terminal = (JobState.COMPLETED, JobState.FAILED, JobState.CANCELED)
+    qtbot.waitUntil(
+        lambda: all(d.state not in terminal for d in history.model.items),
+        timeout=5000,
+    )  # lo que sigue en marcha o en cola no se quita

@@ -9,6 +9,7 @@ from api import APP_VERSION
 from api.backend import ApiProblem, sort_and_page
 from api.events import EventHub
 from core.api_schema import (
+    ClearResult,
     CreateResult,
     Download,
     DownloadEvent,
@@ -246,6 +247,20 @@ class FakeBackend(Simulation, FakeConfig):
                 raise ApiProblem(409, "la descarga está en marcha")
             del self.jobs[job_id]
         self.events.publish(RemovedEvent(id=job_id))
+
+    def clear_history(self, state: JobState | None) -> ClearResult:
+        done = {JobState.COMPLETED, JobState.FAILED, JobState.CANCELED}
+        with self._lock:
+            ids = [
+                id
+                for id, job in self.jobs.items()
+                if job.download.state in done and state in (None, job.download.state)
+            ]
+            for id in ids:
+                del self.jobs[id]
+        for id in ids:
+            self.events.publish(RemovedEvent(id=id))
+        return ClearResult(removed=len(ids))
 
     def download_candidate(self, candidate_id: str) -> Download:
         candidate = self.found[candidate_id]

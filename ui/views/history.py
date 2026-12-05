@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QPushButton,
     QTableView,
     QVBoxLayout,
     QWidget,
@@ -61,6 +62,7 @@ class HistoryView(QWidget):
     redownload = Signal(str)
     copy_url = Signal(str)
     delete = Signal(str, bool)  # id y si se borra también el archivo
+    clear = Signal(bool)  # True: solo fallidas; False: todo el historial
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -82,6 +84,13 @@ class HistoryView(QWidget):
         self.devices.setAccessibleName(strings.UI_HISTORY_PC_NAME)
         self.devices.addItem(strings.UI_HISTORY_ALL_PCS, None)
         self.devices.hide()  # solo en el PC principal con historial compartido
+        self.clear_failed = QPushButton(strings.UI_HISTORY_CLEAR_FAILED)
+        self.clear_all = QPushButton(strings.UI_HISTORY_CLEAR_ALL)
+        for button in (self.clear_failed, self.clear_all):
+            button.setProperty("role", "action")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_failed.clicked.connect(lambda: self.clear.emit(True))
+        self.clear_all.clicked.connect(lambda: self.clear.emit(False))
         self.count = QLabel()
         self.count.setProperty("role", "secondary")
         self.count.setFont(mono(Metrics.FONT_CAPTION))
@@ -141,6 +150,8 @@ class HistoryView(QWidget):
         tools.addWidget(self.sites)
         tools.addWidget(self.devices)
         tools.addWidget(self.count)
+        tools.addWidget(self.clear_failed)
+        tools.addWidget(self.clear_all)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(Metrics.XL, Metrics.L, Metrics.XL, Metrics.L)
         layout.setSpacing(Metrics.M)

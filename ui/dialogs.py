@@ -41,6 +41,19 @@ class Dialogs:
         box.exec()
         return box.clickedButton() is yes
 
+    def confirm_clear(self, failed_only: bool) -> bool:
+        box = QMessageBox(self.parent)
+        box.setWindowTitle(strings.UI_DELETE_TITLE)
+        ask = strings.UI_CLEAR_FAILED_ASK if failed_only else strings.UI_CLEAR_ALL_ASK
+        box.setText(ask)
+        box.setInformativeText(strings.UI_CLEAR_NOTE)
+        yes = box.addButton(strings.UI_DELETE_YES, QMessageBox.ButtonRole.YesRole)
+        no = box.addButton(strings.UI_CONFIRM_NO, QMessageBox.ButtonRole.NoRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        box.exec()
+        return box.clickedButton() is yes
+
     def pick_folder(self, current: str) -> str | None:
         name = QFileDialog.getExistingDirectory(
             self.parent, strings.UI_PICK_FOLDER, current

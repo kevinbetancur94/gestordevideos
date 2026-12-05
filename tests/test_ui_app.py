@@ -41,10 +41,15 @@ class Answers(Dialogs):
         self.folder: str | None = None
         self.cookies_text: str | None = None
         self.deleted_asked: list[bool] = []
+        self.cleared_asked: list[bool] = []
 
     def confirm_cancel(self, title: str) -> bool:
         self.asked.append(title)
         return self.yes
+
+    def confirm_clear(self, failed_only: bool) -> bool:
+        self.cleared_asked.append(failed_only)
+        return self.delete_answer
 
     def confirm_delete(self, title: str, with_file: bool) -> bool:
         self.deleted_asked.append(with_file)

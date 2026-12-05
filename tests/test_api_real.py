@@ -13,7 +13,7 @@ from test_queue import FakeEngine, clip  # noqa: F401  (clip es un fixture)
 from api.real import RealBackend
 from api.server import create_app
 from core.api_schema import ApiError, CreateResult, Download, DownloadList, Health
-from core.contracts import DownloadSpec
+from core.contracts import DownloadSpec, JobState
 from core.storage import config
 from core.storage.database import Database
 from core.storage.paths import Paths, try_lock
@@ -203,3 +203,19 @@ def test_ytdlp_update_waits_for_the_queue(
     add(client, "https://example.test/video")
     busy = client.post(f"{V1}/tools/ytdlp/update")
     assert busy.status_code == 409 and "descargas" in busy.json()["detail"]
+
+
+def test_clear_history_removes_finished_entries_but_not_files(
+    client: TestClient,
+) -> None:
+    job = add(client, "https://example.com/limpiar").created[0].id
+    wait(lambda: state(client, job).state is JobState.COMPLETED)
+    path = Path(state(client, job).path or "")
+    assert path.exists()
+    assert client.delete(f"{V1}/history?state=queued").status_code == 422
+    other = client.delete(f"{V1}/history", params={"state": "failed"})
+    assert other.json() == {"removed": 0} and state(client, job)
+    done = client.delete(f"{V1}/history")
+    assert done.status_code == 200 and done.json() == {"removed": 1}
+    assert client.get(f"{V1}/history").json()["total"] == 0
+    assert path.exists()  # el archivo descargado se conserva

@@ -13,6 +13,7 @@ from api.real_config import ConfigEndpoints
 from api.real_suggest import SuggestEndpoints
 from api.records import to_download
 from core.api_schema import (
+    ClearResult,
     CreateResult,
     Download,
     DownloadEvent,
@@ -387,6 +388,20 @@ class RealBackend(ConfigEndpoints, SuggestEndpoints):
             )
         self.worker.note(job_id, "terminar grabación: pedido por el usuario")
         return self._get(job_id)
+
+    def clear_history(self, state: JobState | None) -> ClearResult:
+        """Quita las entradas terminadas (de un estado o todas); nunca los archivos
+        ni lo que está en marcha. Solo las de este PC."""
+        done = {JobState.COMPLETED, JobState.FAILED, JobState.CANCELED}
+        if state is not None and state not in done:
+            raise ApiProblem(422, "solo se limpian descargas terminadas")
+        wanted = {state} if state else done
+        removed = 0
+        for job in self.db.search(limit=-1)[0]:
+            if job.state in wanted and not self.queue.is_running(job.id):
+                self.delete_history(job.id, False)
+                removed += 1
+        return ClearResult(removed=removed)
 
     def delete_history(self, job_id: str, delete_file: bool) -> None:
         """Nunca con la descarga en marcha."""

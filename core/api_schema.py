@@ -88,6 +88,12 @@ class DownloadList(Model):
     total: int
 
 
+class ClearResult(Model):
+    """Entradas quitadas del historial en una limpieza (los archivos no se tocan)."""
+
+    removed: int
+
+
 class SuggestionKind(StrEnum):
     """Origen de una sugerencia."""
 

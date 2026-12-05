@@ -4,13 +4,14 @@ from PySide6.QtGui import QGuiApplication
 
 import strings
 from core.api_schema import (
+    ClearResult,
     CreateResult,
     Download,
     DownloadList,
     RemovedEvent,
     Settings,
 )
-from core.contracts import DownloadSpec, DuplicatePolicy
+from core.contracts import DownloadSpec, DuplicatePolicy, JobState
 from ui.controller import Controller
 from ui.views.history import HistoryView
 from ui.widgets.error_actions import Action
@@ -36,6 +37,7 @@ class HistoryController:
         view.redownload.connect(self._redownload)
         view.copy_url.connect(self._copy)
         view.delete.connect(self._delete)
+        view.clear.connect(self._clear)
         main.events.connected.connect(self.load)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
@@ -123,6 +125,22 @@ class HistoryController:
         if download:
             QGuiApplication.clipboard().setText(download.url)
             self.main.window.toasts.show(strings.UI_TOAST_URL_COPIED)
+
+    def _clear(self, failed_only: bool) -> None:
+        if not self.dialogs.confirm_clear(failed_only):
+            return
+        state = JobState.FAILED if failed_only else None
+
+        def done(result: ClearResult) -> None:
+            self.load()  # las filas quitadas llegan también como eventos
+            message = (
+                strings.UI_TOAST_CLEARED.format(count=result.removed)
+                if result.removed
+                else strings.UI_TOAST_CLEARED_NONE
+            )
+            self.main.window.toasts.show(message)
+
+        self.client.clear_history(done, self.main._failed, state=state)
 
     def _delete(self, id: str, with_file: bool) -> None:
         download = self._find(id)

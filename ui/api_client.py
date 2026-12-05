@@ -12,6 +12,7 @@ from pydantic import TypeAdapter
 from core.api_schema import (
     Candidate,
     CandidateIn,
+    ClearResult,
     CookieDomain,
     CreateResult,
     Download,
@@ -52,6 +53,7 @@ _COOKIES = _adapter(list[CookieDomain])
 _CANDIDATES = _adapter(list[Candidate])
 _CANDIDATE = _adapter(Candidate)
 _TOOL = _adapter(ToolUpdate)
+_CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
 
 
@@ -223,6 +225,16 @@ class ApiClient(Transport):
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
         )
+
+    def clear_history(
+        self,
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+        state: JobState | None = None,
+    ) -> None:
+        """`ClearResult`: quita las entradas terminadas (de un estado o todas)."""
+        params = {"state": state.value} if state else None
+        self._send("DELETE", "/history", _CLEARED, on_ok, on_error, params=params)
 
     def delete_history(
         self,

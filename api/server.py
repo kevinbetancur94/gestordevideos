@@ -20,6 +20,7 @@ from core.api_schema import (
     ApiError,
     Candidate,
     CandidateIn,
+    ClearResult,
     CookieDomain,
     CookieImport,
     CreateDownloads,
@@ -121,6 +122,10 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/suggestions")
     def suggestions(refresh: bool = False) -> SuggestionList:
         return backend.suggestions(refresh)
+
+    @api.delete("/history")
+    def clear_history(state: JobState | None = None) -> ClearResult:
+        return backend.clear_history(state)
 
     @api.delete("/history/{id}", status_code=204)
     def delete_history(id: str, delete_file: bool = False) -> None:
