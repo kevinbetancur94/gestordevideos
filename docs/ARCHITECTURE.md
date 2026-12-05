@@ -1075,3 +1075,35 @@ ejecutable en uso) y mapea `UpdateError` a 409 con el mensaje; tras actualizar r
 la versión que muestra `/health`. UI: botones «Actualizar yt-dlp» y «Volver a la versión
 anterior» en Ajustes, y la acción «Actualizar yt-dlp» de un error `extractor_outdated`
 actualiza y, si cambió, reintenta esa descarga (`ui/ytdlp_actions.py`).
+
+## Propuesta (4/12/2026, PENDIENTE de aprobación): historial compartido entre PCs
+
+Objetivo de Kev: instalar la app en otros PCs y ver sus descargas en un historial
+principal. Solo se comparten **metadatos**; los archivos se quedan en cada PC.
+
+**Diseño (opción A: carpeta sincronizada, sin servidor ni red):**
+- Cada instalación escribe **solo su propio archivo** `historial-<PC>.jsonl` en una
+  carpeta que Kev ya sincroniza (Syncthing, OneDrive, Drive…). Un solo escritor por
+  archivo → sin conflictos. Se añade una línea al llegar una descarga a un estado final
+  (completada, fallida, cancelada) y una línea-lápida `{"id":…,"deleted":true}` al
+  borrarla del historial.
+- Línea: `id, url (sin token ni query sensibles, con `redact`), title, site, state,
+  quality, size_bytes, duration_s, created_at, finished_at, device, file` (nombre del
+  archivo, no la ruta). Nunca cabeceras, cookies, rutas completas ni registros.
+- Al consultar el historial, la API lee los `historial-*.jsonl` de las demás PCs (con
+  caché por fecha de modificación), se queda con la última línea por `id`, ignora
+  lápidas y los archivos "conflicted copy" que repitan un `id`, y los mezcla en memoria:
+  **la base local no cambia** (sin migración de esquema).
+- Lo remoto es de solo lectura: se puede copiar la URL, «Volver a descargar» (se encola
+  aquí) y ocultar de la vista; abrir carpeta o reproducir no aplican.
+
+**Cambios al contrato (solo adiciones):**
+- `Settings.device_name: str` (por omisión el nombre del equipo) y
+  `Settings.sync_dir: str | None` (vacío = función apagada).
+- `Download.device: str | None` (`None` = esta PC).
+- `GET /history?device=` (opcional) para filtrar por PC.
+- UI: columna/etiqueta «PC» y filtro en Historial; dos campos en Ajustes.
+
+**Límites a aceptar:** el historial remoto aparece cuando la carpeta termina de
+sincronizar; no se controlan descargas de otra PC; las descargas en curso de otra PC no
+se ven hasta que terminan.
