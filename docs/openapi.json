@@ -267,6 +267,17 @@
             "title": "Created At",
             "type": "string"
           },
+          "device": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device"
+          },
           "dismissed": {
             "title": "Dismissed",
             "type": "boolean"
@@ -1079,6 +1090,11 @@
             "title": "Close To Tray",
             "type": "boolean"
           },
+          "device_name": {
+            "default": "",
+            "title": "Device Name",
+            "type": "string"
+          },
           "discreet_level": {
             "default": "mosaico",
             "enum": [
@@ -1186,6 +1202,22 @@
             "minimum": 1.0,
             "title": "Segment Retries",
             "type": "integer"
+          },
+          "sync_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync Dir"
+          },
+          "sync_main": {
+            "default": false,
+            "title": "Sync Main",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3026,6 +3058,22 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "device",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Device"
             }
           }
         ],

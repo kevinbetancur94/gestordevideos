@@ -163,6 +163,7 @@ class FakeBackend(Simulation, FakeConfig):
         sort: str,
         offset: int,
         limit: int,
+        device: str | None = None,
     ) -> DownloadList:
         needle = text.casefold()
         items = [

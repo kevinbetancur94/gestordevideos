@@ -48,6 +48,7 @@ from core.storage.database import Database, JobRecord
 from core.storage.joblog import JobLog
 from core.storage.observed import ObservedDatabase
 from core.storage.paths import Paths, try_lock
+from core.sync import share
 from core.tools import locate, seed_ytdlp
 from core.updater import ytdlp as updater
 from core.versions import tool_version
@@ -93,6 +94,9 @@ class RealBackend(ConfigEndpoints):
             raise RuntimeError("la cola ya la usa otro proceso")
         self._release = release
         self.jar = CookieJar(self.paths.cookies)
+        self._writer: share.ShareWriter | None = None
+        self._readers: dict[tuple[Path, str], share.ShareReader] = {}
+        self.hidden = share.Hidden(self.paths.base / "ocultos.json")
         self.db: Database = ObservedDatabase(
             self.paths.database, self._changed, self._removed
         )
@@ -152,11 +156,28 @@ class RealBackend(ConfigEndpoints):
     def _changed(self, job: JobRecord) -> None:
         if job.state not in ACTIVE:
             self._progress.pop(job.id, None)
-        self.events.publish(DownloadEvent(download=self._view(job)))
+        view = self._view(job)
+        self._share(lambda writer: writer.record(view))
+        self.events.publish(DownloadEvent(download=view))
 
     def _removed(self, job_id: str) -> None:
         self._progress.pop(job_id, None)
+        self._share(lambda writer: writer.forget(job_id))
         self.events.publish(RemovedEvent(id=job_id))
+
+    def _share(self, action: Callable[[share.ShareWriter], object]) -> None:
+        """Historial compartido: si la carpeta falla no se afecta a la descarga."""
+        settings = self.worker.settings
+        if not settings.sync_dir:
+            return
+        folder, name = Path(settings.sync_dir), share.device_name(settings.device_name)
+        writer = self._writer
+        if writer is None or (writer.folder, writer.device) != (folder, name):
+            writer = self._writer = share.ShareWriter(folder, name)
+        try:
+            action(writer)
+        except OSError as error:
+            logging.getLogger(__name__).warning("historial compartido: %s", error)
 
     def _view(self, job: JobRecord) -> Download:
         return to_download(job, self._progress.get(job.id))
@@ -238,9 +259,49 @@ class RealBackend(ConfigEndpoints):
         sort: str,
         offset: int,
         limit: int,
+        device: str | None = None,
     ) -> DownloadList:
-        """Archivo completo."""
-        return sort_and_page(self._all(text, state, site), sort, offset, limit)
+        """Archivo completo; en el PC principal, también el de los demás PCs."""
+        items = self._all(text, state, site)
+        settings = self.worker.settings
+        if settings.sync_main and settings.sync_dir:
+            items = self._with_other_pcs(items, text, state, site, device)
+        return sort_and_page(items, sort, offset, limit)
+
+    def _with_other_pcs(
+        self,
+        local: list[Download],
+        text: str,
+        state: JobState | None,
+        site: str | None,
+        device: str | None,
+    ) -> list[Download]:
+        settings = self.worker.settings
+        own = share.device_name(settings.device_name)
+        mine = [d.model_copy(update={"device": own}) for d in local]
+        reader = share.ShareReader(Path(settings.sync_dir or ""), own)
+        hidden = self.hidden.ids()
+        needle = text.casefold()
+
+        def wanted(d: Download) -> bool:
+            haystack = f"{d.title or ''} {d.url} {d.site or ''}".casefold()
+            return (
+                d.id not in hidden
+                and (state is None or d.state is state)
+                and (site is None or d.site == site)
+                and needle in haystack
+            )
+
+        others = [d for d in self._other_pcs(reader) if wanted(d)]
+        merged = [*mine, *others]
+        return [d for d in merged if device is None or d.device == device]
+
+    def _other_pcs(self, reader: share.ShareReader) -> list[Download]:
+        key = (reader.folder, reader.own)
+        cached = self._readers.get(key)
+        if cached is None:
+            cached = self._readers[key] = reader
+        return cached.items()
 
     def log(self, job_id: str) -> str:
         """Registro ya redactado."""
@@ -324,6 +385,9 @@ class RealBackend(ConfigEndpoints):
 
     def delete_history(self, job_id: str, delete_file: bool) -> None:
         """Nunca con la descarga en marcha."""
+        if share.is_remote_id(job_id):  # de otro PC: solo se quita de esta vista
+            self.hidden.add(job_id)
+            return
         job = self.db.get(job_id)
         if job.state in ACTIVE or self.queue.is_running(job_id):
             raise ApiProblem(409, "la descarga está en marcha")

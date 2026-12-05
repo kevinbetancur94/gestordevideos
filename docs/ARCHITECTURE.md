@@ -1107,3 +1107,16 @@ principal. Solo se comparten **metadatos**; los archivos se quedan en cada PC.
 **Límites a aceptar:** el historial remoto aparece cuando la carpeta termina de
 sincronizar; no se controlan descargas de otra PC; las descargas en curso de otra PC no
 se ven hasta que terminan.
+
+### Historial compartido, paso 1 (4/12/2026): núcleo y API (aprobado; solo el PC principal lo ve)
+Aprobado por Kev con la condición de que el historial combinado se vea **solo en el PC
+principal**. Implementado: `core/sync/share.py` (`ShareWriter`, `ShareReader`, `Hidden`),
+`Settings.device_name/sync_dir/sync_main`, `Download.device`, `GET /history?device=`
+(`docs/openapi.json` regenerado). Todos los PCs con `sync_dir` escriben su
+`historial-<PC>.jsonl` (solo al llegar a un estado final, más una lápida al borrar); solo
+con `sync_main` la API lee los de los demás y los mezcla en el historial (los locales se
+etiquetan con el nombre de este PC). Lo ajeno es de solo lectura (`retry` → 404; borrar
+solo lo quita de esta vista, `ocultos.json`). Un fallo de la carpeta se registra y no
+afecta a la descarga; una línea rota no tumba la lectura (la prueba lo encontró: una línea
+JSON que no es objeto la hacía fallar). Sin migración de esquema.
+**Falta:** la ventana (campos en Ajustes, etiqueta y filtro «PC» en Historial).

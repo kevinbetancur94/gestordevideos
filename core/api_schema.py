@@ -70,6 +70,7 @@ class Download(Model):
     progress: Progress | None
     created_at: datetime
     finished_at: datetime | None
+    device: str | None = None  # PC de origen; None = este PC
 
 
 class CreateResult(Model):
@@ -125,6 +126,9 @@ class Settings(Model):
     low_disk_gb: float = Field(default=5, ge=0)
     discreet_level: Literal["mosaico", "oculto", "off"] = "mosaico"
     cache_thumbnails: bool = True
+    device_name: str = ""  # vacío = el nombre del equipo
+    sync_dir: str | None = None  # carpeta sincronizada del historial compartido
+    sync_main: bool = False  # este es el PC principal: lee los historiales de los demás
 
 
 class CookieImport(Model):

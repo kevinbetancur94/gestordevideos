@@ -113,8 +113,9 @@ def _routes(backend: Backend) -> APIRouter:
         sort: str = "-created_at",
         offset: Offset = 0,
         limit: Limit = 100,
+        device: str | None = None,
     ) -> DownloadList:
-        return backend.history(q, state, site, sort, offset, limit)
+        return backend.history(q, state, site, sort, offset, limit, device)
 
     @api.delete("/history/{id}", status_code=204)
     def delete_history(id: str, delete_file: bool = False) -> None:
