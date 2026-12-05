@@ -20,6 +20,7 @@ from ui.first_run_controller import FirstRunController
 from ui.history_controller import HistoryController
 from ui.launcher import SERVE_FLAG, ApiProcess, answers
 from ui.settings_controller import SettingsController
+from ui.suggestions_controller import SuggestionsController
 
 
 def _offscreen_fonts() -> None:
@@ -71,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     controller = Controller(window, ApiClient(api), EventStream(api, window))
     controller.helpers = [  # sin esta referencia Python las soltaría
         HistoryController(window.history, controller),
+        SuggestionsController(window.suggestions, controller),
         SettingsController(window.settings, controller),
         FirstRunController(controller),
         CaptureController(window.capture, controller, config),

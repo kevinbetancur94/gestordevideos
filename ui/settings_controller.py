@@ -9,7 +9,7 @@ from ui.controller import Controller
 from ui.thumbs import loader
 from ui.views.settings import SettingsView
 
-SETTINGS_VIEW = 3
+SETTINGS_VIEW = 4
 
 
 class SettingsController:

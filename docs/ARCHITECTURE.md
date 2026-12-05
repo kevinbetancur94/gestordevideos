@@ -1131,3 +1131,11 @@ vista. En los demás PCs no aparece nada de esto. Pruebas: `test_sync_share.py`
 (núcleo y API con varios PCs sobre una carpeta común), `test_ui_history.py` y
 `test_ui_settings.py`. **Sin probar con carpetas sincronizadas reales** (Syncthing,
 OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las revisa Kev).
+
+## Pestaña Sugerencias (pedida por Kev tras instalar el .exe)
+
+- Contrato nuevo (aprobado por las respuestas de Kev): `Suggestion`, `SuggestionKind` (related/retry/missing), `SuggestionList` y `GET /suggestions?refresh=`. Descargar una sugerencia usa el `POST /downloads` existente.
+- Relacionados: `core/suggest/related.py` lanza **un** yt-dlp con `ytsearchN:<título limpio>` por cada una de las últimas 5 descargas completadas (este PC); excluye lo ya conocido en el historial. Los títulos salen hacia YouTube, y la pestaña lo avisa. Caché en `sugerencias.json` (6 h); si falla, se conservan los anteriores y no se reintenta solo durante 10 min.
+- Atajos del historial: `core/suggest/tips.py` (falló, se canceló, o completada pero sin archivo en disco). Solo descargas de este PC.
+- UI: sidebar con 5 entradas (Sugerencias = índice 3, Ajustes pasa a 4; Ctrl+4 / Ctrl+5), `ui/views/suggestions.py`, `ui/suggestions_controller.py`.
+- Sin probar con YouTube real desde el entorno de desarrollo (sin red a YouTube): solo con yt-dlp simulado.

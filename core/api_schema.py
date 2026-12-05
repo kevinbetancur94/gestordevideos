@@ -1,6 +1,7 @@
 """Contrato de la API local (REST y WebSocket). Congelado en la Fase 0."""
 
 from datetime import datetime
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr
@@ -85,6 +86,35 @@ class DownloadList(Model):
 
     items: list[Download]
     total: int
+
+
+class SuggestionKind(StrEnum):
+    """Origen de una sugerencia."""
+
+    RELATED = "related"  # parecido a lo último descargado
+    RETRY = "retry"  # falló o se canceló
+    MISSING = "missing"  # descargado, pero el archivo ya no está
+
+
+class Suggestion(Model):
+    """Algo que se puede descargar con un clic; la descarga usa `POST /downloads`."""
+
+    id: str
+    kind: SuggestionKind
+    title: str
+    url: str
+    site: str | None
+    thumbnail_url: str | None
+    duration_s: float | None
+    reason: str  # «Parecido a: …», «Falló la última vez»…
+
+
+class SuggestionList(Model):
+    """Sugerencias; `refreshed_at` es la última búsqueda de relacionados."""
+
+    items: list[Suggestion]
+    refreshed_at: datetime | None
+    related_error: str | None = None  # la búsqueda falló; se muestran las anteriores
 
 
 class ToolUpdate(Model):

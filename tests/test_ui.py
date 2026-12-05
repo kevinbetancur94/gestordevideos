@@ -82,9 +82,9 @@ def test_theme_change_repaints_without_rebuilding(window: shell.Shell) -> None:
 def test_navigation(window: shell.Shell) -> None:
     window.sidebar.buttons[2].click()
     assert window.views.currentIndex() == 2
-    window.sidebar.select(3)
-    assert window.views.currentIndex() == 3
-    assert window.sidebar.buttons[3].isChecked()
+    window.sidebar.select(4)
+    assert window.views.currentIndex() == 4
+    assert window.sidebar.buttons[4].isChecked()
     window.sidebar.buttons[1].set_badge(2)
     assert "2" in window.sidebar.buttons[1].accessibleName()
 

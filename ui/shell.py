@@ -30,6 +30,7 @@ from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
 from ui.views.onboarding import OnboardingView
 from ui.views.settings import SettingsView
+from ui.views.suggestions import SuggestionsView
 from ui.widgets.sidebar import Sidebar
 from ui.widgets.status_bar import StatusBar
 from ui.widgets.toast import Toasts
@@ -71,8 +72,15 @@ class Shell(QMainWindow):
         self.downloads = DownloadsView(self.model, self.clock)
         self.capture = CaptureView(self.clock)
         self.history = HistoryView()
+        self.suggestions = SuggestionsView()
         self.settings = SettingsView()
-        for view in (self.downloads, self.capture, self.history, self.settings):
+        for view in (
+            self.downloads,
+            self.capture,
+            self.history,
+            self.suggestions,
+            self.settings,
+        ):
             self.views.addWidget(view)
         self.status = StatusBar()
 
@@ -103,7 +111,7 @@ class Shell(QMainWindow):
         panic.activated.connect(self.hide_away)
 
         self.sidebar.selected.connect(self.views.setCurrentIndex)
-        keys = [(f"Ctrl+{n}", n - 1) for n in range(1, 5)] + [("Ctrl+,", 3)]
+        keys = [(f"Ctrl+{n}", n - 1) for n in range(1, 6)] + [("Ctrl+,", 4)]
         for sequence, index in keys:
             shortcut = QShortcut(QKeySequence(sequence), self)
             shortcut.activated.connect(lambda index=index: self.sidebar.select(index))

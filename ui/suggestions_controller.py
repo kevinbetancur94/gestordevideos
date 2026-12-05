@@ -1,0 +1,83 @@
+"""Conecta la vista Sugerencias con la API: cargar, buscar de nuevo y descargar."""
+
+import strings
+from core.api_schema import CreateResult, Suggestion, SuggestionKind, SuggestionList
+from core.contracts import DownloadSpec, DuplicatePolicy
+from ui.api_http import ApiFailure
+from ui.controller import Controller
+from ui.views.suggestions import SuggestionsView
+
+SUGGESTIONS_VIEW = 3
+
+
+class SuggestionsController:
+    """Pide las sugerencias al entrar en la pestaña y descarga la elegida."""
+
+    def __init__(self, view: SuggestionsView, main: Controller) -> None:
+        self.view, self.main = view, main
+        self.client = main.client
+        self.items: dict[str, Suggestion] = {}
+        self._ticket = 0  # respuestas viejas no pisan las nuevas
+        self._busy = False
+        view.refresh.connect(lambda: self.load(refresh=True))
+        view.download.connect(self.download)
+        main.window.sidebar.selected.connect(self._entered)
+
+    def _entered(self, index: int) -> None:
+        if index == SUGGESTIONS_VIEW and self.main.online and not self._busy:
+            self.load()
+
+    def load(self, refresh: bool = False) -> None:
+        if self._busy and not refresh:
+            return
+        self._ticket += 1
+        ticket = self._ticket
+        self._busy = True
+        self.view.set_busy(True)
+
+        def got(answer: SuggestionList) -> None:
+            if ticket != self._ticket:
+                return
+            self._busy = False
+            self.view.set_busy(False)
+            self.items = {item.id: item for item in answer.items}
+            self.view.show_list(answer.items, status_line(answer))
+
+        def failed(failure: ApiFailure) -> None:
+            if ticket != self._ticket:
+                return
+            self._busy = False
+            self.view.set_busy(False)
+            self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
+
+        self.client.suggestions(got, failed, refresh=refresh)
+
+    def download(self, id: str) -> None:
+        item = self.items.get(id)
+        if item is None:
+            return
+        policy = (
+            DuplicatePolicy.SKIP
+            if item.kind is SuggestionKind.RELATED
+            else DuplicatePolicy.RENAME
+        )
+        spec = DownloadSpec(url=item.url, duplicate_policy=policy)
+
+        def created(result: CreateResult) -> None:
+            self.main._created(result)
+            self.view.mark_queued(id)
+            self.main.window.toasts.show(strings.UI_TOAST_SUGGEST_QUEUED)
+
+        self.client.create([spec], created, self.main._failed)
+
+
+def status_line(answer: SuggestionList) -> str:
+    """Última búsqueda y, si falló, por qué se muestran las anteriores."""
+    if answer.refreshed_at is None:
+        line = strings.UI_SUGGEST_NEVER
+    else:
+        when = answer.refreshed_at.astimezone().strftime("%d/%m %H:%M")
+        line = strings.UI_SUGGEST_UPDATED.format(when=when)
+    if answer.related_error:
+        line = f"{line} " + strings.UI_SUGGEST_ERROR.format(detail=answer.related_error)
+    return line

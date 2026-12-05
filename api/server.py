@@ -29,6 +29,7 @@ from core.api_schema import (
     Health,
     RetryChanges,
     Settings,
+    SuggestionList,
     ToolUpdate,
 )
 from core.contracts import EngineError, ErrorCode, JobState, MediaInfo
@@ -116,6 +117,10 @@ def _routes(backend: Backend) -> APIRouter:
         device: str | None = None,
     ) -> DownloadList:
         return backend.history(q, state, site, sort, offset, limit, device)
+
+    @api.get("/suggestions")
+    def suggestions(refresh: bool = False) -> SuggestionList:
+        return backend.suggestions(refresh)
 
     @api.delete("/history/{id}", status_code=204)
     def delete_history(id: str, delete_file: bool = False) -> None:

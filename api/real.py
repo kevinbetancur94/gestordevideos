@@ -10,6 +10,7 @@ from api import APP_VERSION
 from api.backend import ApiProblem, sort_and_page
 from api.events import EventHub
 from api.real_config import ConfigEndpoints
+from api.real_suggest import SuggestEndpoints
 from api.records import to_download
 from core.api_schema import (
     CreateResult,
@@ -48,6 +49,8 @@ from core.storage.database import Database, JobRecord
 from core.storage.joblog import JobLog
 from core.storage.observed import ObservedDatabase
 from core.storage.paths import Paths, try_lock
+from core.suggest.cache import RelatedCache
+from core.suggest.related import RelatedSearch
 from core.sync import share
 from core.tools import locate, seed_ytdlp
 from core.updater import ytdlp as updater
@@ -67,7 +70,7 @@ def default_engine(settings: Settings, jar: CookieJar) -> ChainEngine:
     return ChainEngine(ytdlp, GenericEngine(settings, jar))
 
 
-class RealBackend(ConfigEndpoints):
+class RealBackend(ConfigEndpoints, SuggestEndpoints):
     """Cola, historial, ajustes y cookies del usuario."""
 
     def __init__(
@@ -83,6 +86,8 @@ class RealBackend(ConfigEndpoints):
         self._progress: dict[str, Progress] = {}
         self._stopping = threading.Event()
         self._release: Callable[[], None] | None = None
+        self._related = RelatedCache(paths.base / "sugerencias.json")
+        self.searcher = lambda settings: RelatedSearch(proxy=settings.proxy)
 
     # --- ciclo de vida
 

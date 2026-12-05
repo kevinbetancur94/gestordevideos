@@ -16,6 +16,9 @@ from core.api_schema import (
     Health,
     RemovedEvent,
     RetryChanges,
+    Suggestion,
+    SuggestionKind,
+    SuggestionList,
     ToolUpdate,
 )
 from core.contracts import (
@@ -154,6 +157,23 @@ class FakeBackend(Simulation, FakeConfig):
             items = [job.download for job in self.jobs.values()]
         items.sort(key=lambda d: d.created_at, reverse=True)
         return [d for d in items if state is None or d.state is state]
+
+    def suggestions(self, refresh: bool) -> SuggestionList:
+        """Dos sugerencias fijas para probar la pestaña sin red."""
+        items = [
+            Suggestion(
+                id=f"related:{n}",
+                kind=SuggestionKind.RELATED,
+                title=f"Video parecido {n}",
+                url=f"https://example.com/watch/{n}",
+                site="example",
+                thumbnail_url=None,
+                duration_s=60.0 * n,
+                reason="Parecido a: Video de ejemplo",
+            )
+            for n in (1, 2)
+        ]
+        return SuggestionList(items=items, refreshed_at=None)
 
     def history(
         self,

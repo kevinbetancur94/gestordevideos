@@ -19,6 +19,7 @@ from core.api_schema import (
     Health,
     RetryChanges,
     Settings,
+    SuggestionList,
     ToolUpdate,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
@@ -51,6 +52,7 @@ _COOKIES = _adapter(list[CookieDomain])
 _CANDIDATES = _adapter(list[Candidate])
 _CANDIDATE = _adapter(Candidate)
 _TOOL = _adapter(ToolUpdate)
+_SUGGESTIONS = _adapter(SuggestionList)
 
 
 class ApiClient(Transport):
@@ -206,6 +208,21 @@ class ApiClient(Transport):
         if device:
             params["device"] = device
         self._send("GET", "/history", _LIST, on_ok, on_error, params=params)
+
+    def suggestions(
+        self, on_ok: OnOk, on_error: OnError | None = None, refresh: bool = False
+    ) -> None:
+        """`SuggestionList`; con `refresh` se vuelven a buscar los relacionados."""
+        params = {"refresh": "true"} if refresh else None
+        self._send(
+            "GET",
+            "/suggestions",
+            _SUGGESTIONS,
+            on_ok,
+            on_error,
+            params=params,
+            timeout=SLOW_TIMEOUT_S * 3,
+        )
 
     def delete_history(
         self,

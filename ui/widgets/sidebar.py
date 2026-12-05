@@ -19,6 +19,7 @@ ITEMS = (
     ("download", strings.UI_NAV_DOWNLOADS),
     ("radar", strings.UI_NAV_CAPTURE),
     ("history", strings.UI_NAV_HISTORY),
+    ("lightbulb", strings.UI_NAV_SUGGESTIONS),
     ("settings", strings.UI_NAV_SETTINGS),
 )
 BADGE = 16
@@ -82,7 +83,7 @@ class NavButton(QAbstractButton):
 
 
 class Sidebar(QWidget):
-    """Cuatro entradas exclusivas; emite el índice elegido."""
+    """Cinco entradas exclusivas; emite el índice elegido."""
 
     selected = Signal(int)
 
