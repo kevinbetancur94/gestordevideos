@@ -97,10 +97,17 @@ def test_first_run_asks_once_and_the_button_asks_again(app_: App, qtbot: QtBot) 
     controller.settings_changed.emit(controller.settings)
     qtbot.waitUntil(lambda: len(dialogs.tastes_asked) == 1, timeout=5000)
     assert dialogs.tastes_asked[0][0].answered is False
+    qtbot.waitUntil(  # la respuesta del guardado no debe llegar tras cerrar la prueba
+        lambda: any(
+            t.label.text() == strings.UI_TASTE_SAVED for t in window.toasts.shown
+        ),
+        timeout=5000,
+    )
     controller.settings_changed.emit(controller.settings)  # no vuelve a preguntar solo
     window.suggestions.tastes_button.click()
     qtbot.waitUntil(lambda: len(dialogs.tastes_asked) == 2, timeout=5000)
     assert dialogs.tastes_asked[1][0].tags == ["accion"]  # parte de lo guardado
+    qtbot.wait(500)  # deja terminar el segundo guardado antes de cerrar
     assert keep.settings is not None
 
 
