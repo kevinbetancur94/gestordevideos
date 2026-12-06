@@ -275,3 +275,27 @@ def test_app_update_endpoints(
     monkeypatch.setattr("api.real_update.VERSION", "2099.01.01.1")
     again = client.post(f"{V1}/app/update")
     assert again.status_code == 409 and "última" in again.json()["detail"]
+
+
+def test_empty_search_is_not_cached_and_pauses_retries(
+    parts: tuple[TestClient, FakeSearch, Paths],
+) -> None:
+    client, search, paths = parts
+    search.results = []
+    finish_one(client)
+    assert ask(client).refreshed_at is None and len(search.calls) == 1
+    ask(client)
+    assert len(search.calls) == 1  # pausa de reintento
+    assert not (paths.base / "sugerencias.json").exists()
+
+
+def test_parse_falls_back_to_line_order_when_the_id_differs() -> None:
+    seeds = {"mi video": Seed("Mi video", "https://x.test/1")}
+    line = json.dumps(
+        {
+            "id": "Mi%20video",  # no es idéntico a la consulta enviada
+            "entries": [{"url": YT + "abc", "title": "Otro"}],
+        }
+    )
+    [one] = related.parse(line, seeds, set(), 4)
+    assert one.url == YT + "abc" and one.reason == "Mi video"

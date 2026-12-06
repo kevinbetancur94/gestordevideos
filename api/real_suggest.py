@@ -46,12 +46,9 @@ class SuggestEndpoints:
     def suggestions(self, refresh: bool) -> SuggestionList:
         """Atajos del historial siempre; relacionados desde la caché, o buscados si
         está vencida o se pide actualizar."""
-        local = sorted(
-            (d for d in self._all() if not d.dismissed),
-            key=lambda d: d.created_at,
-            reverse=True,
-        )
-        known = {normalize(d.url) for d in local}
+        everything = sorted(self._all(), key=lambda d: d.created_at, reverse=True)
+        local = [d for d in everything if not d.dismissed]
+        known = {normalize(d.url) for d in everything}
         cache = self._related
         error: str | None = None
         with cache.lock:
@@ -59,15 +56,18 @@ class SuggestEndpoints:
             now = datetime.now(UTC)
             due = at is None or now - at > TTL
             paused = cache.retry_after is not None and now < cache.retry_after
-            seeds = self._seeds(local)
+            seeds = self._seeds(everything)  # también las descartadas de la lista
             if seeds and (refresh or (due and not paused)):
                 try:
                     found = self.searcher(self.worker.settings).search(
                         seeds, known, PER_SEED
                     )
                     related = [_view(item) for item in found]
-                    at, cache.retry_after = now, None
-                    cache.save(related, now)
+                    if related:  # una búsqueda vacía no se guarda: se reintenta
+                        at, cache.retry_after = now, None
+                        cache.save(related, now)
+                    else:
+                        cache.retry_after = now + RETRY_AFTER
                 except RuntimeError as failure:
                     error = str(failure) or "la búsqueda no respondió"
                     cache.retry_after = now + RETRY_AFTER

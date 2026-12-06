@@ -146,3 +146,22 @@ def test_controller_loads_completed_and_edits_tags(app_: App, qtbot: QtBot) -> N
     )
     assert dialogs.tags_asked == [[]]
     assert keep.view is window.library
+
+
+def test_own_downloads_carry_the_pc_name_when_main_and_stay_in_the_library(
+    parts: tuple[TestClient, object, object],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    from test_suggest import finish_one
+
+    from core.sync import share
+
+    client: TestClient = parts[0]
+    finish_one(client)
+    settings = client.get(f"{V1}/settings").json()
+    settings.update(sync_dir=str(tmp_path / "sync"), sync_main=True, device_name="")
+    (tmp_path / "sync").mkdir()
+    assert client.put(f"{V1}/settings", json=settings).status_code == 200
+    items = client.get(f"{V1}/history", params={"state": "completed"}).json()["items"]
+    own = share.device_name("")
+    assert items and all(i["device"] == own for i in items)

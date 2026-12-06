@@ -79,12 +79,19 @@ def parse(
     """Resultados por semilla (clave: su consulta) sin repetidos ni ya conocidos."""
     seen = set(known)
     found: list[Found] = []
-    for line in output.splitlines():
+    order = list(seeds.values())
+    for position, line in enumerate(line for line in output.splitlines() if line):
         try:
             data = json.loads(line)
-            seed = seeds[str(data["id"])]
             entries = data["entries"]
-        except (ValueError, KeyError, TypeError):
+            # yt-dlp pone la consulta en `id`/`title`, pero no siempre idéntica a la
+            # enviada: si no coincide, vale el orden (una línea por consulta)
+            seed = seeds.get(str(data.get("id"))) or seeds.get(str(data.get("title")))
+            if seed is None and len(order) > position:
+                seed = order[position]
+            if seed is None:
+                continue
+        except (ValueError, KeyError, TypeError, AttributeError):
             continue
         taken = 0
         for entry in entries if isinstance(entries, list) else []:

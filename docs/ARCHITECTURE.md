@@ -1175,3 +1175,12 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
   servidor ignora el rango (responde 200), vuelve a una sola conexión.
 - HLS/DASH: `fragment_concurrency` por defecto sube de 4 a 8.
 - El motor yt-dlp conserva `--http-chunk-size` solo en YouTube (donde está comprobado).
+
+## Biblioteca y Sugerencias vacías (correcciones)
+
+- Biblioteca: en el PC principal con carpeta sincronizada el servidor marca las descargas
+  propias con el nombre del PC; la vista descartaba todo lo que tuviera `device`. Ahora
+  solo descarta las de OTROS PCs (`device` distinto de este equipo).
+- Sugerencias: `parse` ya no depende de que `id` coincida con la consulta (cae al título
+  y luego al orden de líneas); una búsqueda sin resultados no se guarda en caché (antes
+  quedaba "vacía" 6 h) y reintenta tras una pausa; las semillas salen de todo el historial.

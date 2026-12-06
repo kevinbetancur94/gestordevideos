@@ -2,6 +2,7 @@
 
 from core.api_schema import Download, DownloadList, TagMap, TagSet
 from core.contracts import JobState
+from core.sync import share
 from ui import nav
 from ui.controller import Controller
 from ui.views.library import LibraryView
@@ -36,7 +37,10 @@ class LibraryController:
         def got_page(page: DownloadList) -> None:
             if ticket != self._ticket:
                 return
-            mine = [d for d in page.items if not d.device]
+            own = share.device_name(
+                self.main.settings.device_name if self.main.settings else ""
+            )
+            mine = [d for d in page.items if d.device in (None, own)]
             self.main.client.tags(lambda tags: got_tags(mine, tags), self.main._failed)
 
         self.main.client.history(
