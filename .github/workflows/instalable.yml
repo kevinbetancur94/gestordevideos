@@ -114,7 +114,8 @@ jobs:
               ensure_ascii=False,
           )
           PY
-          gh release delete ultima --cleanup-tag --yes || true
+          gh release delete ultima --repo "$GITHUB_REPOSITORY" --yes || true
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/ultima" || true
           gh release create ultima Descargador-Setup.exe version.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Última versión ($APP_VERSION)" \
