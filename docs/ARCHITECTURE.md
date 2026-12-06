@@ -1198,3 +1198,15 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 - UI del principal: menú «Recomendar a mis otros PCs» en Biblioteca y un campo de enlace
   en Sugerencias; ambos solo visibles en el principal con carpeta.
 - Relacionadas por búsquedas propias: como máximo 5 en total (`MAX_RELATED`).
+
+## Gustos (primer arranque)
+
+- La primera vez (o desde «Mis gustos» en Sugerencias) se abre un diálogo con casillas:
+  generales (acción, terror…) y un grupo «Para adultos» (erótico, sensual, pasional, solo
+  adultos) que sigue deshabilitado hasta confirmar ser mayor de 18. El servidor descarta
+  las etiquetas de adultos si `adult` es falso. Omitir cuenta como contestado.
+- `GET/PUT /v1/tastes`: se guardan en `gustos.json` (datos locales). Solo si la persona
+  marca «Compartir con el PC principal» y el PC tiene carpeta sincronizada, se escribe
+  `gustos-<PC>.json` (un escritor por archivo); sin permiso se borra.
+- `GET /v1/tastes/others`: solo el PC principal; lista lo compartido por los demás y la
+  pestaña Sugerencias lo muestra en una línea. Nada más sale del PC.

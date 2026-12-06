@@ -16,6 +16,7 @@ from core.api_schema import (
     ClearResult,
     CookieDomain,
     CreateResult,
+    DeviceTastesList,
     Download,
     DownloadList,
     Health,
@@ -27,6 +28,7 @@ from core.api_schema import (
     SuggestionList,
     TagMap,
     TagSet,
+    Tastes,
     ToolUpdate,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
@@ -65,6 +67,8 @@ _TAG_MAP = _adapter(TagMap)
 _TAG_SET = _adapter(TagSet)
 _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
+_TASTES = _adapter(Tastes)
+_OTHER_TASTES = _adapter(DeviceTastesList)
 _RECOMMENDATIONS = _adapter(RecommendationList)
 
 
@@ -236,6 +240,26 @@ class ApiClient(Transport):
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
         )
+
+    def tastes(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`Tastes`: lo que esta persona marcó (o vacío si nunca contestó)."""
+        self._send("GET", "/tastes", _TASTES, on_ok, on_error)
+
+    def set_tastes(
+        self, value: Tastes, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        self._send(
+            "PUT",
+            "/tastes",
+            _TASTES,
+            on_ok,
+            on_error,
+            body=value.model_dump(mode="json"),
+        )
+
+    def other_tastes(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`DeviceTastesList`: lo que compartieron los demás PCs (solo el principal)."""
+        self._send("GET", "/tastes/others", _OTHER_TASTES, on_ok, on_error)
 
     def recommend(
         self, request: Recommend, on_ok: OnOk, on_error: OnError | None = None

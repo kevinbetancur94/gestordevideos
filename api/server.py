@@ -26,6 +26,7 @@ from core.api_schema import (
     CookieImport,
     CreateDownloads,
     CreateResult,
+    DeviceTastesList,
     Download,
     DownloadList,
     Health,
@@ -37,6 +38,7 @@ from core.api_schema import (
     SuggestionList,
     TagMap,
     TagSet,
+    Tastes,
     ToolUpdate,
 )
 from core.contracts import EngineError, ErrorCode, JobState, MediaInfo
@@ -148,6 +150,18 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/suggestions")
     def suggestions(refresh: bool = False) -> SuggestionList:
         return backend.suggestions(refresh)
+
+    @api.get("/tastes")
+    def get_tastes() -> Tastes:
+        return backend.tastes()
+
+    @api.put("/tastes")
+    def put_tastes(value: Tastes) -> Tastes:
+        return backend.set_tastes(value)
+
+    @api.get("/tastes/others")
+    def others_tastes() -> DeviceTastesList:
+        return backend.others_tastes()
 
     @api.get("/recommendations")
     def recommendations() -> RecommendationList:

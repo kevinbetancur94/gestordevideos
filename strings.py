@@ -643,3 +643,43 @@ UI_LIB_TAGS_TITLE = "Etiquetas"
 UI_LIB_TAGS_PROMPT = "Separadas por comas (máximo 8):"
 UI_LIB_LOAD_FAILED = "No se pudo cargar la biblioteca."
 UI_NAV_LIBRARY = "Biblioteca"
+
+# --- Gustos (primer arranque y Sugerencias)
+UI_TASTE_TITLE = "Cuéntanos tus gustos"
+UI_TASTE_INTRO = (
+    "Marca lo que te interesa para recibir mejores sugerencias. Es opcional: "
+    "puedes omitirlo y cambiarlo cuando quieras desde Sugerencias."
+)
+UI_TASTE_ADULT_CONFIRM = "Soy mayor de 18 años (habilita las opciones para adultos)"
+UI_TASTE_GROUP_ADULT = "Para adultos"
+UI_TASTE_GROUP_GENERAL = "Generales"
+UI_TASTE_SHARE = (
+    "Compartir mis gustos con el PC principal para que me recomiende videos"
+)
+UI_TASTE_SHARE_NOTE = (
+    "Solo los ve quien administra la aplicación (el PC principal) y solo sirven "
+    "para recomendarte videos. Puedes dejar de compartirlos cuando quieras."
+)
+UI_TASTE_SAVE = "Guardar"
+UI_TASTE_SKIP = "Omitir"
+UI_TASTE_BUTTON = "Mis gustos"
+UI_TASTE_SAVED = "Gustos guardados."
+UI_TASTE_OTHERS = "Gustos de tus otros PCs: {lines}"
+UI_TASTE_OTHERS_NONE = "Ningún otro PC ha compartido sus gustos todavía."
+UI_TASTE_NO_TAGS = "sin marcar"
+UI_TASTE_LABELS = {
+    "erotico": "Erótico",
+    "sensual": "Sensual",
+    "pasional": "Pasional",
+    "solo_adultos": "Solo adultos",
+    "accion": "Acción",
+    "terror": "Terror",
+    "comedia": "Comedia",
+    "ciencia_ficcion": "Ciencia ficción",
+    "drama": "Drama",
+    "animacion": "Animación",
+    "musica": "Música",
+    "documentales": "Documentales",
+    "misterio": "Misterio",
+    "aventura": "Aventura",
+}

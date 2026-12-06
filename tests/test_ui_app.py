@@ -14,6 +14,7 @@ from pytestqt.qtbot import QtBot
 from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 
 import strings
+from core.api_schema import Tastes
 from core.contracts import DownloadSpec, JobState
 from ui import fonts, shell
 from ui.api_client import ApiClient, ApiConfig
@@ -46,6 +47,8 @@ class Answers(Dialogs):
         self.tags_asked: list[list[str]] = []
         self.tags_answer: list[str] | None = None
         self.update_answer = False
+        self.tastes_asked: list[tuple[Tastes, bool]] = []
+        self.tastes_answer = Tastes(answered=True)
 
     def confirm_cancel(self, title: str) -> bool:
         self.asked.append(title)
@@ -54,6 +57,10 @@ class Answers(Dialogs):
     def ask_tags(self, current: list[str]) -> list[str] | None:
         self.tags_asked.append(list(current))
         return self.tags_answer
+
+    def ask_tastes(self, current: Tastes, can_share: bool) -> Tastes:
+        self.tastes_asked.append((current, can_share))
+        return self.tastes_answer
 
     def confirm_update(self, current: str, latest: str, notes: str) -> bool:
         self.update_asked.append(latest)

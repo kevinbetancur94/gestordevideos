@@ -24,6 +24,7 @@ from ui.library_controller import LibraryController
 from ui.settings_controller import SettingsController
 from ui.stats_controller import StatsController
 from ui.suggestions_controller import SuggestionsController
+from ui.tastes_controller import TastesController
 
 
 def _offscreen_fonts() -> None:
@@ -78,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         LibraryController(window.library, controller),
         SuggestionsController(window.suggestions, controller),
         StatsController(window.stats, controller),
+        TastesController(window.suggestions, controller),
         SettingsController(window.settings, controller),
         FirstRunController(controller),
         CaptureController(window.capture, controller, config),

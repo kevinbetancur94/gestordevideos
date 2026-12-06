@@ -203,6 +203,27 @@ class RecommendationList(Model):
     limit: int
 
 
+class Tastes(Model):
+    """Gustos de esta persona. `adult`: confirmó ser mayor de edad (habilita lo +18)."""
+
+    answered: bool = False
+    adult: bool = False
+    tags: list[str] = []
+    share: bool = False  # los ve el PC principal, por la carpeta sincronizada
+
+
+class DeviceTastes(Model):
+    """Gustos que un PC compartió con el principal."""
+
+    device: str
+    tags: list[str]
+    updated_at: datetime
+
+
+class DeviceTastesList(Model):
+    items: list[DeviceTastes]
+
+
 class ToolUpdate(Model):
     """Resultado de actualizar o restaurar una herramienta (yt-dlp)."""
 

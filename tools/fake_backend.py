@@ -12,6 +12,8 @@ from core.api_schema import (
     AppUpdate,
     ClearResult,
     CreateResult,
+    DeviceTastes,
+    DeviceTastesList,
     Download,
     DownloadEvent,
     DownloadList,
@@ -27,6 +29,7 @@ from core.api_schema import (
     SuggestionList,
     TagMap,
     TagSet,
+    Tastes,
     ToolUpdate,
 )
 from core.contracts import (
@@ -54,6 +57,7 @@ class FakeBackend(Simulation, FakeConfig):
         self.jobs: dict[str, Job] = {}
         self._tag_map: dict[str, list[str]] = {}
         self._recommended: list[Recommendation] = []
+        self._tastes = Tastes()
         self._lock = threading.RLock()
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
@@ -185,6 +189,19 @@ class FakeBackend(Simulation, FakeConfig):
             for n in (1, 2)
         ]
         return SuggestionList(items=items, refreshed_at=None)
+
+    def tastes(self) -> Tastes:
+        return self._tastes
+
+    def set_tastes(self, value: Tastes) -> Tastes:
+        self._tastes = value.model_copy(update={"answered": True})
+        return self._tastes
+
+    def others_tastes(self) -> DeviceTastesList:
+        item = DeviceTastes(
+            device="Portátil", tags=["accion", "erotico"], updated_at=datetime.now(UTC)
+        )
+        return DeviceTastesList(items=[item])
 
     def recommendations(self) -> RecommendationList:
         return RecommendationList(items=list(self._recommended), limit=10)

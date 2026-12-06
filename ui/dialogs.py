@@ -7,6 +7,8 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox, QWidget
 
 import strings
+from core.api_schema import Tastes
+from ui.widgets.taste_dialog import TasteDialog
 from ui.widgets.text_dialogs import BulkDialog, LogDialog
 
 
@@ -50,6 +52,12 @@ class Dialogs:
             text=", ".join(current),
         )
         return answer.split(",") if ok else None
+
+    def ask_tastes(self, current: Tastes, can_share: bool) -> Tastes:
+        """Siempre devuelve algo: omitir también cuenta como contestado."""
+        dialog = TasteDialog(current, can_share, self.parent)
+        saved = dialog.exec() == TasteDialog.DialogCode.Accepted
+        return dialog.result_tastes(saved)
 
     def confirm_update(self, current: str, latest: str, notes: str) -> bool:
         box = QMessageBox(self.parent)
