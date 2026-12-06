@@ -95,3 +95,17 @@ def test_thumbnail_is_requested() -> None:
     args = download_args(DownloadSpec(url="u"))
     assert "--write-thumbnail" in args
     assert args[args.index("--convert-thumbnails") + 1] == "jpg"
+
+
+def test_youtube_downloads_ask_for_chunks_and_others_do_not() -> None:
+    from core.contracts import DownloadSpec
+    from core.engine.options import download_args
+
+    def chunked(url: str) -> bool:
+        return "--http-chunk-size" in download_args(DownloadSpec(url=url))
+
+    assert chunked("https://www.youtube.com/watch?v=abc")
+    assert chunked("https://youtu.be/abc")
+    assert chunked("https://music.youtube.com/watch?v=abc")
+    assert not chunked("https://vimeo.com/1")
+    assert not chunked("https://notyoutube.com/x")

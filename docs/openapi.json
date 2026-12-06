@@ -1126,7 +1126,7 @@
             "type": "boolean"
           },
           "clipboard_monitor": {
-            "default": false,
+            "default": true,
             "title": "Clipboard Monitor",
             "type": "boolean"
           },

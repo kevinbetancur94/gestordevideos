@@ -203,7 +203,7 @@ class Settings(Model):
     rate_limit_bps: int | None = Field(default=None, gt=0)
     proxy: str | None = None
     allow_private_networks: bool = False
-    clipboard_monitor: bool = False
+    clipboard_monitor: bool = True
     notifications: bool = True
     close_to_tray: bool = False
     low_disk_gb: float = Field(default=5, ge=0)

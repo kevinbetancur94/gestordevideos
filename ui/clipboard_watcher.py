@@ -15,6 +15,7 @@ from PySide6.QtGui import QGuiApplication
 import strings
 from core.api_schema import Settings
 from ui.urls import extract_urls
+from ui.widgets.clip_popup import ClipPopup
 
 if TYPE_CHECKING:
     from ui.controller import Controller
@@ -36,7 +37,8 @@ class ClipboardWatcher(QObject):
         super().__init__(main.window)
         self.main = main
         self.is_active = is_active
-        self.enabled = False
+        self.enabled = bool(main.settings and main.settings.clipboard_monitor)
+        self.popup = ClipPopup()
         self._last: tuple[str, ...] = ()
         QGuiApplication.clipboard().dataChanged.connect(self._changed)
         main.settings_changed.connect(self._settings)
@@ -55,17 +57,15 @@ class ClipboardWatcher(QObject):
         self.offer(list(urls))
 
     def offer(self, urls: list[str]) -> None:
-        window = self.main.window
         if len(urls) == 1:
             host = urlsplit(urls[0]).hostname or ""
             message = strings.UI_CLIP_ONE.format(host=host.removeprefix("www."))
-            action = (strings.UI_CLIP_ANALYZE, lambda: self._analyze(urls[0]))
+            self.popup.offer(
+                message, strings.UI_CLIP_ANALYZE, lambda: self._analyze(urls[0])
+            )
         else:
             message = strings.UI_CLIP_MANY.format(count=len(urls))
-            action = (strings.UI_CLIP_ADD, lambda: self._bulk(urls))
-        window.toasts.show(message, action)
-        if not window.isVisible() or window.isMinimized():
-            window.tray.notify(message)
+            self.popup.offer(message, strings.UI_CLIP_ADD, lambda: self._bulk(urls))
 
     def _analyze(self, url: str) -> None:
         window = self.main.window

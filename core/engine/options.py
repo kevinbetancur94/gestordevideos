@@ -5,6 +5,7 @@ formato y los nombres de campos de progreso no salen en esa ayuda.
 """
 
 import re
+from urllib.parse import urlsplit
 
 from core.contracts import DownloadSpec, DuplicatePolicy, Preset, Progress
 
@@ -45,6 +46,11 @@ def _sort_args(spec: DownloadSpec) -> list[str]:
         return ["-S", resolution] if height else []
     # Los códecs van después de la resolución para no perder calidad por ellos.
     return ["-S", f"lang,{resolution},fps,hdr:12,vcodec:h264,acodec:aac"]
+
+
+def _is_youtube(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com")
 
 
 def format_args(spec: DownloadSpec) -> list[str]:
@@ -99,6 +105,10 @@ def download_args(
         "--socket-timeout",
         "30",
     ]
+    if _is_youtube(spec.url):
+        # YouTube frena las descargas de un solo archivo largo; pedirlo por trozos
+        # (--http-chunk-size) evita ese freno.
+        args += ["--http-chunk-size", "10M"]
     if spec.duplicate_policy is DuplicatePolicy.OVERWRITE:
         args.append("--force-overwrites")
     if spec.context.rate_limit_bps:
