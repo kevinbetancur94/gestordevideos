@@ -603,6 +603,13 @@ UI_SUGGEST_PRIVACY = (
 UI_EMPTY_SUGGEST = "Sin sugerencias por ahora"
 UI_EMPTY_SUGGEST_HINT = "Descarga algo y aquí aparecerán videos parecidos."
 UI_TOAST_SUGGEST_QUEUED = "Añadida a la cola."
+UI_RECO_FIELD = "Enlace para recomendar a tus otros PCs"
+UI_RECO_BUTTON = "Recomendar"
+UI_RECO_MENU = "Recomendar a mis otros PCs"
+UI_RECO_SENT = (
+    "Recomendado ({count} de {limit}). Los otros PCs lo verán en Sugerencias."
+)
+UI_RECO_HINT = "Solo tú, desde este PC principal, puedes recomendar (máximo {limit})."
 UI_SUGGEST_LOAD_FAILED = "No se pudieron cargar las sugerencias."
 
 # --- Estadísticas

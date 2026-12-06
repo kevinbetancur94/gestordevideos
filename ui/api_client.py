@@ -19,6 +19,8 @@ from core.api_schema import (
     Download,
     DownloadList,
     Health,
+    Recommend,
+    RecommendationList,
     RetryChanges,
     Settings,
     Stats,
@@ -63,6 +65,7 @@ _TAG_MAP = _adapter(TagMap)
 _TAG_SET = _adapter(TagSet)
 _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
+_RECOMMENDATIONS = _adapter(RecommendationList)
 
 
 class ApiClient(Transport):
@@ -232,6 +235,19 @@ class ApiClient(Transport):
             on_error,
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
+        )
+
+    def recommend(
+        self, request: Recommend, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """`RecommendationList`; solo el PC principal con carpeta sincronizada."""
+        self._send(
+            "POST",
+            "/recommendations",
+            _RECOMMENDATIONS,
+            on_ok,
+            on_error,
+            body=request.model_dump(mode="json"),
         )
 
     def tags(self, on_ok: OnOk, on_error: OnError | None = None) -> None:

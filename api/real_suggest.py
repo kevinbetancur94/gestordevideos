@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from api.real_recommend import RecommendEndpoints
 from core.api_schema import (
     Download,
     Settings,
@@ -19,11 +20,11 @@ from core.suggest.related import Found, RelatedSearch, Seed, normalize
 TTL = timedelta(hours=6)
 RETRY_AFTER = timedelta(minutes=10)
 SEEDS = 5
-PER_SEED = 4
+MAX_RELATED = 5  # en total, repartidos entre las últimas descargas
 REASON = "Parecido a: {title}"
 
 
-class SuggestEndpoints:
+class SuggestEndpoints(RecommendEndpoints):
     """Mezcla de `RealBackend`: usa `_all`, `worker` y `_related`."""
 
     worker: Worker
@@ -59,10 +60,11 @@ class SuggestEndpoints:
             seeds = self._seeds(everything)  # también las descartadas de la lista
             if seeds and (refresh or (due and not paused)):
                 try:
+                    per_seed = -(-MAX_RELATED // len(seeds))
                     found = self.searcher(self.worker.settings).search(
-                        seeds, known, PER_SEED
+                        seeds, known, per_seed
                     )
-                    related = [_view(item) for item in found]
+                    related = [_view(item) for item in found][:MAX_RELATED]
                     if related:  # una búsqueda vacía no se guarda: se reintenta
                         at, cache.retry_after = now, None
                         cache.save(related, now)
@@ -72,8 +74,9 @@ class SuggestEndpoints:
                     error = str(failure) or "la búsqueda no respondió"
                     cache.retry_after = now + RETRY_AFTER
         related = [item for item in related if normalize(item.url) not in known]
+        sent = self._recommended_for_me(self.worker.settings, known, local)
         return SuggestionList(
-            items=[*related, *tips.from_history(local)],
+            items=[*sent, *related, *tips.from_history(local)],
             refreshed_at=at,
             related_error=error,
         )

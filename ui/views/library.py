@@ -46,11 +46,13 @@ class LibraryView(QWidget):
     play = Signal(str)
     folder = Signal(str)
     edit_tags = Signal(str)
+    recommend = Signal(str)
     refresh = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.items: list[Download] = []
+        self.can_recommend = False
         self.tags: dict[str, list[str]] = {}
         self.model = QStandardItemModel(self)
 
@@ -194,4 +196,6 @@ class LibraryView(QWidget):
         menu.addAction(strings.UI_MENU_PLAY, lambda: self.play.emit(id))
         menu.addAction(strings.UI_MENU_OPEN_FOLDER, lambda: self.folder.emit(id))
         menu.addAction(strings.UI_LIB_EDIT_TAGS, lambda: self.edit_tags.emit(id))
+        if self.can_recommend:
+            menu.addAction(strings.UI_RECO_MENU, lambda: self.recommend.emit(id))
         menu.exec(self.list.viewport().mapToGlobal(point))

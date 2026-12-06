@@ -29,6 +29,8 @@ from core.api_schema import (
     Download,
     DownloadList,
     Health,
+    Recommend,
+    RecommendationList,
     RetryChanges,
     Settings,
     Stats,
@@ -146,6 +148,14 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/suggestions")
     def suggestions(refresh: bool = False) -> SuggestionList:
         return backend.suggestions(refresh)
+
+    @api.get("/recommendations")
+    def recommendations() -> RecommendationList:
+        return backend.recommendations()
+
+    @api.post("/recommendations")
+    def recommend(request: Recommend) -> RecommendationList:
+        return backend.recommend(request)
 
     @api.delete("/history")
     def clear_history(state: JobState | None = None) -> ClearResult:

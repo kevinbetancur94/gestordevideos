@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLineEdit,
     QPushButton,
     QStackedWidget,
     QTableView,
@@ -38,6 +39,7 @@ class SuggestionsView(QWidget):
 
     refresh = Signal()
     download = Signal(str)  # id de la sugerencia
+    recommend = Signal(str)  # enlace a recomendar a los otros PCs
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -59,6 +61,20 @@ class SuggestionsView(QWidget):
         privacy = QLabel(strings.UI_SUGGEST_PRIVACY)
         privacy.setProperty("role", "secondary")
         privacy.setFont(text(Metrics.FONT_CAPTION))
+
+        self.reco_field = QLineEdit()
+        self.reco_field.setPlaceholderText(strings.UI_RECO_FIELD)
+        self.reco_field.setAccessibleName(strings.UI_RECO_FIELD)
+        self.reco_button = QPushButton(strings.UI_RECO_BUTTON)
+        self.reco_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reco_bar = QWidget()
+        bar = QHBoxLayout(self.reco_bar)
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.addWidget(self.reco_field, 1)
+        bar.addWidget(self.reco_button)
+        self.reco_bar.setVisible(False)  # solo en el PC principal con sincronización
+        self.reco_field.returnPressed.connect(self._send_reco)
+        self.reco_button.clicked.connect(self._send_reco)
 
         self.table = QTableView()
         self.table.setModel(self.model)
@@ -101,9 +117,15 @@ class SuggestionsView(QWidget):
         layout.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.M)
         layout.setSpacing(Metrics.M)
         layout.addLayout(head)
+        layout.addWidget(self.reco_bar)
         layout.addWidget(self.status)
         layout.addWidget(self.body, 1)
         layout.addWidget(privacy)
+
+    def _send_reco(self) -> None:
+        link = self.reco_field.text().strip()
+        if link:
+            self.recommend.emit(link)
 
     def set_busy(self, busy: bool) -> None:
         """Mientras busca no se puede pedir otra búsqueda."""

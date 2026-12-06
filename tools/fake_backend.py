@@ -16,6 +16,9 @@ from core.api_schema import (
     DownloadEvent,
     DownloadList,
     Health,
+    Recommend,
+    Recommendation,
+    RecommendationList,
     RemovedEvent,
     RetryChanges,
     Stats,
@@ -50,6 +53,7 @@ class FakeBackend(Simulation, FakeConfig):
         self.rate_hz, self.auto = rate_hz, auto
         self.jobs: dict[str, Job] = {}
         self._tag_map: dict[str, list[str]] = {}
+        self._recommended: list[Recommendation] = []
         self._lock = threading.RLock()
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
@@ -181,6 +185,24 @@ class FakeBackend(Simulation, FakeConfig):
             for n in (1, 2)
         ]
         return SuggestionList(items=items, refreshed_at=None)
+
+    def recommendations(self) -> RecommendationList:
+        return RecommendationList(items=list(self._recommended), limit=10)
+
+    def recommend(self, request: Recommend) -> RecommendationList:
+        item = Recommendation(
+            id=f"r{len(self._recommended)}",
+            url=request.url,
+            title=request.title or request.url,
+            site=request.site,
+            thumbnail_url=request.thumbnail_url,
+            duration_s=request.duration_s,
+            target=request.target,
+            author="PC de prueba",
+            created_at=datetime.now(UTC),
+        )
+        self._recommended = [*self._recommended, item][-10:]
+        return RecommendationList(items=self._recommended, limit=10)
 
     def history(
         self,

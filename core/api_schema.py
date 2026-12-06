@@ -147,6 +147,7 @@ class SuggestionKind(StrEnum):
     RELATED = "related"  # parecido a lo último descargado
     RETRY = "retry"  # falló o se canceló
     MISSING = "missing"  # descargado, pero el archivo ya no está
+    RECOMMENDED = "recommended"  # lo envió el PC principal
 
 
 class Suggestion(Model):
@@ -168,6 +169,38 @@ class SuggestionList(Model):
     items: list[Suggestion]
     refreshed_at: datetime | None
     related_error: str | None = None  # la búsqueda falló; se muestran las anteriores
+
+
+class Recommend(Model):
+    """Pedido del PC principal: recomendar un video a los demás PCs."""
+
+    url: str
+    title: str | None = None  # si falta, se intenta analizar el enlace
+    site: str | None = None
+    thumbnail_url: str | None = None
+    duration_s: float | None = None
+    target: str | None = None  # nombre de un PC; None = todos
+
+
+class Recommendation(Model):
+    """Una recomendación guardada en la carpeta sincronizada."""
+
+    id: str
+    url: str
+    title: str
+    site: str | None = None
+    thumbnail_url: str | None = None
+    duration_s: float | None = None
+    target: str | None = None
+    author: str  # PC que la envió
+    created_at: datetime
+
+
+class RecommendationList(Model):
+    """Las recomendaciones vigentes; `limit` es el máximo que se conserva."""
+
+    items: list[Recommendation]
+    limit: int
 
 
 class ToolUpdate(Model):

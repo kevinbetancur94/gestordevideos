@@ -1,7 +1,15 @@
 """Conecta la vista Sugerencias con la API: cargar, buscar de nuevo y descargar."""
 
 import strings
-from core.api_schema import CreateResult, Suggestion, SuggestionKind, SuggestionList
+from core.api_schema import (
+    CreateResult,
+    Recommend,
+    RecommendationList,
+    Settings,
+    Suggestion,
+    SuggestionKind,
+    SuggestionList,
+)
 from core.contracts import DownloadSpec, DuplicatePolicy
 from ui import nav
 from ui.api_http import ApiFailure
@@ -22,7 +30,21 @@ class SuggestionsController:
         self._busy = False
         view.refresh.connect(lambda: self.load(refresh=True))
         view.download.connect(self.download)
+        view.recommend.connect(self.recommend)
+        main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
+
+    def _settings(self, settings: Settings) -> None:
+        self.view.reco_bar.setVisible(can_recommend(settings))
+
+    def recommend(self, link: str) -> None:
+        def sent(result: RecommendationList) -> None:
+            self.view.reco_field.clear()
+            self.main.window.toasts.show(
+                strings.UI_RECO_SENT.format(count=len(result.items), limit=result.limit)
+            )
+
+        self.client.recommend(Recommend(url=link), sent, self.main._failed)
 
     def _entered(self, index: int) -> None:
         if index == SUGGESTIONS_VIEW and self.main.online and not self._busy:
@@ -70,6 +92,11 @@ class SuggestionsController:
             self.main.window.toasts.show(strings.UI_TOAST_SUGGEST_QUEUED)
 
         self.client.create([spec], created, self.main._failed)
+
+
+def can_recommend(settings: Settings) -> bool:
+    """Solo el PC principal con carpeta sincronizada puede recomendar."""
+    return bool(settings.sync_main and settings.sync_dir)
 
 
 def status_line(answer: SuggestionList) -> str:

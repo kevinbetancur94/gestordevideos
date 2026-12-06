@@ -1,0 +1,145 @@
+"""Recomendaciones del PC principal a los demás por la carpeta sincronizada."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from pytestqt.qtbot import QtBot
+from test_api import V1
+from test_queue import clip  # noqa: F401  (fixture: video de prueba)
+from test_suggest import FakeSearch, finish_one, parts  # noqa: F401  (fixture)
+
+from core.api_schema import (
+    Recommendation,
+    RecommendationList,
+    Settings,
+    SuggestionKind,
+    SuggestionList,
+)
+from core.storage.paths import Paths
+from core.suggest.recommend import FILE, MAX, RecommendStore
+from ui.suggestions_controller import can_recommend
+
+
+def rec(n: int, target: str | None = None) -> Recommendation:
+    return Recommendation(
+        id=f"r{n}",
+        url=f"https://sitio.test/v/{n}",
+        title=f"Video {n}",
+        target=target,
+        author="Principal",
+        created_at=datetime.now(UTC),
+    )
+
+
+def test_store_keeps_the_last_ten_replaces_repeats_and_survives_damage(
+    tmp_path: Path,
+) -> None:
+    store = RecommendStore(tmp_path)
+    assert store.read() == []
+    for n in range(12):
+        store.add(rec(n))
+    kept = store.read()
+    assert [r.id for r in kept] == [f"r{n}" for n in range(2, 12)] and len(kept) == MAX
+    again = store.add(rec(5))  # la misma URL: sube al final, no se duplica
+    assert [r.id for r in again][-1] == "r5" and len(again) == MAX
+    (tmp_path / FILE).write_text("{roto")
+    assert store.read() == []
+    (tmp_path / FILE).write_text('{"items": [{"x": 1}, 5]}')
+    assert store.read() == []
+
+
+def put(client: TestClient, **changes: object) -> None:
+    settings = client.get(f"{V1}/settings").json() | changes
+    assert client.put(f"{V1}/settings", json=settings).status_code == 200
+
+
+def recommend(client: TestClient, url: str, **extra: object) -> RecommendationList:
+    response = client.post(
+        f"{V1}/recommendations", json={"url": url, "title": "T", **extra}
+    )
+    assert response.status_code == 200, response.text
+    return RecommendationList.model_validate(response.json())
+
+
+def test_only_the_main_pc_with_a_sync_folder_can_recommend(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    client = parts[0]
+    refused = client.post(f"{V1}/recommendations", json={"url": "https://a.test/v"})
+    assert refused.status_code == 409
+    (tmp_path / "sync").mkdir()
+    put(
+        client, sync_dir=str(tmp_path / "sync"), sync_main=True, device_name="Principal"
+    )
+    bad = client.post(f"{V1}/recommendations", json={"url": "ftp://a.test/v"})
+    assert bad.status_code == 422
+    result = recommend(client, "https://a.test/v?token=secreto")
+    assert result.limit == MAX and len(result.items) == 1
+    assert "secreto" not in result.items[0].url  # la URL sale sin parámetros secretos
+
+
+def test_other_pcs_see_recommendations_first_and_only_their_own(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    client = parts[0]
+    sync = tmp_path / "sync"
+    sync.mkdir()
+    put(client, sync_dir=str(sync), sync_main=True, device_name="Principal")
+    recommend(client, "https://a.test/para-todos")
+    recommend(client, "https://a.test/solo-portatil", target="Portatil")
+    recommend(client, "https://a.test/solo-otro", target="Otro")
+    finish_one(client)
+    mine = client.get(f"{V1}/suggestions").json()
+    assert not [
+        i for i in mine["items"] if i["kind"] == "recommended"
+    ]  # el principal no
+    put(client, sync_main=False, device_name="Portatil")
+    items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
+    sent = [i for i in items if i.kind is SuggestionKind.RECOMMENDED]
+    assert [i.url for i in sent] == [
+        "https://a.test/solo-portatil",
+        "https://a.test/para-todos",
+    ]
+    assert items[0].kind is SuggestionKind.RECOMMENDED
+    assert sent[0].reason == "Recomendado por Principal"
+
+
+def test_related_are_capped_at_five_in_total(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+) -> None:
+    from core.suggest.related import Found
+
+    client, search, _ = parts
+    search.results = [
+        Found(f"V{n}", f"https://www.youtube.com/watch?v={n}", "youtube", None, 9, "x")
+        for n in range(9)
+    ]
+    finish_one(client)
+    items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
+    assert len([i for i in items if i.kind is SuggestionKind.RELATED]) == 5
+
+
+def test_can_recommend_needs_main_and_folder() -> None:
+    assert not can_recommend(Settings(download_dir="/x"))
+    assert not can_recommend(Settings(download_dir="/x", sync_main=True))
+    assert can_recommend(Settings(download_dir="/x", sync_main=True, sync_dir="/s"))
+
+
+def test_view_bar_is_hidden_until_main_and_emits_the_link(qtbot: QtBot) -> None:
+    from ui import fonts
+    from ui.views.suggestions import SuggestionsView
+
+    fonts.load()
+    view = SuggestionsView()
+    qtbot.addWidget(view)
+    view.show()
+    assert not view.reco_bar.isVisible()
+    view.reco_bar.setVisible(True)
+    got: list[str] = []
+    view.recommend.connect(got.append)
+    view.reco_field.setText("  https://a.test/v ")
+    view.reco_button.click()
+    assert got == ["https://a.test/v"]

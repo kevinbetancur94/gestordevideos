@@ -1,10 +1,20 @@
 """Conecta la Biblioteca con la API: cargar, reproducir y etiquetar."""
 
-from core.api_schema import Download, DownloadList, TagMap, TagSet
+import strings
+from core.api_schema import (
+    Download,
+    DownloadList,
+    Recommend,
+    RecommendationList,
+    Settings,
+    TagMap,
+    TagSet,
+)
 from core.contracts import JobState
 from core.sync import share
 from ui import nav
 from ui.controller import Controller
+from ui.suggestions_controller import can_recommend
 from ui.views.library import LibraryView
 from ui.widgets.error_actions import Action
 
@@ -20,7 +30,31 @@ class LibraryController:
         view.play.connect(lambda id: self._open(id, Action.PLAY))
         view.folder.connect(lambda id: self._open(id, Action.OPEN_FOLDER))
         view.edit_tags.connect(self._edit_tags)
+        view.recommend.connect(self._recommend)
+        main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
+
+    def _settings(self, settings: Settings) -> None:
+        self.view.can_recommend = can_recommend(settings)
+
+    def _recommend(self, id: str) -> None:
+        item = self._find(id)
+        if item is None:
+            return
+        request = Recommend(
+            url=item.url,
+            title=item.title,
+            site=item.site,
+            thumbnail_url=item.thumbnail_url,
+            duration_s=item.duration_s,
+        )
+
+        def sent(result: RecommendationList) -> None:
+            self.main.window.toasts.show(
+                strings.UI_RECO_SENT.format(count=len(result.items), limit=result.limit)
+            )
+
+        self.main.client.recommend(request, sent, self.main._failed)
 
     def _entered(self, index: int) -> None:
         if index == nav.LIBRARY and self.main.online:

@@ -251,14 +251,19 @@ def test_other_pc_rows_are_read_only(view: HistoryView) -> None:
 def test_clear_buttons_ask_and_remove_failed_then_all(app_: App, qtbot: QtBot) -> None:  # noqa: F811
     window, controller, dialogs = app_
     history = window.history
-    HistoryController(history, controller)
+    keep = HistoryController(history, controller)
     window.sidebar.select(2)
     qtbot.waitUntil(lambda: history.model.rowCount() > 3, timeout=5000)
 
     def failed() -> int:
         return sum(1 for d in history.model.items if d.state is JobState.FAILED)
 
-    assert failed() > 0
+    def wait_failed() -> bool:
+        if failed() == 0:
+            keep.load()  # la simulación tarda en fallar uno: se vuelve a pedir
+        return failed() > 0
+
+    qtbot.waitUntil(wait_failed, timeout=30000)
     dialogs.delete_answer = False
     history.clear_failed.click()
     assert dialogs.cleared_asked == [True] and failed() > 0  # dijo que no

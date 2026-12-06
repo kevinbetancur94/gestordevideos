@@ -1184,3 +1184,17 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 - Sugerencias: `parse` ya no depende de que `id` coincida con la consulta (cae al título
   y luego al orden de líneas); una búsqueda sin resultados no se guarda en caché (antes
   quedaba "vacía" 6 h) y reintenta tras una pausa; las semillas salen de todo el historial.
+
+## Recomendaciones del PC principal (un solo sentido)
+
+- El PC principal (`sync_main` + `sync_dir`) escribe `recomendaciones.json` en la carpeta
+  sincronizada: un solo escritor, escritura atómica, máximo 10 (la más vieja cae; la
+  misma URL se reemplaza). `core/suggest/recommend.py` (`RecommendStore`).
+- API: `POST /v1/recommendations` (409 si no es el principal con carpeta; la URL se
+  guarda sin parámetros secretos; sin título se intenta analizar) y
+  `GET /v1/recommendations`.
+- Los demás PCs las ven al principio de Sugerencias (`kind=recommended`, «Recomendado por
+  <PC>»), si son para todos o para su nombre (`target`) y aún no las descargaron.
+- UI del principal: menú «Recomendar a mis otros PCs» en Biblioteca y un campo de enlace
+  en Sugerencias; ambos solo visibles en el principal con carpeta.
+- Relacionadas por búsquedas propias: como máximo 5 en total (`MAX_RELATED`).
