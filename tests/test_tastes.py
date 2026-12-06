@@ -117,6 +117,7 @@ def test_first_run_asks_once_and_the_button_asks_again(app_: App, qtbot: QtBot) 
 def test_main_pc_sees_the_shared_tastes_in_suggestions(app_: App, qtbot: QtBot) -> None:  # noqa: F811
     window, controller, _ = app_
     keep = TastesController(window.suggestions, controller)
+    keep._asked = True  # aquí no se prueba el primer arranque: evita respuestas tardías
     assert controller.settings is not None
     main = controller.settings.model_copy(update={"sync_main": True, "sync_dir": "/s"})
     controller.settings_changed.emit(main)
