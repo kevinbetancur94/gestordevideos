@@ -26,6 +26,7 @@ from ui.fonts import mono, text
 from ui.metrics import Metrics
 from ui.thumbs import loader
 from ui.widgets.empty_state import EmptyState
+from ui.widgets.for_you import ForYouPanel
 from ui.widgets.thumb_delegate import ThumbDelegate
 
 ROW_H = 56
@@ -54,6 +55,7 @@ class SuggestionsView(QWidget):
         self.button.setProperty("role", "primary")
         self.button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.button.clicked.connect(self.refresh)
+        self.home = ForYouPanel()
         self.tastes_button = QPushButton(strings.UI_TASTE_BUTTON)
         self.tastes_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.others = QLabel()
@@ -124,6 +126,7 @@ class SuggestionsView(QWidget):
         layout.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.M)
         layout.setSpacing(Metrics.M)
         layout.addLayout(head)
+        layout.addWidget(self.home)
         layout.addWidget(self.reco_bar)
         layout.addWidget(self.others)
         layout.addWidget(self.status)

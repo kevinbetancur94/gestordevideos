@@ -1,0 +1,84 @@
+"""«Para ti»: ánimos, sorpresa y resumen de la semana."""
+
+import random
+from pathlib import Path
+
+import strings
+from core.api_schema import Download, DownloadList, SuggestionList, WeeklySummary
+from core.contracts import JobState
+from ui import home, nav
+from ui.api_http import ApiFailure
+from ui.controller import Controller
+from ui.suggestions_controller import SuggestionsController
+from ui.views.suggestions import SuggestionsView
+from ui.widgets.error_actions import Action
+
+LIMIT = 500
+
+
+class HomeController:
+    def __init__(
+        self,
+        view: SuggestionsView,
+        main: Controller,
+        suggestions: SuggestionsController,
+    ) -> None:
+        self.view, self.main, self.suggestions = view, main, suggestions
+        self._last_pick: str | None = None
+        self._ticket = 0
+        view.home.mood.connect(self.mood)
+        view.home.surprise.connect(self.surprise)
+        main.window.sidebar.selected.connect(self._entered)
+
+    def _entered(self, index: int) -> None:
+        if index == nav.SUGGESTIONS and self.main.online:
+            self.view.home.refresh_greeting()
+            self.main.client.weekly_summary(self._week, self.main._failed)
+
+    def _week(self, summary: WeeklySummary) -> None:
+        self.view.home.set_week(home.week_line(summary))
+
+    def mood(self, name: str) -> None:
+        self._ticket += 1
+        ticket = self._ticket
+        self.view.home.set_busy(True)
+        self.view.status.setText(strings.UI_SUGGEST_BUSY)
+
+        def got(answer: SuggestionList) -> None:
+            if ticket != self._ticket:
+                return
+            self.view.home.set_busy(False)
+            line = strings.UI_HOME_MOOD_STATUS
+            if not answer.items:
+                line = strings.UI_HOME_MOOD_EMPTY
+            if answer.related_error:
+                line = strings.UI_SUGGEST_ERROR.format(detail=answer.related_error)
+            self.suggestions.show(answer, line)
+
+        def failed(failure: ApiFailure) -> None:
+            if ticket == self._ticket:
+                self.view.home.set_busy(False)
+                self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
+
+        self.main.client.mood(name, got, failed)
+
+    def surprise(self) -> None:
+        self.main.client.history(
+            self.pick, self.main._failed, state=JobState.COMPLETED, limit=LIMIT
+        )
+
+    def pick(self, page: DownloadList) -> None:
+        """Un video descargado al azar, distinto del anterior, y lo abre."""
+        options = [
+            d
+            for d in page.items
+            if d.path and Path(d.path).is_file() and d.id != self._last_pick
+        ]
+        if not options:
+            self.main.window.toasts.show(strings.UI_HOME_SURPRISE_NONE)
+            return
+        chosen: Download = random.choice(options)
+        self._last_pick = chosen.id
+        title = chosen.title or chosen.url
+        self.main.window.toasts.show(strings.UI_HOME_SURPRISE_PICK.format(title=title))
+        self.main._open(chosen.path, Action.PLAY)

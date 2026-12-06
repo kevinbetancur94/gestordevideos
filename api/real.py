@@ -11,6 +11,7 @@ from api import APP_VERSION
 from api.backend import ApiProblem, sort_and_page
 from api.events import EventHub
 from api.real_config import ConfigEndpoints
+from api.real_home import HomeEndpoints
 from api.real_suggest import SuggestEndpoints
 from api.real_tastes import TastesEndpoints
 from api.real_update import AppUpdateEndpoints
@@ -80,7 +81,11 @@ def default_engine(settings: Settings, jar: CookieJar) -> ChainEngine:
 
 
 class RealBackend(
-    ConfigEndpoints, SuggestEndpoints, TastesEndpoints, AppUpdateEndpoints
+    ConfigEndpoints,
+    SuggestEndpoints,
+    TastesEndpoints,
+    HomeEndpoints,
+    AppUpdateEndpoints,
 ):
     """Cola, historial, ajustes y cookies del usuario."""
 

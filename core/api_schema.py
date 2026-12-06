@@ -224,6 +224,18 @@ class DeviceTastesList(Model):
     items: list[DeviceTastes]
 
 
+class TagCount(Model):
+    tag: str  # identificador del catálogo de gustos
+    count: int
+
+
+class WeeklySummary(Model):
+    """Lo descargado en los últimos 7 días y de qué iba, según los títulos."""
+
+    total: int
+    top: list[TagCount]
+
+
 class ToolUpdate(Model):
     """Resultado de actualizar o restaurar una herramienta (yt-dlp)."""
 

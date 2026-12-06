@@ -40,8 +40,10 @@ from core.api_schema import (
     TagSet,
     Tastes,
     ToolUpdate,
+    WeeklySummary,
 )
 from core.contracts import EngineError, ErrorCode, JobState, MediaInfo
+from core.suggest.moods import Mood
 
 Offset = Annotated[int, Query(ge=0)]
 Limit = Annotated[int, Query(ge=1, le=10_000)]
@@ -150,6 +152,14 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/suggestions")
     def suggestions(refresh: bool = False) -> SuggestionList:
         return backend.suggestions(refresh)
+
+    @api.get("/summary/weekly")
+    def weekly_summary() -> WeeklySummary:
+        return backend.weekly_summary()
+
+    @api.get("/moods/{name}")
+    def mood(name: Mood) -> SuggestionList:
+        return backend.mood(name)
 
     @api.get("/tastes")
     def get_tastes() -> Tastes:

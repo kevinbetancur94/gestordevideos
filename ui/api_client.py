@@ -30,6 +30,7 @@ from core.api_schema import (
     TagSet,
     Tastes,
     ToolUpdate,
+    WeeklySummary,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
 from ui.api_http import (
@@ -68,6 +69,7 @@ _TAG_SET = _adapter(TagSet)
 _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
 _TASTES = _adapter(Tastes)
+_WEEKLY = _adapter(WeeklySummary)
 _OTHER_TASTES = _adapter(DeviceTastesList)
 _RECOMMENDATIONS = _adapter(RecommendationList)
 
@@ -238,6 +240,21 @@ class ApiClient(Transport):
             on_ok,
             on_error,
             params=params,
+            timeout=SLOW_TIMEOUT_S * 3,
+        )
+
+    def weekly_summary(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`WeeklySummary`: de qué iban las descargas de la semana."""
+        self._send("GET", "/summary/weekly", _WEEKLY, on_ok, on_error)
+
+    def mood(self, name: str, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`SuggestionList` buscada según el ánimo (soft, intense, new, same)."""
+        self._send(
+            "GET",
+            f"/moods/{name}",
+            _SUGGESTIONS,
+            on_ok,
+            on_error,
             timeout=SLOW_TIMEOUT_S * 3,
         )
 

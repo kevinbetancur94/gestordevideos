@@ -1210,3 +1210,20 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
   `gustos-<PC>.json` (un escritor por archivo); sin permiso se borra.
 - `GET /v1/tastes/others`: solo el PC principal; lista lo compartido por los demás y la
   pestaña Sugerencias lo muestra en una línea. Nada más sale del PC.
+
+## «Para ti» (antes Sugerencias): ánimos, sorpresa y resumen
+
+- Cabecera con saludo según la hora (`ui/home.py`) y tres ánimos: «Suave y lento»,
+  «Intenso», «Algo nuevo», más «Más de eso» (lo de la semana). `GET /v1/moods/{name}`
+  arma de 1 a 3 búsquedas con las etiquetas de gustos de la persona
+  (`core/suggest/moods.py`); los ánimos +18 solo usan etiquetas de adultos si la persona
+  confirmó la mayoría de edad. Sin caché; la búsqueda es la misma de relacionados
+  (yt-dlp `ytsearch`), así que sus resultados dependen de lo que ofrezca ese buscador.
+- «Sorpréndeme»: abre en el reproductor del sistema un video ya descargado al azar,
+  distinto del anterior (`HomeController.pick`).
+- `GET /v1/summary/weekly`: completadas de los últimos 7 días contadas por palabras clave
+  de los títulos (`core/insights.py`), todo local. Se muestra como «Esta semana tu onda
+  fue: …». Incluye géneros generales (acción, suspenso…) y los +18.
+- Las recomendaciones del PC principal llegan veladas: un aviso «Tu PC principal te dejó N
+  sorpresa(s)…» y un botón «Descubrir» (por sesión). El modo discreto (mosaico, revelar al
+  pasar el ratón) ya existía en la Biblioteca.

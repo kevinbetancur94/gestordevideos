@@ -27,10 +27,12 @@ from core.api_schema import (
     Suggestion,
     SuggestionKind,
     SuggestionList,
+    TagCount,
     TagMap,
     TagSet,
     Tastes,
     ToolUpdate,
+    WeeklySummary,
 )
 from core.contracts import (
     DownloadSpec,
@@ -189,6 +191,23 @@ class FakeBackend(Simulation, FakeConfig):
             for n in (1, 2)
         ]
         return SuggestionList(items=items, refreshed_at=None)
+
+    def weekly_summary(self) -> WeeklySummary:
+        top = [TagCount(tag="accion", count=2), TagCount(tag="suspenso", count=1)]
+        return WeeklySummary(total=3, top=top)
+
+    def mood(self, name: str) -> SuggestionList:
+        item = Suggestion(
+            id=f"mood:{name}",
+            kind=SuggestionKind.RELATED,
+            title=f"Video para el ánimo {name}",
+            url=f"https://example.com/mood/{name}",
+            site="example",
+            thumbnail_url=None,
+            duration_s=90.0,
+            reason="Para tu ánimo",
+        )
+        return SuggestionList(items=[item], refreshed_at=None)
 
     def tastes(self) -> Tastes:
         return self._tastes

@@ -1,0 +1,94 @@
+"""Cabecera de «Para ti»: saludo, ánimos, sorpresa, resumen de la semana y sorpresas."""
+
+from datetime import datetime
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+import strings
+from ui import home
+from ui.fonts import text
+from ui.metrics import Metrics
+
+MOODS = (
+    ("soft", strings.UI_MOOD_SOFT),
+    ("intense", strings.UI_MOOD_INTENSE),
+    ("new", strings.UI_MOOD_NEW),
+)
+
+
+class ForYouPanel(QWidget):
+    """Solo muestra y avisa; qué hace cada botón lo decide `HomeController`."""
+
+    mood = Signal(str)
+    surprise = Signal()
+    reveal = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.greeting = QLabel(home.greeting(datetime.now().hour))
+        self.greeting.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
+        self.moods: dict[str, QPushButton] = {}
+        row = QHBoxLayout()
+        for key, label in MOODS:
+            button = QPushButton(label)
+            button.setProperty("role", "primary")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
+            self.moods[key] = button
+            row.addWidget(button)
+        self.surprise_button = QPushButton(strings.UI_MOOD_SURPRISE)
+        self.surprise_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.surprise_button.clicked.connect(self.surprise)
+        row.addWidget(self.surprise_button)
+        row.addStretch(1)
+
+        self.week = QLabel()
+        self.week.setProperty("role", "secondary")
+        self.more = QPushButton(strings.UI_HOME_WEEK_MORE)
+        self.more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.more.clicked.connect(lambda: self.mood.emit("same"))
+        self.week_row = QWidget()
+        week = QHBoxLayout(self.week_row)
+        week.setContentsMargins(0, 0, 0, 0)
+        week.addWidget(self.week)
+        week.addWidget(self.more)
+        week.addStretch(1)
+        self.week_row.setVisible(False)
+
+        self.teaser = QLabel()
+        self.reveal_button = QPushButton(strings.UI_HOME_REVEAL)
+        self.reveal_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reveal_button.clicked.connect(self.reveal)
+        self.teaser_row = QWidget()
+        teaser = QHBoxLayout(self.teaser_row)
+        teaser.setContentsMargins(0, 0, 0, 0)
+        teaser.addWidget(self.teaser)
+        teaser.addWidget(self.reveal_button)
+        teaser.addStretch(1)
+        self.teaser_row.setVisible(False)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(Metrics.S)
+        layout.addWidget(self.greeting)
+        layout.addLayout(row)
+        layout.addWidget(self.teaser_row)
+        layout.addWidget(self.week_row)
+
+    def refresh_greeting(self, hour: int | None = None) -> None:
+        now = datetime.now().hour if hour is None else hour
+        self.greeting.setText(home.greeting(now))
+
+    def set_week(self, line: str | None) -> None:
+        self.week.setText(line or "")
+        self.week_row.setVisible(bool(line))
+
+    def set_teaser(self, count: int) -> None:
+        self.teaser.setText(strings.UI_HOME_TEASER.format(count=count))
+        self.teaser_row.setVisible(count > 0)
+
+    def set_busy(self, busy: bool) -> None:
+        for button in (*self.moods.values(), self.more, self.surprise_button):
+            button.setEnabled(not busy)

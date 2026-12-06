@@ -19,6 +19,7 @@ from ui.clipboard_watcher import ClipboardWatcher
 from ui.controller import Controller
 from ui.first_run_controller import FirstRunController
 from ui.history_controller import HistoryController
+from ui.home_controller import HomeController
 from ui.launcher import SERVE_FLAG, ApiProcess, answers
 from ui.library_controller import LibraryController
 from ui.settings_controller import SettingsController
@@ -74,10 +75,12 @@ def main(argv: list[str] | None = None) -> int:
     window = shell.Shell(QSettings(str(config / "ventana.ini"), ini))
     api = ApiConfig(url, token)
     controller = Controller(window, ApiClient(api), EventStream(api, window))
+    suggestions = SuggestionsController(window.suggestions, controller)
     controller.helpers = [  # sin esta referencia Python las soltaría
         HistoryController(window.history, controller),
         LibraryController(window.library, controller),
-        SuggestionsController(window.suggestions, controller),
+        suggestions,
+        HomeController(window.suggestions, controller, suggestions),
         StatsController(window.stats, controller),
         TastesController(window.suggestions, controller),
         SettingsController(window.settings, controller),

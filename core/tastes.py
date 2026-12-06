@@ -17,6 +17,7 @@ GENERAL = (
     "musica",
     "documentales",
     "misterio",
+    "suspenso",
     "aventura",
 )
 ALL = (*ADULT, *GENERAL)

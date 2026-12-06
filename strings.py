@@ -206,7 +206,7 @@ UI_WINDOW_TITLE = "Descargador"
 UI_NAV_DOWNLOADS = "Descargas"
 UI_NAV_CAPTURE = "Capturar"
 UI_NAV_HISTORY = "Historial"
-UI_NAV_SUGGESTIONS = "Sugerencias"
+UI_NAV_SUGGESTIONS = "Para ti"
 UI_NAV_STATS = "Estadísticas"
 UI_NAV_SETTINGS = "Ajustes"
 UI_NAV_TIP = "{name} ({shortcut})"
@@ -586,7 +586,7 @@ UI_BROWSER_POPUPS = "Bloqueé {count} ventanas emergentes"
 UI_BROWSER_UNAVAILABLE = "El navegador no está disponible en este equipo."
 
 # --- Sugerencias
-UI_SUGGEST_TITLE = "Sugerencias"
+UI_SUGGEST_TITLE = "Para ti"
 UI_SUGGEST_HINT = "Parecidas a lo último que descargaste, y atajos de tu historial."
 UI_SUGGEST_REFRESH = "Buscar de nuevo"
 UI_SUGGEST_DOWNLOAD = "Descargar"
@@ -600,9 +600,9 @@ UI_SUGGEST_ERROR = "No se pudo buscar ahora ({detail}); se muestran las anterior
 UI_SUGGEST_PRIVACY = (
     "Para buscar, los títulos de tus últimas descargas se envían a YouTube."
 )
-UI_EMPTY_SUGGEST = "Sin sugerencias por ahora"
-UI_EMPTY_SUGGEST_HINT = "Descarga algo y aquí aparecerán videos parecidos."
-UI_TOAST_SUGGEST_QUEUED = "Añadida a la cola."
+UI_EMPTY_SUGGEST = "Aquí no hay nada todavía… ¿empezamos?"
+UI_EMPTY_SUGGEST_HINT = "Descarga algo, o elige un ánimo arriba, y te sorprendo."
+UI_TOAST_SUGGEST_QUEUED = "Anotada. Ya casi es tuya."
 UI_RECO_FIELD = "Enlace para recomendar a tus otros PCs"
 UI_RECO_BUTTON = "Recomendar"
 UI_RECO_MENU = "Recomendar a mis otros PCs"
@@ -664,7 +664,7 @@ UI_TASTE_SHARE_NOTE = (
 UI_TASTE_SAVE = "Guardar"
 UI_TASTE_SKIP = "Omitir"
 UI_TASTE_BUTTON = "Mis gustos"
-UI_TASTE_SAVED = "Gustos guardados."
+UI_TASTE_SAVED = "Anotado. Ahora te conozco un poco mejor."
 UI_TASTE_OTHERS = "Gustos de tus otros PCs: {lines}"
 UI_TASTE_OTHERS_NONE = "Ningún otro PC ha compartido sus gustos todavía."
 UI_TASTE_NO_TAGS = "sin marcar"
@@ -688,5 +688,24 @@ UI_TASTE_LABELS = {
     "musica": "Música",
     "documentales": "Documentales",
     "misterio": "Misterio",
+    "suspenso": "Suspenso",
     "aventura": "Aventura",
 }
+
+# --- Para ti: saludo, ánimos, sorpresa, resumen y sorpresas del principal
+UI_HOME_GREET_NIGHT = "Todavía despierto… ¿qué se te antoja?"
+UI_HOME_GREET_MORNING = "Buenos días… ¿qué se te antoja hoy?"
+UI_HOME_GREET_AFTERNOON = "Buenas tardes… ¿qué se te antoja hoy?"
+UI_HOME_GREET_EVENING = "Buenas noches… ¿qué se te antoja hoy?"
+UI_MOOD_SOFT = "Suave y lento"
+UI_MOOD_INTENSE = "Intenso"
+UI_MOOD_NEW = "Algo nuevo"
+UI_MOOD_SURPRISE = "Sorpréndeme"
+UI_HOME_MOOD_STATUS = "Elegido para tu ánimo."
+UI_HOME_MOOD_EMPTY = "Esta vez no encontré nada. Prueba otro ánimo."
+UI_HOME_WEEK = "Esta semana tu onda fue: {tags}."
+UI_HOME_WEEK_MORE = "Más de eso"
+UI_HOME_TEASER = "Tu PC principal te dejó {count} sorpresa(s) esperándote…"
+UI_HOME_REVEAL = "Descubrir"
+UI_HOME_SURPRISE_PICK = "Esta es para ti: {title}"
+UI_HOME_SURPRISE_NONE = "Aún no tienes videos para sorprenderte. Prueba un ánimo."

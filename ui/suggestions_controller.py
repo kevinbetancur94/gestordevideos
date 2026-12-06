@@ -28,8 +28,11 @@ class SuggestionsController:
         self.items: dict[str, Suggestion] = {}
         self._ticket = 0  # respuestas viejas no pisan las nuevas
         self._busy = False
+        self.revealed = False  # las sorpresas del principal salen al «Descubrir»
+        self._last: SuggestionList | None = None
         view.refresh.connect(lambda: self.load(refresh=True))
         view.download.connect(self.download)
+        view.home.reveal.connect(self.reveal)
         view.recommend.connect(self.recommend)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
@@ -63,8 +66,7 @@ class SuggestionsController:
                 return
             self._busy = False
             self.view.set_busy(False)
-            self.items = {item.id: item for item in answer.items}
-            self.view.show_list(answer.items, status_line(answer))
+            self.show(answer, status_line(answer))
 
         def failed(failure: ApiFailure) -> None:
             if ticket != self._ticket:
@@ -74,6 +76,21 @@ class SuggestionsController:
             self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
         self.client.suggestions(got, failed, refresh=refresh)
+
+    def show(self, answer: SuggestionList, status: str) -> None:
+        """Muestra la lista; sin «Descubrir», las recomendaciones van veladas."""
+        self._last = answer
+        self.items = {item.id: item for item in answer.items}
+        sent = [i for i in answer.items if i.kind is SuggestionKind.RECOMMENDED]
+        veiled = bool(sent) and not self.revealed
+        shown = [i for i in answer.items if not (veiled and i in sent)]
+        self.view.home.set_teaser(len(sent) if veiled else 0)
+        self.view.show_list(shown, status)
+
+    def reveal(self) -> None:
+        self.revealed = True
+        if self._last is not None:
+            self.show(self._last, status_line(self._last))
 
     def download(self, id: str) -> None:
         item = self.items.get(id)
