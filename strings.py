@@ -651,7 +651,8 @@ UI_TASTE_INTRO = (
     "puedes omitirlo y cambiarlo cuando quieras desde Sugerencias."
 )
 UI_TASTE_ADULT_CONFIRM = "Soy mayor de 18 años (habilita las opciones para adultos)"
-UI_TASTE_GROUP_ADULT = "Para adultos"
+UI_TASTE_GROUP_SUGGESTIVE = "Para adultos: sugerente"
+UI_TASTE_GROUP_EXPLICIT = "Para adultos: explícito"
 UI_TASTE_GROUP_GENERAL = "Generales"
 UI_TASTE_SHARE = (
     "Compartir mis gustos con el PC principal para que me recomiende videos"
@@ -672,6 +673,12 @@ UI_TASTE_LABELS = {
     "sensual": "Sensual",
     "pasional": "Pasional",
     "solo_adultos": "Solo adultos",
+    "porno": "Porno",
+    "amateur": "Amateur",
+    "parejas": "Parejas",
+    "lenceria": "Lencería",
+    "lesbico": "Lésbico",
+    "maduras": "Maduras",
     "accion": "Acción",
     "terror": "Terror",
     "comedia": "Comedia",

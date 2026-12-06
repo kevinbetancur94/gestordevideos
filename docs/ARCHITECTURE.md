@@ -1202,8 +1202,8 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 ## Gustos (primer arranque)
 
 - La primera vez (o desde «Mis gustos» en Sugerencias) se abre un diálogo con casillas:
-  generales (acción, terror…) y un grupo «Para adultos» (erótico, sensual, pasional, solo
-  adultos) que sigue deshabilitado hasta confirmar ser mayor de 18. El servidor descarta
+  generales (acción, terror…) y un grupo «Para adultos» en dos niveles (sugerente: erótico, sensual, pasional, solo
+  adultos; explícito: porno, amateur, parejas, lencería, lésbico, maduras) que sigue deshabilitado hasta confirmar ser mayor de 18. El servidor descarta
   las etiquetas de adultos si `adult` es falso. Omitir cuenta como contestado.
 - `GET/PUT /v1/tastes`: se guardan en `gustos.json` (datos locales). Solo si la persona
   marca «Compartir con el PC principal» y el PC tiene carpeta sincronizada, se escribe

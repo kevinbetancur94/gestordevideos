@@ -4,7 +4,9 @@ Los identificadores son fijos (la interfaz les pone nombre). Los de adultos solo
 guardan si la persona confirmó ser mayor de edad.
 """
 
-ADULT = ("erotico", "sensual", "pasional", "solo_adultos")
+SUGGESTIVE = ("erotico", "sensual", "pasional", "solo_adultos")
+EXPLICIT = ("porno", "amateur", "parejas", "lenceria", "lesbico", "maduras")
+ADULT = (*SUGGESTIVE, *EXPLICIT)
 GENERAL = (
     "accion",
     "terror",

@@ -32,8 +32,14 @@ class TasteDialog(QDialog):
         intro.setWordWrap(True)
         self.adult = QCheckBox(strings.UI_TASTE_ADULT_CONFIRM)
         self.adult.setChecked(current.adult)
-        self.adult_group = self._group(
-            strings.UI_TASTE_GROUP_ADULT, tastes.ADULT, current
+        self.adult_group = QWidget()  # los dos grupos +18 se habilitan juntos
+        inner = QVBoxLayout(self.adult_group)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.addWidget(
+            self._group(strings.UI_TASTE_GROUP_SUGGESTIVE, tastes.SUGGESTIVE, current)
+        )
+        inner.addWidget(
+            self._group(strings.UI_TASTE_GROUP_EXPLICIT, tastes.EXPLICIT, current)
         )
         general = self._group(strings.UI_TASTE_GROUP_GENERAL, tastes.GENERAL, current)
         self.adult_group.setEnabled(current.adult)

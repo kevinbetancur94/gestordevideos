@@ -22,6 +22,8 @@ def test_clean_drops_unknown_and_adult_tags_without_confirmation() -> None:
     raw = [" Erotico ", "accion", "accion", "inventada", "terror"]
     assert tastes.clean(raw, adult=True) == ["erotico", "accion", "terror"]
     assert tastes.clean(raw, adult=False) == ["accion", "terror"]
+    assert tastes.clean(["Porno", "gay", "fetiche"], adult=True) == ["porno"]
+    assert tastes.clean(["porno"], adult=False) == []
     assert set(strings.UI_TASTE_LABELS) == set(tastes.ALL)  # todas tienen nombre
 
 
@@ -80,11 +82,12 @@ def test_dialog_gates_adult_options_and_skip_counts_as_answered(
     assert not dialog.adult_group.isEnabled()
     dialog.boxes["accion"].setChecked(True)
     dialog.boxes["erotico"].setChecked(True)
+    dialog.boxes["porno"].setChecked(True)
     result = dialog.result_tastes(saved=True)
     assert result.tags == ["accion"] and result.answered and result.share
     dialog.adult.setChecked(True)
     assert dialog.adult_group.isEnabled()
-    assert dialog.result_tastes(saved=True).tags == ["erotico", "accion"]
+    assert dialog.result_tastes(saved=True).tags == ["erotico", "porno", "accion"]
     skipped = dialog.result_tastes(saved=False)
     assert skipped == Tastes(answered=True)
 
