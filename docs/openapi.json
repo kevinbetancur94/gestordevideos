@@ -1170,7 +1170,7 @@
             "type": "string"
           },
           "fragment_concurrency": {
-            "default": 4,
+            "default": 8,
             "maximum": 16.0,
             "minimum": 1.0,
             "title": "Fragment Concurrency",

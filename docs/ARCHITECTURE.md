@@ -1166,3 +1166,12 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 
 - Portapapeles: el aviso en un toast dentro de la ventana no se veía con la app detrás; ahora es una ventana flotante propia (`ui/widgets/clip_popup.py`, esquina inferior derecha, sin robar foco, 15 s). El interruptor `clipboard_monitor` pasa a estar activado de fábrica (los ajustes ya guardados con `false` lo conservan: hay que activarlo en Ajustes).
 - Velocidad: para YouTube se añade `--http-chunk-size 10M` (evita el freno que YouTube aplica a descargas de un solo archivo largo). `--concurrent-fragments` solo acelera formatos fragmentados (HLS/DASH). Sin medir en un PC real todavía.
+
+## Velocidad (independiente del sitio)
+
+- Archivos directos: si el servidor declara `Accept-Ranges: bytes` y el archivo pesa
+  ≥ 8 MB, `core/generic/direct.py` lo baja en trozos de 4 MB con `fragment_concurrency`
+  conexiones a la vez sobre `media.multi` (progreso en `multi.json`, reanudable). Si el
+  servidor ignora el rango (responde 200), vuelve a una sola conexión.
+- HLS/DASH: `fragment_concurrency` por defecto sube de 4 a 8.
+- El motor yt-dlp conserva `--http-chunk-size` solo en YouTube (donde está comprobado).

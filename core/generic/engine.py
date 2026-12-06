@@ -62,6 +62,7 @@ class Sniffed:
     size: int | None = None
     etag: str | None = None
     head: bytes = b""
+    ranges: bool = False  # el servidor admite pedir rangos de bytes
 
 
 def status_error(error: HttpStatus) -> EngineError:
@@ -130,6 +131,7 @@ class GenericEngine:
             final = str(response.url)
             size = response.headers.get("content-length")
             etag = response.headers.get("etag")
+            ranges = "bytes" in response.headers.get("accept-ranges", "").lower()
             start = head.decode("utf-8", "ignore")
             if looks_like_hls(start) or looks_like_mpd(start):
                 rest = b"".join(chunks)
@@ -141,7 +143,7 @@ class GenericEngine:
                 ErrorCode.UNSUPPORTED_URL, "no es un video ni un manifiesto"
             )
         total = int(size) if size and size.isdigit() else None
-        return Sniffed("direct", final, None, kind_type, total, etag, head[:16])
+        return Sniffed("direct", final, None, kind_type, total, etag, head[:16], ranges)
 
     # --- DownloadEngine
 
@@ -350,6 +352,8 @@ class GenericEngine:
                         ext,
                         found.etag,
                         found.size,
+                        self.fragments,
+                        found.ranges,
                     )  # fmt: skip
                 ]
             if found.kind == "dash":

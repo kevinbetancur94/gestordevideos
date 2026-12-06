@@ -5,13 +5,20 @@ tamaño para saber si el servidor cambió el archivo entre una vez y otra.
 """
 
 import json
+import threading
 import time
+from collections import deque
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from core.contracts import CancelToken, EngineError, ErrorCode, Progress
 from core.engine.download import DownloadCanceled
 from core.generic.http import CHUNK, Fetcher
+from core.generic.playlist import ByteRange
+
+MULTI_MIN_BYTES = 8 * 1024 * 1024  # por debajo, una conexión basta
+SLICE_BYTES = 4 * 1024 * 1024
 
 TYPES = {
     "video/mp4": ".mp4",
@@ -58,9 +65,23 @@ def download_direct(
     extension: str,
     etag: str | None,
     size: int | None,
+    connections: int = 1,
+    ranges: bool = False,
 ) -> Path:
-    """Devuelve `media<ext>`; ante un corte, reanuda desde donde quedó."""
+    """Devuelve `media<ext>`; ante un corte, reanuda desde donde quedó.
+
+    Si el servidor admite rangos y el archivo es grande, lo baja con varias
+    conexiones a la vez (muchos servidores limitan cada conexión, no la cuenta).
+    Si el servidor ignora el rango, vuelve a una sola conexión.
+    """
     folder.mkdir(parents=True, exist_ok=True)
+    if ranges and size and size >= MULTI_MIN_BYTES and connections > 1:
+        try:
+            return _download_multi(
+                fetcher, url, folder, cancel, report, extension, etag, size, connections
+            )
+        except _NoRanges:
+            pass
     part, meta = folder / "media.part", folder / "direct.json"
     previous = _read(meta)
     if previous.get("etag") != etag or previous.get("size") != size:
@@ -120,3 +141,104 @@ def _tell(
             elapsed_s=elapsed,
         )
     )
+
+
+class _NoRanges(Exception):
+    """El servidor respondió con el archivo entero a una petición de rango."""
+
+
+def _download_multi(
+    fetcher: Fetcher,
+    url: str,
+    folder: Path,
+    cancel: CancelToken,
+    report: Callable[[Progress], None],
+    extension: str,
+    etag: str | None,
+    size: int,
+    connections: int,
+) -> Path:
+    part, meta = folder / "media.multi", folder / "multi.json"
+    slices = [
+        ByteRange(min(SLICE_BYTES, size - at), at) for at in range(0, size, SLICE_BYTES)
+    ]
+    previous = _read(meta)
+    raw = previous.get("done")
+    listed = raw if isinstance(raw, list) else []
+    same = (
+        previous.get("etag") == etag
+        and previous.get("size") == size
+        and part.exists()
+        and part.stat().st_size == size
+        and isinstance(raw, list)
+    )
+    done: set[int] = {i for i in listed if isinstance(i, int)} if same else set()
+    if not same:
+        with part.open("wb") as handle:
+            handle.truncate(size)  # hueco final
+    lock = threading.Lock()
+    recent: deque[tuple[float, int]] = deque(maxlen=20)
+    state = {"bytes": sum(slices[i].length for i in done)}
+    started = time.monotonic()
+
+    def save() -> None:
+        meta.write_text(json.dumps({"etag": etag, "size": size, "done": sorted(done)}))
+
+    def advance(count: int) -> None:
+        with lock:
+            state["bytes"] += count
+            now = time.monotonic()
+            recent.append((now, state["bytes"]))
+            speed = None
+            if len(recent) > 1 and now > recent[0][0]:
+                speed = (state["bytes"] - recent[0][1]) / (now - recent[0][0])
+            eta = (size - state["bytes"]) / speed if speed else None
+            snapshot = Progress(
+                downloaded_bytes=state["bytes"],
+                total_bytes=size,
+                speed_bps=speed,
+                eta_s=eta,
+                elapsed_s=now - started,
+            )
+        report(snapshot)
+
+    def fetch(index: int) -> None:
+        span = slices[index]
+
+        def once() -> None:
+            with fetcher.open(url, span) as response:
+                if response.status_code != 206:
+                    raise _NoRanges
+                at = span.offset
+                with part.open("r+b") as out:
+                    out.seek(at)
+                    for chunk in response.iter_bytes(CHUNK):
+                        if cancel.is_set():
+                            raise DownloadCanceled
+                        fetcher.throttle.wait(len(chunk))
+                        out.write(chunk)
+                        at += len(chunk)
+                        advance(len(chunk))
+            if at - span.offset != span.length:
+                raise EngineError(ErrorCode.INTEGRITY_FAILED, f"trozo {index} corto")
+
+        fetcher.retrying(once, cancel)
+        with lock:
+            done.add(index)
+            save()
+
+    save()
+    todo = [i for i in range(len(slices)) if i not in done]
+    with ThreadPoolExecutor(max_workers=connections) as pool:
+        futures = [pool.submit(fetch, i) for i in todo]
+        try:
+            for future in futures:
+                future.result()
+        except BaseException:
+            for future in futures:
+                future.cancel()
+            raise
+    target = folder / f"media{extension}"
+    part.replace(target)
+    meta.unlink(missing_ok=True)
+    return target

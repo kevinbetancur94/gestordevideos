@@ -194,7 +194,7 @@ class Settings(Model):
     filename_template: str = "{autor_o_estudio}/{titulo} [{id}]"
     duplicate_policy: Literal["skip", "rename", "overwrite"] = "skip"
     max_concurrent: int = Field(default=3, ge=1, le=10)
-    fragment_concurrency: int = Field(default=4, ge=1, le=16)
+    fragment_concurrency: int = Field(default=8, ge=1, le=16)
     segment_retries: int = Field(default=3, ge=1, le=10)
     manifest_max_age_min: int = Field(default=10, ge=1)
     live_max_hours: float = Field(default=4, gt=0)
