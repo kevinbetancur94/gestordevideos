@@ -27,9 +27,9 @@ from core.contracts import (
     Variant,
 )
 from core.generic.audio import to_audio
-from core.generic.dash import DashDownloader, describe
+from core.generic.dash import DashDownloader, describe, subtitle_ids
 from core.generic.direct import download_direct, extension_for, looks_like_media
-from core.generic.hls import HlsDownloader, IsLive
+from core.generic.hls import HlsDownloader, IsLive, subtitle_tracks
 from core.generic.http import Fetcher, HttpStatus
 from core.generic.live import Limits, LiveRecorder
 from core.generic.mpd_text import MpdError
@@ -184,6 +184,7 @@ class GenericEngine:
             title=title_from(found.url),
             duration_s=None if live else duration,
             variants=variants,
+            subtitles=subtitle_ids(found.text, found.url),
             is_live=live,
         )
 
@@ -206,6 +207,7 @@ class GenericEngine:
                 for i, v in enumerate(top.variants)
             ]
             limited = bool(denied)
+            subtitles = [sid for sid, _ in subtitle_tracks(top)]
             open_ones = [v for v in top.variants if v.uri not in denied]
             best = max(open_ones, key=lambda v: v.bandwidth, default=None)
             media = None
@@ -216,6 +218,7 @@ class GenericEngine:
         else:
             media = top
             limited = False
+            subtitles = []
             variants = [Variant(id="v0", has_video=True, has_audio=True)]
         live = media is not None and not media.endlist
         duration = media.duration if media and media.endlist else None
@@ -226,6 +229,7 @@ class GenericEngine:
             title=title_from(found.url),
             duration_s=duration,
             variants=variants,
+            subtitles=subtitles,
             is_live=live,
             guest_quality_limited=limited,
         )

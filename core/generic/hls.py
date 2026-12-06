@@ -31,6 +31,8 @@ from core.generic.playlist import (
     parse,
 )
 from core.generic.refresh import Refresher
+from core.generic.subtitles import MAX_BYTES as MAX_SUB
+from core.generic.subtitles import assign_ids, to_vtt
 from core.postprocess.ffmpeg import remux
 
 
@@ -57,6 +59,13 @@ def choose_variant(master: MasterPlaylist, spec: DownloadSpec) -> StreamVariant:
     if spec.preset is Preset.AUDIO:
         return min(options, key=lambda v: v.bandwidth)
     return max(options, key=lambda v: (v.bandwidth, v.height or 0))
+
+
+def subtitle_tracks(master: MasterPlaylist) -> list[tuple[str, Rendition]]:
+    """Pistas de subtítulos con lista propia, con su id (idioma o nombre)."""
+    found = [r for r in master.renditions if r.type == "SUBTITLES" and r.uri]
+    ids = assign_ids([r.language or r.name for r in found])
+    return list(zip(ids, found, strict=True))
 
 
 def choose_audio(master: MasterPlaylist, variant: StreamVariant) -> Rendition | None:
@@ -129,6 +138,7 @@ class HlsDownloader:
         self.cancel, self.report, self.note = cancel, report, note
         self.concurrency = concurrency
         self._sha: dict[str, str] = {}
+        self._master: MasterPlaylist | None = None
         self.resolver = resolver
         self.refresher = Refresher(
             self._reload if resolver else None, max_refresh, note
@@ -145,7 +155,7 @@ class HlsDownloader:
         tracks = [self._track(video, "video", tracker)]
         if audio:
             tracks.append(self._track(audio, "audio", tracker))
-        return [self._finish(tracks)]
+        return [self._finish(tracks), *self._subtitles()]
 
     # --- pasos
 
@@ -157,6 +167,7 @@ class HlsDownloader:
             return {"video": self._remember(top, text, final)}
         if not top.variants:
             raise EngineError(ErrorCode.UNSUPPORTED_URL, "maestro sin calidades")
+        self._master = top
         variant = choose_variant(top, self.spec)
         try:
             loaded = {"video": self._media(variant.uri)}
@@ -171,6 +182,28 @@ class HlsDownloader:
         if rendition and rendition.uri:
             loaded["audio"] = self._media(rendition.uri)
         return loaded
+
+    def _subtitles(self) -> list[Path]:
+        """Los subtítulos pedidos; si uno falla se avisa y la descarga sigue."""
+        wanted = set(self.spec.subtitle_ids)
+        if not wanted or self._master is None:
+            return []
+        files: list[Path] = []
+        for sid, rendition in subtitle_tracks(self._master):
+            if sid not in wanted or rendition.uri is None:
+                continue
+            try:
+                lista = self._media(rendition.uri)
+                bodies = [
+                    self.fetcher.get(seg.uri, self.cancel, limit=MAX_SUB)[0]
+                    for seg in lista.segments
+                ]
+                target = self.folder / f"media.{sid}.vtt"
+                target.write_text(to_vtt(bodies), encoding="utf-8")
+                files.append(target)
+            except (HttpStatus, EngineError, ValueError) as error:
+                self.note(f"subtítulo {sid} omitido: {error}")
+        return files
 
     def _reload(self) -> dict[str, list[Piece]]:
         """Pide a quien resuelve una URL nueva del manifiesto y rehace las piezas."""

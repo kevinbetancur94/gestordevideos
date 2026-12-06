@@ -21,12 +21,14 @@ from core.contracts import (
 )
 from core.generic import assemble
 from core.generic.hls import INIT_BASE
-from core.generic.http import Fetcher
-from core.generic.mpd import PeriodPlan, Selection, Track, plan_mpd
+from core.generic.http import Fetcher, HttpStatus
+from core.generic.mpd import MpdPlan, PeriodPlan, Selection, Track, plan_mpd
 from core.generic.mpd_segments import Segment
 from core.generic.mpd_text import MpdError, children
 from core.generic.pieces import Piece, Tracker, fetch_all
 from core.generic.playlist import ByteRange
+from core.generic.subtitles import MAX_BYTES as MAX_SUB
+from core.generic.subtitles import assign_ids, to_vtt
 from core.postprocess.ffmpeg import remux
 
 CAPS = {Preset.P1080: 1080, Preset.P720: 720}
@@ -85,6 +87,21 @@ def describe(text: str, url: str) -> tuple[list[Variant], float | None, bool]:
     spans = [p.duration for p in plan.periods]
     duration = plan.duration or (sum(spans) if None not in spans else None)  # type: ignore[arg-type]
     return variants, duration, plan.live
+
+
+def subtitle_tracks(plan: MpdPlan) -> list[tuple[str, Track]]:
+    """Subtítulos del primer periodo, con su id (idioma o id de la representación)."""
+    texts = plan.periods[0].text if plan.periods else ()
+    ids = assign_ids([t.language or t.id for t in texts])
+    return list(zip(ids, texts, strict=True))
+
+
+def subtitle_ids(text: str, url: str) -> list[str]:
+    """Ids de subtítulos que se pueden pedir (solo MPD de un periodo)."""
+    plan = plan_mpd(text, url)
+    if len(plan.periods) != 1:
+        return []
+    return [sid for sid, track in subtitle_tracks(plan) if track.init is None]
 
 
 def selection(spec: DownloadSpec, text: str) -> Selection:
@@ -146,7 +163,28 @@ class DashDownloader:
             files.append(
                 [self._track(f"p{number}-{t.kind}-{t.id}", t, tracker) for t in tracks]
             )
-        return [self._finish(files, audio_only)]
+        return [self._finish(files, audio_only), *self._subtitles(plan)]
+
+    def _subtitles(self, plan: MpdPlan) -> list[Path]:
+        """Subtítulos pedidos (MPD de un periodo); los que fallan se omiten."""
+        wanted = set(self.spec.subtitle_ids)
+        if not wanted or len(plan.periods) != 1:
+            return []
+        files: list[Path] = []
+        for sid, track in subtitle_tracks(plan):
+            if sid not in wanted or track.init is not None:
+                continue
+            try:
+                bodies = [
+                    self.fetcher.get(s.url, self.cancel, span_of(s), MAX_SUB)[0]
+                    for s in track.segments
+                ]
+                target = self.folder / f"media.{sid}.vtt"
+                target.write_text(to_vtt(bodies), encoding="utf-8")
+                files.append(target)
+            except (HttpStatus, EngineError, ValueError):
+                continue  # un subtítulo roto no debe tirar el video ya descargado
+        return files
 
     @staticmethod
     def _wanted(period: PeriodPlan, audio_only: bool) -> list[Track]:
