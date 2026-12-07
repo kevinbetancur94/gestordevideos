@@ -4,13 +4,13 @@ Solo muestra; qué hacen «Reproducir», «Mostrar carpeta» y «Etiquetas» lo 
 `LibraryController`.
 """
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -26,6 +26,7 @@ from core.api_schema import Download
 from ui import formatting
 from ui.fonts import text
 from ui.metrics import Metrics
+from ui.widgets.chips import ChipBar
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.library_delegate import (
     CARD,
@@ -38,6 +39,7 @@ from ui.widgets.library_delegate import (
 )
 
 GRID, EMPTY = 0, 1
+RECENT_DAYS = 7
 
 
 class LibraryView(QWidget):
@@ -62,8 +64,7 @@ class LibraryView(QWidget):
         self.search.setPlaceholderText(strings.UI_LIB_SEARCH)
         self.search.setClearButtonEnabled(True)
         self.search.setAccessibleName(strings.UI_LIB_SEARCH)
-        self.tag_filter = QComboBox()
-        self.tag_filter.setAccessibleName(strings.UI_LIB_TAG_FILTER)
+        self.chips = ChipBar()
         self.count = QLabel()
         self.count.setProperty("role", "secondary")
 
@@ -95,17 +96,17 @@ class LibraryView(QWidget):
 
         tools = QHBoxLayout()
         tools.addWidget(self.search, 1)
-        tools.addWidget(self.tag_filter)
         tools.addWidget(self.count)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.M)
         layout.setSpacing(Metrics.M)
         layout.addWidget(title)
         layout.addLayout(tools)
+        layout.addWidget(self.chips)
         layout.addWidget(self.body, 1)
 
         self.search.textChanged.connect(self._rebuild)
-        self.tag_filter.currentIndexChanged.connect(self._rebuild)
+        self.chips.changed.connect(self._rebuild)
 
     # --- datos
 
@@ -124,27 +125,27 @@ class LibraryView(QWidget):
         self._rebuild()
 
     def _fill_tag_filter(self) -> None:
-        current = self.tag_filter.currentData()
         names = sorted({tag for tags in self.tags.values() for tag in tags})
-        self.tag_filter.blockSignals(True)
-        self.tag_filter.clear()
-        self.tag_filter.addItem(strings.UI_LIB_ALL_TAGS, None)
-        for name in names:
-            self.tag_filter.addItem(f"#{name}", name)
-        index = self.tag_filter.findData(current) if current else 0
-        self.tag_filter.setCurrentIndex(max(index, 0))
-        self.tag_filter.blockSignals(False)
+        self.chips.blockSignals(True)
+        self.chips.set_tags(names)
+        self.chips.blockSignals(False)
 
     def _visible(self) -> list[Download]:
         needle = self.search.text().strip().casefold()
-        wanted = self.tag_filter.currentData()
+        wanted, recent = self.chips.tag, self.chips.recent
+        since = datetime.now(UTC) - timedelta(days=RECENT_DAYS)
         shown = []
         for item in self.items:
             tags = self.tags.get(item.id, [])
             haystack = (
                 f"{item.title or ''} {item.site or ''} {' '.join(tags)}".casefold()
             )
-            if needle in haystack and (wanted is None or wanted in tags):
+            when = item.finished_at or item.created_at
+            if (
+                needle in haystack
+                and (wanted is None or wanted in tags)
+                and (not recent or when >= since)
+            ):
                 shown.append(item)
         return shown
 

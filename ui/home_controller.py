@@ -20,6 +20,7 @@ from ui.views.suggestions import SuggestionsView
 from ui.widgets.error_actions import Action
 
 LIMIT = 500
+RECENT = 20
 
 
 class HomeController:
@@ -35,12 +36,30 @@ class HomeController:
         view.home.mood.connect(self.mood)
         view.home.surprise.connect(self.surprise)
         view.home.sources.connect(self.edit_sources)
+        view.play.connect(self.play)
+        self._recent: list[Download] = []
         main.window.sidebar.selected.connect(self._entered)
 
     def _entered(self, index: int) -> None:
         if index == nav.SUGGESTIONS and self.main.online:
             self.view.home.refresh_greeting()
             self.main.client.weekly_summary(self._week, self.main._failed)
+            self.main.client.history(
+                self._got_recent,
+                self.main._failed,
+                state=JobState.COMPLETED,
+                sort="-created_at",
+                limit=RECENT,
+            )
+
+    def _got_recent(self, page: DownloadList) -> None:
+        self._recent = [d for d in page.items if not d.device]
+        self.view.set_recent(self._recent)
+
+    def play(self, id: str) -> None:
+        item = next((d for d in self._recent if d.id == id), None)
+        if item is not None:
+            self.main._open(item.path, Action.PLAY)
 
     def _week(self, summary: WeeklySummary) -> None:
         self.view.home.set_week(home.week_line(summary))

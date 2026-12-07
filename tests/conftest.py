@@ -21,3 +21,11 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         sys.stdout.flush()
         sys.stderr.flush()
         os._exit(_result["code"])
+
+
+@pytest.fixture(autouse=True)
+def _no_transitions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Las transiciones animadas se apagan: las pruebas no esperan fundidos."""
+    from ui import transitions
+
+    monkeypatch.setattr(transitions, "enabled", False)

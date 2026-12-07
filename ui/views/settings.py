@@ -6,6 +6,7 @@ escuche las señales.
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
 
 import strings
 from core.api_schema import CookieDomain, Health, Settings
+from ui import palettes
 from ui.fonts import mono, text
 from ui.metrics import Metrics
 from ui.widgets.settings_form import SettingsForm
@@ -46,6 +48,7 @@ class SettingsView(QWidget):
     update_ytdlp = Signal()
     restore_ytdlp = Signal()
     update_app = Signal()
+    accent_changed = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -63,6 +66,13 @@ class SettingsView(QWidget):
         self.form.cookies_slot.addWidget(self.domains)
         self.form.cookies_slot.addLayout(cookies)
 
+        self.accent = QComboBox()
+        self.accent.setAccessibleName(strings.UI_SET_ACCENT)
+        for key in palettes.ACCENTS:
+            self.accent.addItem(strings.UI_ACCENT_NAMES[key], key)
+        self.accent.currentIndexChanged.connect(
+            lambda _: self.accent_changed.emit(str(self.accent.currentData()))
+        )
         self.about = QLabel()
         self.about.setFont(mono(Metrics.FONT_CAPTION))
         self.about.setProperty("role", "secondary")
@@ -77,6 +87,7 @@ class SettingsView(QWidget):
         self.app_button = _button(strings.UI_SET_UPDATE_APP)
         self.app_button.setMinimumWidth(2 * BUTTON_W)
         self.restore_button.setMinimumWidth(2 * BUTTON_W)
+        self.form.append(strings.UI_SET_APPEARANCE, self.accent)
         self.form.append(
             strings.UI_SET_ABOUT,
             self.about,
@@ -162,3 +173,9 @@ class SettingsView(QWidget):
         domain = item.data(Qt.ItemDataRole.UserRole) if item else None
         if domain:
             self.delete_domain.emit(domain)
+
+    def show_accent(self, key: str) -> None:
+        """Marca el color vigente sin volver a aplicarlo."""
+        self.accent.blockSignals(True)
+        self.accent.setCurrentIndex(max(self.accent.findData(key), 0))
+        self.accent.blockSignals(False)

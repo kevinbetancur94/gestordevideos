@@ -11,6 +11,7 @@ from core.api_schema import Suggestion, SuggestionKind
 from ui import fonts, nav, shell
 from ui.suggestions_controller import SuggestionsController
 from ui.views.suggestions import SuggestionsView
+from ui.widgets.library_delegate import BADGE, META
 
 
 def tip(n: int, kind: SuggestionKind = SuggestionKind.RELATED) -> Suggestion:
@@ -37,20 +38,26 @@ def view(qapp: QApplication, qtbot: QtBot) -> SuggestionsView:
     return widget
 
 
-def test_empty_then_filled_with_a_button_per_row(view: SuggestionsView) -> None:
-    assert view.empty.isVisible() and not view.table.isVisible()
-    view.show_list([tip(1), tip(2)], "estado")
-    assert view.table.isVisible() and view.model.rowCount() == 2
-    assert view.status.text() == "estado"
-    text = view.model.item(0, 1).text()
-    assert "Video 1" in text and "Parecido a: Algo" in text and "1:15" in text
+def test_empty_then_filled_into_shelves_and_activation_downloads(
+    view: SuggestionsView,
+) -> None:
+    assert view.empty.isVisible() and not view.scroller.isVisible()
+    sent = tip(9, SuggestionKind.RECOMMENDED)
+    retry = tip(8, SuggestionKind.RETRY)
+    view.show_list([tip(1), tip(2), sent, retry], "estado")
+    assert view.scroller.isVisible() and view.status.text() == "estado"
+    assert view.related.model.rowCount() == 2
+    assert view.recommended.model.rowCount() == 1 and view.tips.model.rowCount() == 1
+    assert not view.recent.isVisibleTo(view)  # sin biblioteca no hay fila
+    meta = view.related.model.item(0).data(META)
+    assert "Parecido a: Algo" in meta and "1:15" in meta
+    assert view.related.model.item(0).text() == "Video 1"
     got: list[str] = []
     view.download.connect(got.append)
-    view.buttons["related:2"].click()
+    view.related.list.activated.emit(view.related.model.index(1, 0))
     assert got == ["related:2"]
     view.mark_queued("related:2")
-    assert not view.buttons["related:2"].isEnabled()
-    assert view.buttons["related:2"].text() == strings.UI_SUGGEST_QUEUED
+    assert view.related.model.item(1).data(BADGE) == strings.UI_SUGGEST_QUEUED
     view.show_list([], "")
     assert view.empty.isVisible()
 
@@ -66,13 +73,20 @@ def test_controller_loads_on_enter_and_downloads(app_: App, qtbot: QtBot) -> Non
     window, controller, _ = app_
     link = SuggestionsController(window.suggestions, controller)
     window.sidebar.select(nav.SUGGESTIONS)
-    qtbot.waitUntil(lambda: window.suggestions.model.rowCount() == 2, timeout=5000)
+    qtbot.waitUntil(
+        lambda: window.suggestions.related.model.rowCount() == 2, timeout=5000
+    )
     assert strings.UI_SUGGEST_NEVER in window.suggestions.status.text()
     assert window.suggestions.button.isEnabled()
     first = next(iter(link.items))
-    window.suggestions.buttons[first].click()
+    shelf = window.suggestions.related
+    shelf.list.activated.emit(shelf.model.index(shelf.ids().index(first), 0))
     qtbot.waitUntil(
-        lambda: not window.suggestions.buttons[first].isEnabled(), timeout=5000
+        lambda: (
+            shelf.model.item(shelf.ids().index(first)).data(BADGE)
+            == strings.UI_SUGGEST_QUEUED
+        ),
+        timeout=5000,
     )
     qtbot.waitUntil(lambda: bool(window.model.visible()), timeout=5000)
     window.suggestions.button.click()  # buscar de nuevo

@@ -160,10 +160,12 @@ def test_home_flow_mood_veiled_recommendations_and_surprise(
     )
     answer = SuggestionList(items=[sample, sent], refreshed_at=None)
     suggestions.show(answer, "x")
-    assert window.suggestions.model.rowCount() == 1
+    assert window.suggestions.related.model.rowCount() == 1
+    assert not window.suggestions.recommended.isVisibleTo(window.suggestions)
     assert window.suggestions.home.teaser_row.isVisibleTo(window.suggestions)
     window.suggestions.home.reveal_button.click()
-    assert window.suggestions.model.rowCount() == 2
+    assert window.suggestions.related.model.rowCount() == 1
+    assert window.suggestions.recommended.model.rowCount() == 1
     assert not window.suggestions.home.teaser_row.isVisibleTo(window.suggestions)
     # sorpréndeme: sin archivos avisa; con archivos abre uno distinto cada vez
     from core.api_schema import DownloadList

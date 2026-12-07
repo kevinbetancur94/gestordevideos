@@ -1,7 +1,7 @@
 """Tarjeta de la Biblioteca: miniatura 16:9, título, datos y etiquetas."""
 
 from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from ui import icons, theme
@@ -17,7 +17,9 @@ CARD = QSize(THUMB.width() + 2 * PAD, THUMB.height() + TEXT_H + 2 * PAD)
 ICON = 24
 
 # Roles del modelo de la vista.
-ID, THUMB_URL, META, TAGS, MISSING = (Qt.ItemDataRole.UserRole + n for n in range(1, 6))
+ID, THUMB_URL, META, TAGS, MISSING, BADGE = (
+    Qt.ItemDataRole.UserRole + n for n in range(1, 7)
+)
 
 
 class LibraryDelegate(QStyledItemDelegate):
@@ -49,7 +51,13 @@ class LibraryDelegate(QStyledItemDelegate):
         card = QRectF(option.rect).adjusted(4, 4, -4, -4)
         painter.save()
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QColor(palette.accent if selected else palette.border))
+        if hover and not selected:  # brillo suave alrededor de la tarjeta
+            glow = QColor(palette.accent)
+            glow.setAlpha(70)
+            painter.setPen(QPen(glow, 4))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRoundedRect(card.adjusted(-1, -1, 1, 1), Metrics.S, Metrics.S)
+        painter.setPen(QColor(palette.accent if selected or hover else palette.border))
         painter.setBrush(QColor(palette.bg_surface))
         painter.drawRoundedRect(card, Metrics.S, Metrics.S)
         if missing:
@@ -77,6 +85,9 @@ class LibraryDelegate(QStyledItemDelegate):
                 icons.pixmap("film", palette.text_muted, ICON),
             )
         painter.restore()
+        badge = index.data(BADGE)
+        if badge:
+            self._badge(painter, target, str(badge))
 
         left, width = target.left(), target.width()
         top = target.bottom() + 6
@@ -109,6 +120,20 @@ class LibraryDelegate(QStyledItemDelegate):
                 tags, Qt.TextElideMode.ElideRight, int(width)
             ),
         )
+        painter.restore()
+
+    @staticmethod
+    def _badge(painter: QPainter, target: QRectF, label: str) -> None:
+        """Etiqueta pequeña sobre la esquina de la miniatura («En cola», «Nuevo»…)."""
+        painter.save()
+        painter.setFont(text(Metrics.FONT_CAPTION, QFont.Weight.DemiBold))
+        width = painter.fontMetrics().horizontalAdvance(label) + 2 * Metrics.S
+        box = QRectF(target.left() + 6, target.top() + 6, width, Metrics.PILL_H)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(theme.active.accent))
+        painter.drawRoundedRect(box, Metrics.XS, Metrics.XS)
+        painter.setPen(QColor(theme.active.on_accent))
+        painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), label)
         painter.restore()
 
     def _made(

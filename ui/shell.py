@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 import strings
-from ui import nav, qss, theme
+from ui import nav, palettes, qss, theme, transitions
 from ui.anim import AnimationClock
 from ui.fonts import ASSETS, text
 from ui.metrics import Metrics
@@ -118,6 +118,11 @@ class Shell(QMainWindow):
         panic.activated.connect(self.hide_away)
 
         self.sidebar.selected.connect(self.views.setCurrentIndex)
+        self.views.currentChanged.connect(
+            lambda _: transitions.fade_in(self.views.currentWidget())
+        )
+        self.settings.show_accent(palettes.apply(palettes.saved(store)))
+        self.settings.accent_changed.connect(self._accent)
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, len(ITEMS) + 1)]
         keys.append(("Ctrl+,", nav.SETTINGS))
         for sequence, index in keys:
@@ -131,6 +136,9 @@ class Shell(QMainWindow):
         saved = store.value(GEOMETRY)
         if isinstance(saved, QByteArray):
             self.restoreGeometry(saved)
+
+    def _accent(self, key: str) -> None:
+        palettes.remember(self.store, palettes.apply(key))
 
     def show_onboarding(self, on: bool) -> None:
         """El asistente ocupa toda la ventana mientras falte completarlo."""

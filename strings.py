@@ -716,3 +716,21 @@ UI_SRC_PROMPT = (
     "Ejemplo: Mi sitio | https://sitio.example/buscar?q={q}"
 )
 UI_SRC_SAVED = "Fuentes guardadas ({count})."
+UI_SET_APPEARANCE = "Apariencia"
+UI_SET_ACCENT = "Color de la aplicación"
+UI_ACCENT_NAMES = {
+    "rosa": "Rosa",
+    "vino": "Vino",
+    "violeta": "Violeta",
+    "dorado": "Dorado",
+}
+UI_LIB_RECENT = "Recientes"
+UI_LIB_TAGS_BAR = "Filtrar por etiqueta"
+UI_SHELF_RECOMMENDED = "Recomendado por tu PC principal"
+UI_SHELF_RELATED = "Parecido a lo que ves"
+UI_SHELF_TIPS = "Para retomar"
+UI_SHELF_RECENT = "Tu biblioteca reciente"
+UI_SHELF_HINT = (
+    "Doble clic en una tarjeta para descargarla, o para verla si ya la tienes."
+)
+UI_SHELF_BADGE_RECOMMENDED = "Recomendado"

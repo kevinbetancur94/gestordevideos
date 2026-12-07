@@ -1239,3 +1239,18 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 - Es una heurística sobre HTML: captcha, inicio de sesión o diseños raros pueden dar
   pocos o ningún resultado; una fuente caída no rompe el resto. Las descargas siguen el
   camino normal (yt-dlp o motor genérico).
+
+## Interfaz: catálogo, chips, colores y movimiento
+
+- «Para ti» muestra filas horizontales de tarjetas (`ui/widgets/shelf.py`, con el mismo
+  delegado que la Biblioteca): *Recomendado por tu PC principal*, *Parecido a lo que ves*
+  (relacionados y ánimos), *Para retomar* y *Tu biblioteca reciente*. Doble clic o Enter:
+  descargar (o reproducir, en la fila reciente). Un distintivo sobre la miniatura marca
+  «Recomendado» y «En cola».
+- Biblioteca: las etiquetas son chips (`ui/widgets/chips.py`): «Todas», «Recientes»
+  (últimos 7 días, combinable) y una por etiqueta.
+- Color de la app: Ajustes → Apariencia (rosa, vino, violeta, dorado). Solo cambia el
+  acento; se guarda en el `QSettings` de la ventana (`ui/palettes.py`), sin tocar la API.
+- Movimiento: fundido de 160 ms al cambiar de pestaña (`ui/transitions.py`, apagado en las
+  pruebas) y un brillo del color de acento alrededor de la tarjeta bajo el cursor.
+- Pendiente de ver en pantalla real: tamaños y espaciados de filas y chips.

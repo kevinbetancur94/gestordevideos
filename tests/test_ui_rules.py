@@ -17,7 +17,15 @@ TEXT_CALLS = {
     "drawText",
 }
 COLOR = re.compile(r"#[0-9A-Fa-f]{6}\b|rgba?\(")
-FROM_THEME = {"Theme", "set_theme", "bus"}
+FROM_THEME = {
+    "Theme",
+    "set_theme",
+    "bus",
+    "set_accent",
+    "ACCENTS",
+    "DEFAULT_ACCENT",
+    "DARK",
+}
 
 
 def name_of(call: ast.Call) -> str:

@@ -101,7 +101,7 @@ def test_filters_by_text_site_and_tag(qtbot: QtBot, tmp_path: Path) -> None:
     view.search.setText("humor")  # por etiqueta
     assert view.model.rowCount() == 1
     view.search.clear()
-    view.tag_filter.setCurrentIndex(view.tag_filter.findData("cocina"))
+    view.chips.tag_buttons["cocina"].click()
     assert view.model.rowCount() == 1
     assert view.model.item(0).text() == "Receta de pan"
     view.search.setText("zzz")
@@ -121,7 +121,7 @@ def test_missing_file_is_marked_and_actions_emit(qtbot: QtBot, tmp_path: Path) -
     view._play(view.model.index(0, 0))
     assert got == ["1"]
     view.set_tags("1", [])  # quitar etiquetas actualiza el filtro
-    assert view.tag_filter.findData("humor") == -1
+    assert "humor" not in view.chips.tag_buttons
 
 
 def test_controller_loads_completed_and_edits_tags(app_: App, qtbot: QtBot) -> None:  # noqa: F811
@@ -165,3 +165,37 @@ def test_own_downloads_carry_the_pc_name_when_main_and_stay_in_the_library(
     items = client.get(f"{V1}/history", params={"state": "completed"}).json()["items"]
     own = share.device_name("")
     assert items and all(i["device"] == own for i in items)
+
+
+def test_recent_chip_filters_by_date_and_all_resets(qtbot: QtBot) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    from core.api_schema import Download
+    from ui import fonts
+
+    fonts.load()
+    view = LibraryView()
+    qtbot.addWidget(view)
+    now = datetime.now(UTC)
+
+    def item(id: str, days: int) -> Download:
+        when = now - timedelta(days=days)
+        return Download(
+            id=id, url=f"https://x.test/{id}", title=id, site="x",
+            state=JobState.COMPLETED, paused=False, dismissed=False, is_live=False,
+            path=None, size_bytes=None, duration_s=None, quality=None,
+            thumbnail_url=None, error=None, progress=None,
+            created_at=when, finished_at=when,
+        )  # fmt: skip
+
+    view.set_items([item("nuevo", 1), item("viejo", 30)], {"nuevo": ["a"]})
+    assert view.model.rowCount() == 2
+    view.chips.recent_button.click()
+    assert [view.model.item(r).text() for r in range(view.model.rowCount())] == [
+        "nuevo"
+    ]
+    view.chips.tag_buttons["a"].click()
+    assert view.model.rowCount() == 1  # reciente y con la etiqueta
+    view.chips.all_button.click()
+    view.chips.recent_button.click()
+    assert view.model.rowCount() == 2

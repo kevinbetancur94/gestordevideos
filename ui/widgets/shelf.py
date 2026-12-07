@@ -1,0 +1,103 @@
+"""Una fila de tarjetas con scroll horizontal, como en un catálogo."""
+
+from dataclasses import dataclass
+
+from PySide6.QtCore import QModelIndex, Qt, Signal
+from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QLabel,
+    QListView,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ui.fonts import text
+from ui.metrics import Metrics
+from ui.widgets.library_delegate import (
+    BADGE,
+    CARD,
+    ID,
+    META,
+    MISSING,
+    THUMB_URL,
+    LibraryDelegate,
+)
+
+SCROLLBAR = 16
+
+
+@dataclass(frozen=True)
+class Card:
+    id: str
+    title: str
+    meta: str = ""
+    thumb: str | None = None
+    badge: str = ""
+    tooltip: str = ""
+    missing: bool = False
+
+
+class Shelf(QWidget):
+    """Título y tarjetas; se oculta sola cuando no hay ninguna."""
+
+    activated = Signal(str)  # id de la tarjeta (doble clic o Enter)
+
+    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.model = QStandardItemModel(self)
+        self.heading = QLabel(title)
+        self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
+        self.list = QListView()
+        self.list.setAccessibleName(title)
+        self.list.setModel(self.model)
+        self.list.setViewMode(QListView.ViewMode.IconMode)
+        self.list.setFlow(QListView.Flow.LeftToRight)
+        self.list.setWrapping(False)
+        self.list.setResizeMode(QListView.ResizeMode.Fixed)
+        self.list.setMovement(QListView.Movement.Static)
+        self.list.setUniformItemSizes(True)
+        self.list.setGridSize(CARD)
+        self.list.setSpacing(0)
+        self.list.setMouseTracking(True)
+        self.list.setFrameShape(QListView.Shape.NoFrame)
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.list.setItemDelegate(LibraryDelegate(self.list))
+        self.list.setFixedHeight(CARD.height() + SCROLLBAR)
+        self.list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.activated.connect(self._activate)
+        self.list.doubleClicked.connect(self._activate)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(Metrics.XS)
+        layout.addWidget(self.heading)
+        layout.addWidget(self.list)
+        self.setVisible(False)
+
+    def set_cards(self, cards: list[Card]) -> None:
+        self.model.clear()
+        for card in cards:
+            cell = QStandardItem(card.title)
+            cell.setData(card.id, ID)
+            cell.setData(card.thumb, THUMB_URL)
+            cell.setData(card.meta, META)
+            cell.setData(card.missing, MISSING)
+            cell.setData(card.badge, BADGE)
+            cell.setToolTip(card.tooltip or card.title)
+            self.model.appendRow(cell)
+        self.setVisible(bool(cards))
+
+    def set_badge(self, id: str, label: str) -> None:
+        for row in range(self.model.rowCount()):
+            cell = self.model.item(row)
+            if cell.data(ID) == id:
+                cell.setData(label, BADGE)
+
+    def ids(self) -> list[str]:
+        return [str(self.model.item(r).data(ID)) for r in range(self.model.rowCount())]
+
+    def _activate(self, index: QModelIndex) -> None:
+        id = index.data(ID)
+        if id:
+            self.activated.emit(str(id))

@@ -29,6 +29,19 @@ QLabel[role="chip"] {{
     border-radius: {Metrics.XS}px;
     padding: 0 {Metrics.S}px;
 }}
+QPushButton[role="chip-button"] {{
+    background: {theme.bg_elevated};
+    color: {theme.text_secondary};
+    border: 1px solid {theme.border};
+    border-radius: {Metrics.CHIP_H // 2}px;
+    padding: 0 {Metrics.M}px;
+}}
+QPushButton[role="chip-button"]:hover {{ border-color: {theme.accent}; }}
+QPushButton[role="chip-button"]:checked {{
+    background: {theme.accent};
+    border-color: {theme.accent};
+    color: {theme.on_accent};
+}}
 QToolButton[role="action"], QPushButton[role="action"] {{
     background: {theme.bg_elevated};
     border: {Metrics.FOCUS_W}px solid {theme.bg_elevated};
