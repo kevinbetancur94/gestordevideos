@@ -21,7 +21,7 @@ Mood = Literal[
 PER_MOOD = 3  # consultas por ánimo
 FALLBACK = ("accion", "suspenso", "aventura")
 # Ánimos con etiquetas propias; si la persona marcó alguna de ellas se usan primero.
-POOLS: dict[str, tuple[str, ...]] = {
+POOLS: dict[Mood, tuple[str, ...]] = {
     "romantic": ("pasional", "sensual", "parejas", "erotico", "drama", "musica"),
     "tease": ("lenceria", "sensual", "erotico", "solo_adultos", "comedia"),
     "couple": ("parejas", "pasional", "sensual", "lenceria", "lesbico", "drama"),
