@@ -24,6 +24,8 @@ from core.api_schema import (
     RecommendationList,
     RetryChanges,
     Settings,
+    Source,
+    SourceList,
     Stats,
     SuggestionList,
     TagMap,
@@ -70,6 +72,7 @@ _CLEARED = _adapter(ClearResult)
 _SUGGESTIONS = _adapter(SuggestionList)
 _TASTES = _adapter(Tastes)
 _WEEKLY = _adapter(WeeklySummary)
+_SOURCES = _adapter(SourceList)
 _OTHER_TASTES = _adapter(DeviceTastesList)
 _RECOMMENDATIONS = _adapter(RecommendationList)
 
@@ -241,6 +244,22 @@ class ApiClient(Transport):
             on_error,
             params=params,
             timeout=SLOW_TIMEOUT_S * 3,
+        )
+
+    def sources(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`SourceList`: fuentes de búsqueda de esta persona."""
+        self._send("GET", "/sources", _SOURCES, on_ok, on_error)
+
+    def set_sources(
+        self, items: list[Source], on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        self._send(
+            "PUT",
+            "/sources",
+            _SOURCES,
+            on_ok,
+            on_error,
+            body=[i.model_dump(mode="json") for i in items],
         )
 
     def weekly_summary(self, on_ok: OnOk, on_error: OnError | None = None) -> None:

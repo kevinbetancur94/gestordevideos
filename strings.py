@@ -709,3 +709,10 @@ UI_HOME_TEASER = "Tu PC principal te dejó {count} sorpresa(s) esperándote…"
 UI_HOME_REVEAL = "Descubrir"
 UI_HOME_SURPRISE_PICK = "Esta es para ti: {title}"
 UI_HOME_SURPRISE_NONE = "Aún no tienes videos para sorprenderte. Prueba un ánimo."
+UI_SRC_BUTTON = "Fuentes"
+UI_SRC_TITLE = "Fuentes de búsqueda"
+UI_SRC_PROMPT = (
+    "Una por línea: Nombre | dirección de búsqueda con {q} donde va la palabra.\n"
+    "Ejemplo: Mi sitio | https://sitio.example/buscar?q={q}"
+)
+UI_SRC_SAVED = "Fuentes guardadas ({count})."

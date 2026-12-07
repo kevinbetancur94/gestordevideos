@@ -48,6 +48,8 @@ class Answers(Dialogs):
         self.tags_answer: list[str] | None = None
         self.update_answer = False
         self.tastes_asked: list[tuple[Tastes, bool]] = []
+        self.sources_asked: list[str] = []
+        self.sources_answer: str | None = None
         self.tastes_answer = Tastes(answered=True)
 
     def confirm_cancel(self, title: str) -> bool:
@@ -57,6 +59,10 @@ class Answers(Dialogs):
     def ask_tags(self, current: list[str]) -> list[str] | None:
         self.tags_asked.append(list(current))
         return self.tags_answer
+
+    def ask_sources(self, current: str) -> str | None:
+        self.sources_asked.append(current)
+        return self.sources_answer
 
     def ask_tastes(self, current: Tastes, can_share: bool) -> Tastes:
         self.tastes_asked.append((current, can_share))

@@ -23,6 +23,8 @@ from core.api_schema import (
     RecommendationList,
     RemovedEvent,
     RetryChanges,
+    Source,
+    SourceList,
     Stats,
     Suggestion,
     SuggestionKind,
@@ -60,6 +62,7 @@ class FakeBackend(Simulation, FakeConfig):
         self._tag_map: dict[str, list[str]] = {}
         self._recommended: list[Recommendation] = []
         self._tastes = Tastes()
+        self._sources: list[Source] = []
         self._lock = threading.RLock()
         self._stopping = threading.Event()
         self._thread: threading.Thread | None = None
@@ -191,6 +194,13 @@ class FakeBackend(Simulation, FakeConfig):
             for n in (1, 2)
         ]
         return SuggestionList(items=items, refreshed_at=None)
+
+    def sources(self) -> SourceList:
+        return SourceList(items=list(self._sources), limit=8)
+
+    def set_sources(self, items: list[Source]) -> SourceList:
+        self._sources = list(items)[:8]
+        return self.sources()
 
     def weekly_summary(self) -> WeeklySummary:
         top = [TagCount(tag="accion", count=2), TagCount(tag="suspenso", count=1)]

@@ -1,26 +1,40 @@
 """«Para ti»: resumen semanal y búsquedas por ánimo."""
 
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
+
+from pydantic import SecretStr
 
 import strings
 from core import insights
 from core.api_schema import (
     Download,
     Settings,
+    Source,
+    SourceList,
     Suggestion,
     SuggestionKind,
     SuggestionList,
     Tastes,
     WeeklySummary,
 )
-from core.contracts import JobState
+from core.auth.cookies import CookieJar
+from core.contracts import JobState, RequestContext
+from core.generic.engine import cookie_header
+from core.generic.http import Fetcher
+from core.queue.urls import Resolver
 from core.queue.worker import Worker
+from core.storage.paths import Paths
 from core.suggest import moods
+from core.suggest import sources as feeds
 from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
 PER_QUERY = 2
-MAX_MOOD = 6
+MAX_MOOD = 9
+SOURCES_PER_MOOD = 3  # fuentes consultadas por búsqueda
+TAGS_PER_SOURCE = 2
 NAMES = {
     "soft": "suave y lento",
     "intense": "intenso",
@@ -33,6 +47,9 @@ class HomeEndpoints:
     """Mezcla de `RealBackend`: usa `_all`, `_read_tastes`, `worker` y `searcher`."""
 
     worker: Worker
+    paths: Paths
+    jar: CookieJar
+    resolver: Resolver
     searcher: Callable[[Settings], RelatedSearch]
 
     def _all(
@@ -42,6 +59,76 @@ class HomeEndpoints:
 
     def _read_tastes(self) -> Tastes:
         raise NotImplementedError
+
+    def sources(self) -> SourceList:
+        store = feeds.SourceStore(self.paths.base / feeds.FILE)
+        return SourceList(items=store.read(), limit=feeds.MAX_SOURCES)
+
+    def set_sources(self, items: list[Source]) -> SourceList:
+        store = feeds.SourceStore(self.paths.base / feeds.FILE)
+        return SourceList(items=store.write(items), limit=feeds.MAX_SOURCES)
+
+    def fetch_page(self, url: str) -> str:
+        """HTML de una página de resultados (punto de sustitución en pruebas)."""
+
+        class Never:
+            def is_set(self) -> bool:
+                return False
+
+        settings = self.worker.settings
+        header = cookie_header(self.jar, url)
+        context = RequestContext(
+            user_agent=feeds.USER_AGENT,
+            proxy=settings.proxy,
+            cookie=SecretStr(header) if header else None,
+        )
+        fetcher = Fetcher(
+            context,
+            url,
+            retries=1,
+            allow_private=settings.allow_private_networks,
+            resolve=self.resolver,
+        )
+        try:
+            body, _ = fetcher.get(url, Never(), limit=feeds.MAX_PAGE_BYTES)
+        finally:
+            fetcher.close()
+        return body.decode("utf-8", "replace")
+
+    def _from_sources(
+        self, tags: list[str], known: set[str], reason: str
+    ) -> tuple[list[Suggestion], int]:
+        """Resultados de las fuentes activas y cuántas lecturas fallaron."""
+        active = [s for s in self.sources().items if s.enabled][:SOURCES_PER_MOOD]
+        jobs = [
+            (source, strings.UI_TASTE_LABELS[tag].lower())
+            for source in active
+            for tag in tags[:TAGS_PER_SOURCE]
+        ]
+
+        def run(job: tuple[Source, str]) -> list[Found] | None:
+            source, word = job
+            url = feeds.search_url(source.template, word)
+            try:
+                page = self.fetch_page(url)
+            except Exception:  # un sitio caído no debe tumbar la búsqueda
+                return None
+            return feeds.extract(page, url, f"{reason} · {source.name}")
+
+        results: list[list[Found] | None] = []
+        if jobs:
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                results = list(pool.map(run, jobs))
+        items: list[Suggestion] = []
+        seen = set(known)
+        for batch in results:
+            for f in batch or []:
+                key = normalize(f.url)
+                if key in seen:
+                    continue
+                seen.add(key)
+                items.append(_suggestion(f, f.reason))
+        return items, sum(1 for r in results if r is None)
 
     def weekly_summary(self) -> WeeklySummary:
         return insights.weekly(self._all(state=JobState.COMPLETED), datetime.now(UTC))
@@ -60,19 +147,26 @@ class HomeEndpoints:
         except RuntimeError as failure:
             error = str(failure) or "la búsqueda no respondió"
         reason = f"Para tu ánimo: {NAMES[name]}"
-        items = [
-            Suggestion(
-                id=f"mood:{normalize(f.url)}",
-                kind=SuggestionKind.RELATED,
-                title=f.title,
-                url=f.url,
-                site=f.site,
-                thumbnail_url=f.thumbnail,
-                duration_s=f.duration_s,
-                reason=reason,
-            )
-            for f in found[:MAX_MOOD]
-        ]
+        extra, failed = self._from_sources(picked, known, reason)
+        if failed and not extra and not found and error is None:
+            error = "no se pudieron leer las fuentes"
+        items = [*extra, *(_suggestion(f, reason) for f in found)]
+        unique = {i.id: i for i in items}
         return SuggestionList(
-            items=items, refreshed_at=datetime.now(UTC), related_error=error
+            items=list(unique.values())[:MAX_MOOD],
+            refreshed_at=datetime.now(UTC),
+            related_error=error,
         )
+
+
+def _suggestion(found: Found, reason: str) -> Suggestion:
+    return Suggestion(
+        id=f"mood:{normalize(found.url)}",
+        kind=SuggestionKind.RELATED,
+        title=found.title,
+        url=found.url,
+        site=found.site or urlsplit(found.url).hostname,
+        thumbnail_url=found.thumbnail,
+        duration_s=found.duration_s,
+        reason=reason,
+    )

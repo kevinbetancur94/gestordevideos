@@ -1,0 +1,173 @@
+"""Fuentes de búsqueda: extracción de videos de una página, almacén y ánimos."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from pytestqt.qtbot import QtBot
+from test_api import V1
+from test_queue import clip  # noqa: F401  (fixture: video de prueba)
+from test_suggest import FakeSearch, finish_one, parts  # noqa: F401  (fixture)
+from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
+from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
+
+from api.real import RealBackend
+from core.api_schema import Source, SourceList, SuggestionList
+from core.suggest import sources as feeds
+from ui import home
+from ui.home_controller import HomeController
+from ui.suggestions_controller import SuggestionsController
+
+PAGE = """
+<html><body>
+<a href="/" title="Inicio"><img src="/logo.png" alt="logo"></a>
+<a href="/categories/accion"><img src="/c.jpg" alt="Acción"></a>
+<div class="item">
+  <a href="/video/12345/una-escena" title="Una escena larga">
+    <img data-src="//cdn.sitio.test/t1.jpg" src="data:image/gif;base64,AAA" alt="x">
+    <span class="dur">12:34</span>
+  </a>
+</div>
+<a href="/watch?viewkey=abc">
+  <img src="/t2.jpg" alt="Otra escena"><span>1:02:03</span></a>
+<a href="/video/12345/una-escena"><img src="/t1b.jpg" alt="Repetida"></a>
+<a href="https://otro.test/video/9999/x">
+  <img src="/t3.jpg" alt="Ajena"></a>
+<a href="/video/777/sin-imagen">solo texto</a>
+<a href="/video/888/tercera"><img src="/t4.jpg" alt="Tercera"></a>
+</body></html>
+"""
+BASE = "https://sitio.test/buscar?q=accion"
+
+
+def test_extract_picks_video_cards_dedupes_and_reads_duration_and_thumb() -> None:
+    found = feeds.extract(PAGE, BASE, "ánimo", limit=10)
+    assert [f.title for f in found] == [
+        "Una escena larga",
+        "Otra escena",
+        "Tercera",
+    ]  # sin logo, categoría, repetida, ajena ni enlaces sin imagen
+    first = found[0]
+    assert first.url == "https://sitio.test/video/12345/una-escena"
+    assert first.thumbnail == "https://cdn.sitio.test/t1.jpg"
+    assert first.duration_s == 12 * 60 + 34 and found[1].duration_s == 3723
+    assert first.site == "sitio.test" and first.reason == "ánimo"
+    assert len(feeds.extract(PAGE, BASE, "x", limit=2)) == 2
+    assert feeds.extract("<html>nada</html>", BASE, "x") == []
+
+
+def test_template_validation_and_url() -> None:
+    assert feeds.valid("https://a.test/s?q={q}")
+    assert not feeds.valid("https://a.test/s")  # sin {q}
+    assert not feeds.valid("ftp://a.test/{q}")
+    assert feeds.search_url("https://a.test/s?q={q}", "ciencia ficción") == (
+        "https://a.test/s?q=ciencia+ficci%C3%B3n"
+    )
+
+
+def test_store_roundtrip_ignores_invalid_and_damaged(tmp_path: Path) -> None:
+    store = feeds.SourceStore(tmp_path / feeds.FILE)
+    assert store.read() == []
+    saved = store.write(
+        [
+            Source(name=" Uno ", template="https://a.test/s?q={q}"),
+            Source(name="Mala", template="https://a.test/sin"),
+            Source(name="", template="https://b.test/{q}", enabled=False),
+        ]
+    )
+    assert [s.name for s in saved] == ["Uno", "b.test"] and not saved[1].enabled
+    assert store.read() == saved
+    (tmp_path / feeds.FILE).write_text("{roto")
+    assert store.read() == []
+
+
+def test_parse_and_format_sources_lines() -> None:
+    text = (
+        "Mi sitio | https://a.test/s?q={q}\n# Apagada | https://b.test/{q}\n"
+        "https://c.test/{q}\nbasura | nada\n"
+    )
+    items = home.parse_sources(text)
+    assert [(s.name, s.enabled) for s in items] == [
+        ("Mi sitio", True),
+        ("Apagada", False),
+        ("", True),
+    ]
+    again = home.parse_sources(home.format_sources(items))
+    assert again == items
+
+
+def put_sources(client: TestClient, items: list[dict[str, object]]) -> SourceList:
+    response = client.put(f"{V1}/sources", json=items)
+    assert response.status_code == 200, response.text
+    return SourceList.model_validate(response.json())
+
+
+def test_mood_merges_source_results_and_survives_a_dead_site(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, search, _ = parts
+    finish_one(client)
+    assert client.get(f"{V1}/sources").json()["items"] == []
+    saved = put_sources(
+        client,
+        [
+            {"name": "Viva", "template": "https://sitio.test/buscar?q={q}"},
+            {"name": "Caida", "template": "https://caida.test/buscar?q={q}"},
+            {"name": "Apagada", "template": "https://off.test/{q}", "enabled": False},
+        ],
+    )
+    assert len(saved.items) == 3 and saved.limit == feeds.MAX_SOURCES
+    asked: list[str] = []
+
+    def fake_fetch(self: RealBackend, url: str) -> str:
+        asked.append(url)
+        if "caida.test" in url:
+            raise OSError("sin red")
+        return PAGE
+
+    monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+    client.put(f"{V1}/tastes", json={"tags": ["accion"], "adult": False})
+    answer = SuggestionList.model_validate(client.get(f"{V1}/moods/soft").json())
+    assert asked and not any("off.test" in u for u in asked)  # la apagada no se pide
+    assert answer.items and answer.items[0].reason.endswith("· Viva")
+    assert answer.items[0].title == "Una escena larga"
+    from_site = [i for i in answer.items if "· Viva" in i.reason]
+    assert from_site and all(i.url.startswith("https://sitio.test/") for i in from_site)
+    assert any(i.site == "youtube" for i in answer.items)  # y lo de YouTube también
+    assert answer.related_error is None  # una fuente caída no es un error global
+
+
+def test_mood_reports_when_every_source_fails(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, search, _ = parts
+    search.results = []  # tampoco hay nada de YouTube
+    put_sources(client, [{"name": "X", "template": "https://x.test/{q}"}])
+
+    def boom(self: RealBackend, url: str) -> str:
+        raise OSError("sin red")
+
+    monkeypatch.setattr(RealBackend, "fetch_page", boom)
+    answer = SuggestionList.model_validate(client.get(f"{V1}/moods/new").json())
+    assert answer.items == [] and "fuentes" in (answer.related_error or "")
+
+
+def test_sources_dialog_flow_saves_what_was_typed(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, dialogs = app_
+    suggestions = SuggestionsController(window.suggestions, controller)
+    keep = HomeController(window.suggestions, controller, suggestions)
+    dialogs.sources_answer = "Mi sitio | https://a.test/s?q={q}\nbasura"
+    window.suggestions.home.sources_button.click()
+    qtbot.waitUntil(lambda: len(dialogs.sources_asked) == 1, timeout=5000)
+    assert dialogs.sources_asked[0] == ""
+    qtbot.waitUntil(  # el guardado responde con un aviso
+        lambda: any("1" in t.label.text() for t in window.toasts.shown), timeout=5000
+    )
+    window.suggestions.home.sources_button.click()
+    qtbot.waitUntil(lambda: len(dialogs.sources_asked) == 2, timeout=5000)
+    assert "Mi sitio | https://a.test/s?q={q}" in dialogs.sources_asked[1]
+    dialogs.sources_answer = None  # cancelar no cambia nada
+    qtbot.wait(300)
+    assert keep.main is controller

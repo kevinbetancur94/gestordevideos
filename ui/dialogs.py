@@ -53,6 +53,13 @@ class Dialogs:
         )
         return answer.split(",") if ok else None
 
+    def ask_sources(self, current: str) -> str | None:
+        """Texto con una fuente por línea; `None` si se cancela."""
+        answer, ok = QInputDialog.getMultiLineText(
+            self.parent, strings.UI_SRC_TITLE, strings.UI_SRC_PROMPT, current
+        )
+        return answer if ok else None
+
     def ask_tastes(self, current: Tastes, can_share: bool) -> Tastes:
         """Siempre devuelve algo: omitir también cuenta como contestado."""
         dialog = TasteDialog(current, can_share, self.parent)

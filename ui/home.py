@@ -1,7 +1,8 @@
 """Textos del inicio «Para ti» que dependen de la hora o de los datos (sin widgets)."""
 
 import strings
-from core.api_schema import WeeklySummary
+from core.api_schema import Source, WeeklySummary
+from core.suggest.sources import valid
 
 
 def greeting(hour: int) -> str:
@@ -18,3 +19,26 @@ def week_line(summary: WeeklySummary) -> str | None:
     """`None` si esta semana no hay nada que decir."""
     names = [strings.UI_TASTE_LABELS.get(t.tag, t.tag).lower() for t in summary.top]
     return strings.UI_HOME_WEEK.format(tags=" · ".join(names)) if names else None
+
+
+def format_sources(items: list[Source]) -> str:
+    """Una fuente por línea; las desactivadas llevan `#` delante."""
+    return "\n".join(
+        f"{'' if s.enabled else '# '}{s.name} | {s.template}" for s in items
+    )
+
+
+def parse_sources(text: str) -> list[Source]:
+    """Líneas `Nombre | dirección` (o solo la dirección); lo inválido se ignora."""
+    found: list[Source] = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        enabled = not line.startswith("#")
+        line = line.lstrip("#").strip()
+        name, sep, template = line.partition("|")
+        if not sep:
+            name, template = "", name
+        template = template.strip()
+        if valid(template):
+            found.append(Source(name=name.strip(), template=template, enabled=enabled))
+    return found

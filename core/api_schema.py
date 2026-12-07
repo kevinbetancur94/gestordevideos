@@ -224,6 +224,19 @@ class DeviceTastesList(Model):
     items: list[DeviceTastes]
 
 
+class Source(Model):
+    """Una fuente de búsqueda: dirección con `{q}` donde va la palabra."""
+
+    name: str
+    template: str
+    enabled: bool = True
+
+
+class SourceList(Model):
+    items: list[Source]
+    limit: int
+
+
 class TagCount(Model):
     tag: str  # identificador del catálogo de gustos
     count: int

@@ -24,6 +24,7 @@ class ForYouPanel(QWidget):
     mood = Signal(str)
     surprise = Signal()
     reveal = Signal()
+    sources = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -42,6 +43,10 @@ class ForYouPanel(QWidget):
         self.surprise_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.surprise_button.clicked.connect(self.surprise)
         row.addWidget(self.surprise_button)
+        self.sources_button = QPushButton(strings.UI_SRC_BUTTON)
+        self.sources_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.sources_button.clicked.connect(self.sources)
+        row.addWidget(self.sources_button)
         row.addStretch(1)
 
         self.week = QLabel()

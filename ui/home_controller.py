@@ -4,7 +4,13 @@ import random
 from pathlib import Path
 
 import strings
-from core.api_schema import Download, DownloadList, SuggestionList, WeeklySummary
+from core.api_schema import (
+    Download,
+    DownloadList,
+    SourceList,
+    SuggestionList,
+    WeeklySummary,
+)
 from core.contracts import JobState
 from ui import home, nav
 from ui.api_http import ApiFailure
@@ -28,6 +34,7 @@ class HomeController:
         self._ticket = 0
         view.home.mood.connect(self.mood)
         view.home.surprise.connect(self.surprise)
+        view.home.sources.connect(self.edit_sources)
         main.window.sidebar.selected.connect(self._entered)
 
     def _entered(self, index: int) -> None:
@@ -61,6 +68,20 @@ class HomeController:
                 self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
         self.main.client.mood(name, got, failed)
+
+    def edit_sources(self) -> None:
+        self.main.client.sources(self._ask_sources, self.main._failed)
+
+    def _ask_sources(self, current: SourceList) -> None:
+        text = self.main.dialogs.ask_sources(home.format_sources(current.items))
+        if text is None:
+            return
+
+        def saved(result: SourceList) -> None:
+            count = len(result.items)
+            self.main.window.toasts.show(strings.UI_SRC_SAVED.format(count=count))
+
+        self.main.client.set_sources(home.parse_sources(text), saved, self.main._failed)
 
     def surprise(self) -> None:
         self.main.client.history(

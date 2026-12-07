@@ -34,6 +34,8 @@ from core.api_schema import (
     RecommendationList,
     RetryChanges,
     Settings,
+    Source,
+    SourceList,
     Stats,
     SuggestionList,
     TagMap,
@@ -152,6 +154,14 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/suggestions")
     def suggestions(refresh: bool = False) -> SuggestionList:
         return backend.suggestions(refresh)
+
+    @api.get("/sources")
+    def get_sources() -> SourceList:
+        return backend.sources()
+
+    @api.put("/sources")
+    def put_sources(items: list[Source]) -> SourceList:
+        return backend.set_sources(items)
 
     @api.get("/summary/weekly")
     def weekly_summary() -> WeeklySummary:
