@@ -41,6 +41,13 @@ NAMES = {
     "intense": "intenso",
     "new": "algo nuevo",
     "same": "más de lo que te gusta",
+    "romantic": "romántico",
+    "tease": "provocador",
+    "couple": "en pareja",
+    "wild": "salvaje",
+    "night": "noche oscura",
+    "adrenaline": "adrenalina",
+    "laugh": "para reír",
 }
 
 

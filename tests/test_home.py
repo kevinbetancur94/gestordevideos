@@ -86,6 +86,10 @@ def test_mood_picks_respect_the_adult_confirmation() -> None:
     assert set(moods.pick("new", chosen, True, [], rng)).isdisjoint(chosen)
     assert moods.pick("same", chosen, True, ["terror", "porno"], rng)
     assert moods.pick("soft", [], False, [], rng)  # sin gustos: opciones por defecto
+    for name in moods.POOLS:
+        general = moods.pick(name, ["terror"], False, [], rng)
+        assert general and set(general) <= set(tastes.GENERAL)
+        assert set(moods.pick(name, [], True, [], rng)) <= set(tastes.ALL)
 
 
 def test_api_weekly_and_mood(parts: tuple[TestClient, FakeSearch, object]) -> None:  # noqa: F811

@@ -1214,7 +1214,7 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 ## «Para ti» (antes Sugerencias): ánimos, sorpresa y resumen
 
 - Cabecera con saludo según la hora (`ui/home.py`) y tres ánimos: «Suave y lento»,
-  «Intenso», «Algo nuevo», más «Más de eso» (lo de la semana). `GET /v1/moods/{name}`
+  «Intenso», «Algo nuevo», «Romántico», «Provocador», «En pareja», «Salvaje», «Noche oscura», «Adrenalina», «Para reír» (cada uno con sus etiquetas en `POOLS`), más «Más de eso» (lo de la semana). `GET /v1/moods/{name}`
   arma de 1 a 3 búsquedas con las etiquetas de gustos de la persona
   (`core/suggest/moods.py`); los ánimos +18 solo usan etiquetas de adultos si la persona
   confirmó la mayoría de edad. Sin caché; la búsqueda es la misma de relacionados

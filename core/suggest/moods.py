@@ -5,9 +5,31 @@ from typing import Literal
 
 from core import tastes
 
-Mood = Literal["soft", "intense", "new", "same"]
+Mood = Literal[
+    "soft",
+    "intense",
+    "new",
+    "same",
+    "romantic",
+    "tease",
+    "couple",
+    "wild",
+    "night",
+    "adrenaline",
+    "laugh",
+]
 PER_MOOD = 3  # consultas por ánimo
 FALLBACK = ("accion", "suspenso", "aventura")
+# Ánimos con etiquetas propias; si la persona marcó alguna de ellas se usan primero.
+POOLS: dict[str, tuple[str, ...]] = {
+    "romantic": ("pasional", "sensual", "parejas", "erotico", "drama", "musica"),
+    "tease": ("lenceria", "sensual", "erotico", "solo_adultos", "comedia"),
+    "couple": ("parejas", "pasional", "sensual", "lenceria", "lesbico", "drama"),
+    "wild": ("porno", "amateur", "maduras", "lesbico", "parejas", "accion"),
+    "night": ("misterio", "suspenso", "terror", "erotico", "pasional", "solo_adultos"),
+    "adrenaline": ("accion", "aventura", "ciencia_ficcion", "suspenso", "terror"),
+    "laugh": ("comedia", "animacion", "musica", "documentales", "aventura"),
+}
 
 
 def pick(
@@ -29,6 +51,9 @@ def pick(
         ]
     elif mood == "same":
         pool = [t for t in week if t in allowed]
+    elif mood in POOLS:
+        theirs = [t for t in POOLS[mood] if t in allowed]
+        pool = [t for t in theirs if t in mine] or theirs
     else:  # new: algo que quizá no marcó
         pool = [t for t in allowed if t not in mine] or list(allowed)
     pool = pool or mine or list(FALLBACK)

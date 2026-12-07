@@ -4,7 +4,14 @@ from datetime import datetime
 
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 import strings
 from ui import home
@@ -16,7 +23,15 @@ MOODS = (
     ("soft", strings.UI_MOOD_SOFT),
     ("intense", strings.UI_MOOD_INTENSE),
     ("new", strings.UI_MOOD_NEW),
+    ("romantic", strings.UI_MOOD_ROMANTIC),
+    ("tease", strings.UI_MOOD_TEASE),
+    ("couple", strings.UI_MOOD_COUPLE),
+    ("wild", strings.UI_MOOD_WILD),
+    ("night", strings.UI_MOOD_NIGHT),
+    ("adrenaline", strings.UI_MOOD_ADRENALINE),
+    ("laugh", strings.UI_MOOD_LAUGH),
 )
+PER_ROW = 5
 
 
 class ForYouPanel(QWidget):
@@ -32,12 +47,15 @@ class ForYouPanel(QWidget):
         self.greeting = QLabel(home.greeting(datetime.now().hour))
         self.greeting.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.moods: dict[str, QPushButton] = {}
-        row = QHBoxLayout()
-        for key, label in MOODS:
+        grid = QGridLayout()
+        grid.setSpacing(Metrics.S)
+        for index, (key, label) in enumerate(MOODS):
             button = pill(label, primary=True)
             button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
             self.moods[key] = button
-            row.addWidget(button)
+            grid.addWidget(button, index // PER_ROW, index % PER_ROW)
+        grid.setColumnStretch(PER_ROW, 1)
+        row = QHBoxLayout()
         self.surprise_button = pill(strings.UI_MOOD_SURPRISE)
         self.surprise_button.clicked.connect(self.surprise)
         row.addWidget(self.surprise_button)
@@ -73,6 +91,7 @@ class ForYouPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(Metrics.S)
         layout.addWidget(self.greeting)
+        layout.addLayout(grid)
         layout.addLayout(row)
         layout.addWidget(self.teaser_row)
         layout.addWidget(self.week_row)

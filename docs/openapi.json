@@ -4159,7 +4159,14 @@
                 "soft",
                 "intense",
                 "new",
-                "same"
+                "same",
+                "romantic",
+                "tease",
+                "couple",
+                "wild",
+                "night",
+                "adrenaline",
+                "laugh"
               ],
               "title": "Name",
               "type": "string"
