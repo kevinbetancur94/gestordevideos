@@ -1,5 +1,6 @@
 """«Para ti»: resumen semanal y búsquedas por ánimo."""
 
+import random
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -33,7 +34,7 @@ from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
 PER_QUERY = 2
 MAX_MOOD = 9
-SOURCES_PER_MOOD = 3  # fuentes consultadas por búsqueda
+SOURCES_PER_MOOD = 4  # fuentes consultadas por búsqueda (al azar entre las activas)
 TAGS_PER_SOURCE = 2
 NAMES = {
     "soft": "suave y lento",
@@ -99,7 +100,8 @@ class HomeEndpoints:
         self, tags: list[str], known: set[str], reason: str
     ) -> tuple[list[Suggestion], int]:
         """Resultados de las fuentes activas y cuántas lecturas fallaron."""
-        active = [s for s in self.sources().items if s.enabled][:SOURCES_PER_MOOD]
+        enabled = [s for s in self.sources().items if s.enabled]
+        active = random.sample(enabled, min(SOURCES_PER_MOOD, len(enabled)))
         jobs = [
             (source, strings.UI_TASTE_LABELS[tag].lower())
             for source in active

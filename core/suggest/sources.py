@@ -18,7 +18,7 @@ from core.api_schema import Source
 from core.suggest.related import Found, normalize
 
 FILE = "fuentes.json"
-MAX_SOURCES = 8
+MAX_SOURCES = 40
 MAX_PAGE_BYTES = 3_000_000
 PER_PAGE = 4
 USER_AGENT = (
