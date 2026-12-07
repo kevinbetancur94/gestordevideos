@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -10,6 +10,7 @@ import strings
 from ui import home
 from ui.fonts import text
 from ui.metrics import Metrics
+from ui.widgets.buttons import pill
 
 MOODS = (
     ("soft", strings.UI_MOOD_SOFT),
@@ -33,26 +34,21 @@ class ForYouPanel(QWidget):
         self.moods: dict[str, QPushButton] = {}
         row = QHBoxLayout()
         for key, label in MOODS:
-            button = QPushButton(label)
-            button.setProperty("role", "primary")
-            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button = pill(label, primary=True)
             button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
             self.moods[key] = button
             row.addWidget(button)
-        self.surprise_button = QPushButton(strings.UI_MOOD_SURPRISE)
-        self.surprise_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.surprise_button = pill(strings.UI_MOOD_SURPRISE)
         self.surprise_button.clicked.connect(self.surprise)
         row.addWidget(self.surprise_button)
-        self.sources_button = QPushButton(strings.UI_SRC_BUTTON)
-        self.sources_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.sources_button = pill(strings.UI_SRC_BUTTON)
         self.sources_button.clicked.connect(self.sources)
         row.addWidget(self.sources_button)
         row.addStretch(1)
 
         self.week = QLabel()
         self.week.setProperty("role", "secondary")
-        self.more = QPushButton(strings.UI_HOME_WEEK_MORE)
-        self.more.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.more = pill(strings.UI_HOME_WEEK_MORE)
         self.more.clicked.connect(lambda: self.mood.emit("same"))
         self.week_row = QWidget()
         week = QHBoxLayout(self.week_row)
@@ -63,8 +59,7 @@ class ForYouPanel(QWidget):
         self.week_row.setVisible(False)
 
         self.teaser = QLabel()
-        self.reveal_button = QPushButton(strings.UI_HOME_REVEAL)
-        self.reveal_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reveal_button = pill(strings.UI_HOME_REVEAL, primary=True)
         self.reveal_button.clicked.connect(self.reveal)
         self.teaser_row = QWidget()
         teaser = QHBoxLayout(self.teaser_row)

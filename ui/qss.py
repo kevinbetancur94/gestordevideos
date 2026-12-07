@@ -82,6 +82,38 @@ QPushButton[role="primary"]:pressed {{
 QPushButton[role="primary"]:focus {{
     border: {Metrics.FOCUS_W}px solid {theme.text_primary};
 }}
+QPushButton[pill="true"] {{
+    padding: 0 {Metrics.L}px;
+    min-width: {Metrics.PILL_W}px;
+}}
+QPushButton[pill="true"][role="action"] {{
+    background: {theme.bg_elevated};
+    border: 1px solid {theme.border_strong};
+    border-radius: {radius}px;
+    color: {theme.text_primary};
+}}
+QPushButton[pill="true"][role="action"]:hover {{ border-color: {theme.accent}; }}
+QPushButton[pill="true"][role="action"]:disabled {{ color: {theme.text_muted}; }}
+QListView, QListWidget {{
+    background: {theme.bg_surface};
+    border: 1px solid {theme.border};
+    border-radius: {radius}px;
+}}
+QListView#shelfList, QListView#libraryList {{
+    background: transparent;
+    border: none;
+}}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 0; }}
+QScrollBar::handle:horizontal {{
+    background: {theme.border_strong};
+    border-radius: {Metrics.XS}px;
+    min-width: {Metrics.XXL}px;
+}}
+QScrollBar::handle:horizontal:hover {{ background: {theme.text_muted}; }}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+    background: transparent;
+}}
 QScrollArea {{ background: transparent; border: none; }}
 QWidget#cardList, QWidget#settingsBody {{ background: transparent; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}

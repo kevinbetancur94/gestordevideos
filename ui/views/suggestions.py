@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QPushButton,
     QScrollArea,
     QStackedWidget,
     QVBoxLayout,
@@ -24,6 +23,7 @@ from core.api_schema import Download, Suggestion, SuggestionKind
 from ui import formatting
 from ui.fonts import mono, text
 from ui.metrics import Metrics
+from ui.widgets.buttons import pill
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.for_you import ForYouPanel
 from ui.widgets.shelf import Card, Shelf
@@ -47,13 +47,10 @@ class SuggestionsView(QWidget):
         title.setFont(text(Metrics.FONT_H2, QFont.Weight.DemiBold))
         hint = QLabel(strings.UI_SUGGEST_HINT)
         hint.setProperty("role", "secondary")
-        self.button = QPushButton(strings.UI_SUGGEST_REFRESH)
-        self.button.setProperty("role", "primary")
-        self.button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.button = pill(strings.UI_SUGGEST_REFRESH, primary=True)
         self.button.clicked.connect(self.refresh)
         self.home = ForYouPanel()
-        self.tastes_button = QPushButton(strings.UI_TASTE_BUTTON)
-        self.tastes_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.tastes_button = pill(strings.UI_TASTE_BUTTON)
         self.others = QLabel()
         self.others.setWordWrap(True)
         self.others.setProperty("role", "secondary")
@@ -69,8 +66,7 @@ class SuggestionsView(QWidget):
         self.reco_field = QLineEdit()
         self.reco_field.setPlaceholderText(strings.UI_RECO_FIELD)
         self.reco_field.setAccessibleName(strings.UI_RECO_FIELD)
-        self.reco_button = QPushButton(strings.UI_RECO_BUTTON)
-        self.reco_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reco_button = pill(strings.UI_RECO_BUTTON)
         self.reco_bar = QWidget()
         bar = QHBoxLayout(self.reco_bar)
         bar.setContentsMargins(0, 0, 0, 0)
@@ -95,10 +91,10 @@ class SuggestionsView(QWidget):
         rows.setSpacing(Metrics.L)
         for shelf in self.shelves:
             rows.addWidget(shelf)
-        hint = QLabel(strings.UI_SHELF_HINT)
-        hint.setProperty("role", "secondary")
-        hint.setFont(text(Metrics.FONT_CAPTION))
-        rows.addWidget(hint)
+        shelf_hint = QLabel(strings.UI_SHELF_HINT)
+        shelf_hint.setProperty("role", "secondary")
+        shelf_hint.setFont(text(Metrics.FONT_CAPTION))
+        rows.addWidget(shelf_hint)
         rows.addStretch(1)
         self.scroller = QScrollArea()
         self.scroller.setWidgetResizable(True)

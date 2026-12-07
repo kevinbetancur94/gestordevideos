@@ -49,6 +49,7 @@ class Shelf(QWidget):
         self.heading = QLabel(title)
         self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.list = QListView()
+        self.list.setObjectName("shelfList")
         self.list.setAccessibleName(title)
         self.list.setModel(self.model)
         self.list.setViewMode(QListView.ViewMode.IconMode)

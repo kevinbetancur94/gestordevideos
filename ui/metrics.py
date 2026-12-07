@@ -36,6 +36,7 @@ class Metrics:
     COMMAND_H = 44
     COMMAND_BUTTON_W = 112
     CHIP_H = 32
+    PILL_H_BTN, PILL_W = 36, 104  # botones de las filas y las cabeceras
     LIST_PAGE = 50
     TOAST_W, TOAST_MS, TOAST_MAX = 360, 4000, 3
     TOAST_ACTION_MS = 15000

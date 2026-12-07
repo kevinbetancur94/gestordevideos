@@ -69,6 +69,7 @@ class LibraryView(QWidget):
         self.count.setProperty("role", "secondary")
 
         self.list = QListView()
+        self.list.setObjectName("libraryList")
         self.list.setModel(self.model)
         self.list.setAccessibleName(strings.UI_LIB_LIST_NAME)
         self.list.setViewMode(QListView.ViewMode.IconMode)
