@@ -39,3 +39,13 @@ def test_check_on_start_runs_once(app_: App, qtbot: QtBot) -> None:  # noqa: F81
     controller.events.connected.emit()
     qtbot.wait(300)
     assert len(dialogs.update_asked) == 1
+
+
+def test_busy_downloads_are_reported_in_the_question(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, dialogs = app_
+    qtbot.waitUntil(
+        lambda: window.model.busy_count() > 0, timeout=5000
+    )  # la API falsa trae cola
+    app_update.check(controller, silent=False)
+    qtbot.waitUntil(lambda: bool(dialogs.update_busy), timeout=5000)
+    assert dialogs.update_busy[0] > 0

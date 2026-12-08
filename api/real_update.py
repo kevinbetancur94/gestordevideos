@@ -7,7 +7,6 @@ from api.backend import ApiProblem
 from core.api_schema import AppUpdate
 from core.buildinfo import VERSION
 from core.contracts import ErrorCode
-from core.queue.manager import QueueManager
 from core.updater import app as updater
 from core.updater.ytdlp import UpdateError
 
@@ -15,7 +14,6 @@ from core.updater.ytdlp import UpdateError
 class AppUpdateEndpoints:
     """Mezcla de `RealBackend`. Los tres pasos son sustituibles en pruebas."""
 
-    queue: QueueManager
     app_manifest: Callable[[], updater.Manifest] = staticmethod(updater.read_manifest)
     app_download: Callable[[updater.Manifest], Path] = staticmethod(updater.download)
     app_launch: Callable[[Path], None] = staticmethod(updater.launch)
@@ -35,11 +33,8 @@ class AppUpdateEndpoints:
 
     def apply_app_update(self) -> AppUpdate:
         """Baja, comprueba y lanza el instalador; el cliente debe cerrar la app."""
-        if not self.queue.idle():
-            raise ApiProblem(
-                409, "hay descargas en curso o en cola; espera a que terminen",
-                ErrorCode.NETWORK,
-            )  # fmt: skip
+        # Con descargas en curso o en cola se actualiza igual: al cerrarse la app lo
+        # activo vuelve a la cola (`Database.recover`) y sigue al reabrirla.
         status = self.app_update()
         if not status.available:
             raise ApiProblem(409, "ya tienes la última versión", ErrorCode.NETWORK)

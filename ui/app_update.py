@@ -21,7 +21,10 @@ def check(main: "Controller", silent: bool) -> None:
             if not silent:
                 main.window.toasts.show(strings.UI_TOAST_APP_CURRENT)
             return
-        if main.dialogs.confirm_update(status.current, status.latest, status.notes):
+        busy = main.model.busy_count()
+        if main.dialogs.confirm_update(
+            status.current, status.latest, status.notes, busy
+        ):
             apply(main)
 
     main.client.app_update(got, None if silent else main._failed)

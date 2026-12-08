@@ -66,13 +66,15 @@ class Dialogs:
         saved = dialog.exec() == TasteDialog.DialogCode.Accepted
         return dialog.result_tastes(saved)
 
-    def confirm_update(self, current: str, latest: str, notes: str) -> bool:
+    def confirm_update(
+        self, current: str, latest: str, notes: str, busy: int = 0
+    ) -> bool:
         box = QMessageBox(self.parent)
         box.setWindowTitle(strings.UI_UPDATE_TITLE)
         box.setText(strings.UI_UPDATE_ASK.format(latest=latest, current=current))
-        if notes:
-            box.setTextFormat(box.textFormat().PlainText)
-            box.setInformativeText(notes)
+        box.setTextFormat(box.textFormat().PlainText)
+        extra = strings.UI_UPDATE_BUSY.format(n=busy) if busy else ""
+        box.setInformativeText("\n\n".join(p for p in (extra, notes) if p))
         yes = box.addButton(strings.UI_UPDATE_YES, QMessageBox.ButtonRole.YesRole)
         later = box.addButton(strings.UI_UPDATE_LATER, QMessageBox.ButtonRole.NoRole)
         box.setDefaultButton(yes)

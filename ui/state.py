@@ -130,6 +130,13 @@ class DownloadListModel(QObject):
             if d.state is JobState.DOWNLOADING and d.progress
         )
 
+    def busy_count(self) -> int:
+        """Descargas en curso o esperando turno."""
+        return sum(
+            d.state in ACTIVE or d.state is JobState.QUEUED
+            for d in self._items.values()
+        )
+
     def active_count(self) -> int:
         return sum(d.state in ACTIVE for d in self._items.values())
 

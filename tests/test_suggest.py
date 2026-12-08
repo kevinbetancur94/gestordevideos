@@ -257,6 +257,8 @@ def test_download_removes_the_suggestion_and_failure_keeps_the_old_ones(
 def test_app_update_endpoints(
     parts: tuple[TestClient, FakeSearch, Paths], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from test_api_real import add
+
     from core.updater import app as updater
 
     client, _, _ = parts
@@ -270,6 +272,7 @@ def test_app_update_endpoints(
     monkeypatch.setattr(RealBackend, "app_launch", staticmethod(launched.append))
     status = client.get(f"{V1}/app/update").json()
     assert status["available"] is True and status["latest"] == "2099.01.01.1"
+    add(client, YT + "ocupada")  # con descargas en cola también se actualiza
     applied = client.post(f"{V1}/app/update")
     assert applied.status_code == 200 and launched == [Path("/tmp/setup.exe")]
     monkeypatch.setattr("api.real_update.VERSION", "2099.01.01.1")

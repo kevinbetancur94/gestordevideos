@@ -540,6 +540,10 @@ UI_UPDATE_ASK = (
     "Hay una versión nueva ({latest}); tienes la {current}.\n\n"
     "¿Actualizar ahora? La aplicación se cerrará y volverá a abrirse sola."
 )
+UI_UPDATE_BUSY = (
+    "Hay {n} descarga(s) en curso o en cola. Se detendrán y continuarán solas "
+    "cuando la aplicación se vuelva a abrir."
+)
 UI_UPDATE_YES = "Actualizar ahora"
 UI_UPDATE_LATER = "Más tarde"
 UI_TOAST_APP_CURRENT = "Ya tienes la última versión."

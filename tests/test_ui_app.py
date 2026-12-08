@@ -44,6 +44,7 @@ class Answers(Dialogs):
         self.deleted_asked: list[bool] = []
         self.cleared_asked: list[bool] = []
         self.update_asked: list[str] = []
+        self.update_busy: list[int] = []
         self.tags_asked: list[list[str]] = []
         self.tags_answer: list[str] | None = None
         self.update_answer = False
@@ -77,8 +78,11 @@ class Answers(Dialogs):
         self.tastes_asked.append((current, can_share))
         return self.tastes_answer
 
-    def confirm_update(self, current: str, latest: str, notes: str) -> bool:
+    def confirm_update(
+        self, current: str, latest: str, notes: str, busy: int = 0
+    ) -> bool:
         self.update_asked.append(latest)
+        self.update_busy.append(busy)
         return self.update_answer
 
     def confirm_clear(self, failed_only: bool) -> bool:
