@@ -544,6 +544,9 @@ UI_UPDATE_BUSY = (
     "Hay {n} descarga(s) en curso o en cola. Se detendrán y continuarán solas "
     "cuando la aplicación se vuelva a abrir."
 )
+UI_SET_AUTO_UPDATE = (
+    "Instalar solo las versiones nuevas cuando no haya descargas pendientes"
+)
 UI_UPDATE_YES = "Actualizar ahora"
 UI_UPDATE_LATER = "Más tarde"
 UI_TOAST_APP_CURRENT = "Ya tienes la última versión."

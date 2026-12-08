@@ -1260,3 +1260,11 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 Clic derecho sobre una tarjeta de sugerencias (recomendadas, parecidas, consejos) abre un
 menú: «Descargar», «Abrir enlace en el navegador» (`Dialogs.open_link`, solo http/https) y
 «Copiar enlace». El doble clic sigue descargando. Es solo interfaz: no cambia el contrato.
+
+### Actualización automática
+
+`ui/app_update.py::AutoUpdate` (activada por defecto; casilla en Ajustes, guardada en
+`QSettings` «app/actualizar_sola»): al abrir consulta en silencio y, si hay versión nueva,
+la instala **solo cuando no hay descargas en curso ni en cola** (`DownloadListModel.busy_count`,
+una vez cargada la primera lista). Si la cola se vacía después, vuelve a consultar. Sin la
+casilla, queda el aviso con confirmación de siempre. Es solo interfaz: no cambia el contrato.

@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 import strings
-from ui import nav, palettes, qss, theme, transitions
+from ui import app_update, nav, palettes, qss, theme, transitions
 from ui.anim import AnimationClock
 from ui.fonts import ASSETS, text
 from ui.metrics import Metrics
@@ -123,6 +123,10 @@ class Shell(QMainWindow):
         )
         self.settings.show_accent(palettes.apply(palettes.saved(store)))
         self.settings.accent_changed.connect(self._accent)
+        self.settings.show_auto_update(app_update.auto_enabled(store))
+        self.settings.auto_update_changed.connect(
+            lambda on: app_update.remember_auto(store, on)
+        )
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, len(ITEMS) + 1)]
         keys.append(("Ctrl+,", nav.SETTINGS))
         for sequence, index in keys:

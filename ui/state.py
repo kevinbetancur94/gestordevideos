@@ -55,6 +55,7 @@ class DownloadListModel(QObject):
         super().__init__(parent)
         self._now = now
         self._items: dict[str, Download] = {}
+        self.loaded = False  # ya llegó la primera lista desde la API
         self._samples: dict[str, list[float]] = {}
         self._sampled: dict[str, float] = {}
         self._cleared: set[str] = set()
@@ -72,6 +73,7 @@ class DownloadListModel(QObject):
 
     def load(self, downloads: Iterable[Download]) -> None:
         """Sustituye todo, al arrancar o al reconectar."""
+        self.loaded = True
         self._items = {d.id: d for d in downloads}
         for id in [i for i in self._samples if i not in self._items]:
             self._forget(id)

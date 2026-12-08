@@ -6,6 +6,7 @@ escuche las señales.
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -49,6 +50,7 @@ class SettingsView(QWidget):
     restore_ytdlp = Signal()
     update_app = Signal()
     accent_changed = Signal(str)
+    auto_update_changed = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -73,6 +75,8 @@ class SettingsView(QWidget):
         self.accent.currentIndexChanged.connect(
             lambda _: self.accent_changed.emit(str(self.accent.currentData()))
         )
+        self.auto_update = QCheckBox(strings.UI_SET_AUTO_UPDATE)
+        self.auto_update.toggled.connect(self.auto_update_changed)
         self.about = QLabel()
         self.about.setFont(mono(Metrics.FONT_CAPTION))
         self.about.setProperty("role", "secondary")
@@ -92,6 +96,7 @@ class SettingsView(QWidget):
             strings.UI_SET_ABOUT,
             self.about,
             self.legal,
+            self.auto_update,
             self.app_button,
             self.update_button,
             self.restore_button,
@@ -173,6 +178,11 @@ class SettingsView(QWidget):
         domain = item.data(Qt.ItemDataRole.UserRole) if item else None
         if domain:
             self.delete_domain.emit(domain)
+
+    def show_auto_update(self, on: bool) -> None:
+        self.auto_update.blockSignals(True)
+        self.auto_update.setChecked(on)
+        self.auto_update.blockSignals(False)
 
     def show_accent(self, key: str) -> None:
         """Marca el color vigente sin volver a aplicarlo."""
