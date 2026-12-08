@@ -30,6 +30,10 @@ MOODS = (
     ("night", strings.UI_MOOD_NIGHT),
     ("adrenaline", strings.UI_MOOD_ADRENALINE),
     ("laugh", strings.UI_MOOD_LAUGH),
+    ("direct", strings.UI_MOOD_DIRECT),
+    ("homemade", strings.UI_MOOD_HOMEMADE),
+    ("girls", strings.UI_MOOD_GIRLS),
+    ("mature", strings.UI_MOOD_MATURE),
 )
 PER_ROW = 5
 

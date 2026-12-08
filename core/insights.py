@@ -33,6 +33,11 @@ WORDS: dict[str, str] = {
     "lenceria": r"lencer[ií]a|lingerie",
     "lesbico": r"l[eé]sbic|lesbian",
     "maduras": r"madura|mature|milf",
+    "pov": r"\bpov\b",
+    "masajes": r"masaje|massage",
+    "latinas": r"latina|latin",
+    "rubias": r"rubia|blonde",
+    "morenas": r"morena|brunette",
 }
 _PATTERNS = {tag: re.compile(words, re.IGNORECASE) for tag, words in WORDS.items()}
 

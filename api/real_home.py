@@ -48,6 +48,10 @@ NAMES = {
     "night": "noche oscura",
     "adrenaline": "adrenalina",
     "laugh": "para reír",
+    "direct": "directo",
+    "homemade": "casero",
+    "girls": "solo ellas",
+    "mature": "madura experta",
 }
 
 

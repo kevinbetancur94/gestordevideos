@@ -686,6 +686,11 @@ UI_TASTE_LABELS = {
     "lenceria": "Lencería",
     "lesbico": "Lésbico",
     "maduras": "Maduras",
+    "pov": "POV",
+    "masajes": "Masajes",
+    "latinas": "Latinas",
+    "rubias": "Rubias",
+    "morenas": "Morenas",
     "accion": "Acción",
     "terror": "Terror",
     "comedia": "Comedia",
@@ -714,6 +719,10 @@ UI_MOOD_WILD = "Salvaje"
 UI_MOOD_NIGHT = "Noche oscura"
 UI_MOOD_ADRENALINE = "Adrenalina"
 UI_MOOD_LAUGH = "Para reír"
+UI_MOOD_DIRECT = "Directo al grano"
+UI_MOOD_HOMEMADE = "Casero"
+UI_MOOD_GIRLS = "Solo ellas"
+UI_MOOD_MATURE = "Madura experta"
 UI_MOOD_SURPRISE = "Sorpréndeme"
 UI_HOME_MOOD_STATUS = "Elegido para tu ánimo."
 UI_HOME_MOOD_EMPTY = "Esta vez no encontré nada. Prueba otro ánimo."

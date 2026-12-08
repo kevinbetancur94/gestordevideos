@@ -17,6 +17,10 @@ Mood = Literal[
     "night",
     "adrenaline",
     "laugh",
+    "direct",
+    "homemade",
+    "girls",
+    "mature",
 ]
 PER_MOOD = 4  # consultas por ánimo
 FALLBACK = ("accion", "suspenso", "aventura")
@@ -28,6 +32,10 @@ POOLS: dict[Mood, tuple[str, ...]] = {
     "wild": ("porno", "amateur", "maduras", "lesbico", "parejas", "accion"),
     "night": ("misterio", "suspenso", "terror", "erotico", "pasional", "solo_adultos"),
     "adrenaline": ("accion", "aventura", "ciencia_ficcion", "suspenso", "terror"),
+    "direct": ("porno", "amateur", "pov", "latinas", "rubias", "morenas"),
+    "homemade": ("amateur", "parejas", "pov", "latinas", "maduras"),
+    "girls": ("lesbico", "lenceria", "masajes", "sensual", "rubias", "morenas"),
+    "mature": ("maduras", "lenceria", "pasional", "masajes", "latinas"),
     "laugh": ("comedia", "animacion", "musica", "documentales", "aventura"),
 }
 

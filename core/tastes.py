@@ -5,7 +5,19 @@ guardan si la persona confirmó ser mayor de edad.
 """
 
 SUGGESTIVE = ("erotico", "sensual", "pasional", "solo_adultos")
-EXPLICIT = ("porno", "amateur", "parejas", "lenceria", "lesbico", "maduras")
+EXPLICIT = (
+    "porno",
+    "amateur",
+    "parejas",
+    "lenceria",
+    "lesbico",
+    "maduras",
+    "pov",
+    "masajes",
+    "latinas",
+    "rubias",
+    "morenas",
+)
 ADULT = (*SUGGESTIVE, *EXPLICIT)
 GENERAL = (
     "accion",
