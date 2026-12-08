@@ -12,7 +12,7 @@ from core.api_schema import (
     Settings,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
-from ui import retry_actions, ytdlp_actions
+from ui import batch_actions, retry_actions, ytdlp_actions
 from ui.api_client import ApiClient, ApiFailure
 from ui.api_events import EventStream
 from ui.dialogs import Dialogs
@@ -65,6 +65,7 @@ class Controller(QObject):
         self.panel.closed.connect(self._forget_analysis)
         window.downloads.bulk.connect(self.bulk)
         window.downloads.action.connect(self.act)
+        window.downloads.batch.connect(lambda value: batch_actions.run(self, value))
         self.model.changed.connect(self._status)
         self.model.listed.connect(self._status)
 

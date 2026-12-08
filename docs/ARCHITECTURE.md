@@ -1268,3 +1268,11 @@ menú: «Descargar», «Abrir enlace en el navegador» (`Dialogs.open_link`, sol
 la instala **solo cuando no hay descargas en curso ni en cola** (`DownloadListModel.busy_count`,
 una vez cargada la primera lista). Si la cola se vacía después, vuelve a consultar. Sin la
 casilla, queda el aviso con confirmación de siempre. Es solo interfaz: no cambia el contrato.
+
+### Acciones sobre todas las descargas
+
+En Descargas, junto a los chips, el botón «Todas las descargas» (visible si hay algo en curso
+o en cola) abre un menú: pausar todas, reanudar todas, terminar las grabaciones en directo
+(conserva lo grabado; «detener» solo existe para directos) y cancelar todas (pide
+confirmación; lo descargado se conserva). `ui/batch_actions.py` repite la acción de cada
+tarjeta con las llamadas de siempre; no cambia el contrato.

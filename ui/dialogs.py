@@ -30,6 +30,18 @@ class Dialogs:
         box.exec()
         return box.clickedButton() is yes
 
+    def confirm_cancel_all(self, count: int) -> bool:
+        box = QMessageBox(self.parent)
+        box.setTextFormat(box.textFormat().PlainText)
+        box.setWindowTitle(strings.UI_CONFIRM_TITLE)
+        box.setText(strings.UI_CONFIRM_CANCEL_ALL.format(count=count))
+        yes = box.addButton(strings.UI_CONFIRM_YES, QMessageBox.ButtonRole.YesRole)
+        no = box.addButton(strings.UI_CONFIRM_NO, QMessageBox.ButtonRole.NoRole)
+        box.setDefaultButton(no)
+        box.setEscapeButton(no)
+        box.exec()
+        return box.clickedButton() is yes
+
     def confirm_delete(self, title: str, with_file: bool) -> bool:
         box = QMessageBox(self.parent)
         box.setTextFormat(box.textFormat().PlainText)

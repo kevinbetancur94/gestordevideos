@@ -51,9 +51,15 @@ class Answers(Dialogs):
         self.tastes_asked: list[tuple[Tastes, bool]] = []
         self.sources_asked: list[str] = []
         self.links_opened: list[str] = []
+        self.cancel_all_asked: list[int] = []
+        self.cancel_all_answer = True
         self.copied: list[str] = []
         self.sources_answer: str | None = None
         self.tastes_answer = Tastes(answered=True)
+
+    def confirm_cancel_all(self, count: int) -> bool:
+        self.cancel_all_asked.append(count)
+        return self.cancel_all_answer
 
     def open_link(self, url: str) -> bool:
         self.links_opened.append(url)

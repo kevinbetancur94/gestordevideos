@@ -10,6 +10,7 @@ from PySide6.QtGui import QKeyEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
+    QMenu,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -45,6 +46,7 @@ class DownloadsView(QWidget):
 
     analyze = Signal(str)
     bulk = Signal(list)
+    batch = Signal(str)  # valor de `batch_actions.Batch`
     action = Signal(str, str)  # id de la descarga y valor de `Action`
 
     def __init__(
@@ -62,6 +64,19 @@ class DownloadsView(QWidget):
         self.chips = FilterChips()
         self.clear = _button(strings.UI_CLEAR_COMPLETED)
         self.more = _button("")
+        self.batch_button = _button(strings.UI_BATCH)
+        self.batch_menu = QMenu(self.batch_button)
+        for value, label in (
+            ("pause", strings.UI_BATCH_PAUSE),
+            ("resume", strings.UI_BATCH_RESUME),
+            ("stop", strings.UI_BATCH_STOP),
+            ("cancel", strings.UI_BATCH_CANCEL),
+        ):
+            self.batch_menu.addAction(label).triggered.connect(
+                lambda _=False, v=value: self.batch.emit(v)
+            )
+        self.batch_button.setMenu(self.batch_menu)
+        self.batch_button.setVisible(False)
         self.empty = EmptyState(
             "download", strings.UI_EMPTY_DOWNLOADS, strings.UI_EMPTY_DOWNLOADS_HINT
         )
@@ -82,6 +97,7 @@ class DownloadsView(QWidget):
         filters = QHBoxLayout()
         filters.setSpacing(Metrics.M)
         filters.addWidget(self.chips, 1)
+        filters.addWidget(self.batch_button)
         filters.addWidget(self.clear)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(Metrics.XL, Metrics.L, Metrics.XL, Metrics.L)
@@ -148,6 +164,7 @@ class DownloadsView(QWidget):
         counts = self.model.counts()
         self.chips.set_counts(counts)
         self.clear.setVisible(counts[Filter.COMPLETED] > 0)
+        self.batch_button.setVisible(bool(self.model.busy()))
 
     def _select(self, _wanted: object) -> None:
         self.limit = Metrics.LIST_PAGE
