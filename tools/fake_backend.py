@@ -244,6 +244,7 @@ class FakeBackend(Simulation, FakeConfig):
             thumbnail_url=request.thumbnail_url,
             duration_s=request.duration_s,
             target=request.target,
+            note=request.note,
             author="PC de prueba",
             created_at=datetime.now(UTC),
         )

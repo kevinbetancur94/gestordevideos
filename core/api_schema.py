@@ -180,6 +180,7 @@ class Recommend(Model):
     thumbnail_url: str | None = None
     duration_s: float | None = None
     target: str | None = None  # nombre de un PC; None = todos
+    note: str | None = None  # frase corta que se muestra como dicha por la app
 
 
 class Recommendation(Model):
@@ -192,7 +193,8 @@ class Recommendation(Model):
     thumbnail_url: str | None = None
     duration_s: float | None = None
     target: str | None = None
-    author: str  # PC que la envió
+    note: str | None = None
+    author: str  # PC que la envió; no se muestra en pantalla (anonimato)
     created_at: datetime
 
 

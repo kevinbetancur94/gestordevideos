@@ -1276,3 +1276,11 @@ o en cola) abre un menú: pausar todas, reanudar todas, terminar las grabaciones
 (conserva lo grabado; «detener» solo existe para directos) y cancelar todas (pide
 confirmación; lo descargado se conserva). `ui/batch_actions.py` repite la acción de cada
 tarjeta con las llamadas de siempre; no cambia el contrato.
+
+### Recomendaciones anónimas con nota (8/12/2026, aprobado por Kev)
+La recomendación se presenta como hecha **por la app**: ya no se muestra el PC que la envió
+(`author` se guarda por dentro). Campo nuevo opcional `note` en `Recommend` y
+`Recommendation` (compatible hacia atrás: un PC con versión vieja no la ve). `reason` de la
+sugerencia = «La app te susurra: <nota>»; sin nota, `core/suggest/teasers.py` arma una frase
+según las etiquetas del título (la misma para el mismo título). En el PC principal la barra
+de recomendar tiene un segundo campo para la nota (máx. 140 caracteres).

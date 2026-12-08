@@ -42,14 +42,17 @@ class SuggestionsController:
     def _settings(self, settings: Settings) -> None:
         self.view.reco_bar.setVisible(can_recommend(settings))
 
-    def recommend(self, link: str) -> None:
+    def recommend(self, link: str, note: str = "") -> None:
         def sent(result: RecommendationList) -> None:
             self.view.reco_field.clear()
+            self.view.reco_note.clear()
             self.main.window.toasts.show(
                 strings.UI_RECO_SENT.format(count=len(result.items), limit=result.limit)
             )
 
-        self.client.recommend(Recommend(url=link), sent, self.main._failed)
+        self.client.recommend(
+            Recommend(url=link, note=note or None), sent, self.main._failed
+        )
 
     def _entered(self, index: int) -> None:
         if index == SUGGESTIONS_VIEW and self.main.online and not self._busy:

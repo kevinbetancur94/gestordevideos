@@ -20,9 +20,8 @@ from core.metadata.files import public_url
 from core.queue.worker import Worker
 from core.suggest.recommend import MAX, RecommendStore
 from core.suggest.related import normalize
+from core.suggest.teasers import clean_note, teaser
 from core.sync import share
-
-REASON = "Recomendado por {author}"
 
 
 class RecommendEndpoints:
@@ -74,6 +73,7 @@ class RecommendEndpoints:
             thumbnail_url=thumb,
             duration_s=duration,
             target=(request.target or "").strip() or None,
+            note=clean_note(request.note),
             author=share.device_name(settings.device_name),
             created_at=datetime.now(UTC),
         )
@@ -100,7 +100,7 @@ class RecommendEndpoints:
                     site=item.site,
                     thumbnail_url=item.thumbnail_url,
                     duration_s=item.duration_s,
-                    reason=REASON.format(author=item.author),
+                    reason=teaser(item.title, item.note),
                 )
             )
         return found

@@ -104,7 +104,8 @@ def test_other_pcs_see_recommendations_first_and_only_their_own(
         "https://a.test/para-todos",
     ]
     assert items[0].kind is SuggestionKind.RECOMMENDED
-    assert sent[0].reason == "Recomendado por Principal"
+    assert sent[0].reason.startswith("La app te susurra: ")
+    assert "Principal" not in sent[0].reason  # el autor no se muestra
 
 
 def test_related_are_capped_at_ten_in_total(
@@ -138,8 +139,21 @@ def test_view_bar_is_hidden_until_main_and_emits_the_link(qtbot: QtBot) -> None:
     view.show()
     assert not view.reco_bar.isVisible()
     view.reco_bar.setVisible(True)
-    got: list[str] = []
-    view.recommend.connect(got.append)
+    got: list[tuple[str, str]] = []
+    view.recommend.connect(lambda link, note: got.append((link, note)))
     view.reco_field.setText("  https://a.test/v ")
+    view.reco_note.setText(" para ver con calma ")
     view.reco_button.click()
-    assert got == ["https://a.test/v"]
+    assert got == [("https://a.test/v", "para ver con calma")]
+
+
+def test_teaser_uses_the_note_or_a_stable_phrase_by_title() -> None:
+    from core.suggest.teasers import PREFIX, clean_note, teaser
+
+    assert (
+        teaser("Lo que sea", "  para ver   con calma ") == PREFIX + "para ver con calma"
+    )
+    assert clean_note("   ") is None and len(clean_note("x" * 500) or "") == 140
+    one = teaser("Noche de lencería y pasión")
+    assert one == teaser("Noche de lencería y pasión")  # siempre la misma
+    assert one.startswith(PREFIX) and teaser("Algo sin pistas").startswith(PREFIX)

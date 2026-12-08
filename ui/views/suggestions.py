@@ -40,7 +40,7 @@ class SuggestionsView(QWidget):
     play = Signal(str)  # id de una descarga de la biblioteca
     open_link = Signal(str)  # id de la sugerencia a visitar en el navegador
     copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
-    recommend = Signal(str)  # enlace a recomendar a los otros PCs
+    recommend = Signal(str, str)  # enlace y nota (puede ir vacía)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -68,14 +68,20 @@ class SuggestionsView(QWidget):
         self.reco_field = QLineEdit()
         self.reco_field.setPlaceholderText(strings.UI_RECO_FIELD)
         self.reco_field.setAccessibleName(strings.UI_RECO_FIELD)
+        self.reco_note = QLineEdit()
+        self.reco_note.setPlaceholderText(strings.UI_RECO_NOTE)
+        self.reco_note.setAccessibleName(strings.UI_RECO_NOTE)
+        self.reco_note.setMaxLength(140)
         self.reco_button = pill(strings.UI_RECO_BUTTON)
         self.reco_bar = QWidget()
         bar = QHBoxLayout(self.reco_bar)
         bar.setContentsMargins(0, 0, 0, 0)
-        bar.addWidget(self.reco_field, 1)
+        bar.addWidget(self.reco_field, 2)
+        bar.addWidget(self.reco_note, 1)
         bar.addWidget(self.reco_button)
         self.reco_bar.setVisible(False)  # solo en el PC principal con sincronización
         self.reco_field.returnPressed.connect(self._send_reco)
+        self.reco_note.returnPressed.connect(self._send_reco)
         self.reco_button.clicked.connect(self._send_reco)
 
         self.recommended = Shelf(strings.UI_SHELF_RECOMMENDED)
@@ -148,7 +154,7 @@ class SuggestionsView(QWidget):
     def _send_reco(self) -> None:
         link = self.reco_field.text().strip()
         if link:
-            self.recommend.emit(link)
+            self.recommend.emit(link, self.reco_note.text().strip())
 
     def set_busy(self, busy: bool) -> None:
         """Mientras busca no se puede pedir otra búsqueda."""
