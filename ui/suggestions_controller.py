@@ -32,6 +32,8 @@ class SuggestionsController:
         self._last: SuggestionList | None = None
         view.refresh.connect(lambda: self.load(refresh=True))
         view.download.connect(self.download)
+        view.open_link.connect(self.open_link)
+        view.copy_link.connect(self.copy_link)
         view.home.reveal.connect(self.reveal)
         view.recommend.connect(self.recommend)
         main.settings_changed.connect(self._settings)
@@ -91,6 +93,17 @@ class SuggestionsController:
         self.revealed = True
         if self._last is not None:
             self.show(self._last, status_line(self._last))
+
+    def open_link(self, id: str) -> None:
+        item = self.items.get(id)
+        if item is not None:
+            self.main.dialogs.open_link(item.url)
+
+    def copy_link(self, id: str) -> None:
+        item = self.items.get(id)
+        if item is not None:
+            self.main.dialogs.copy_text(item.url)
+            self.main.window.toasts.show(strings.UI_TOAST_LINK_COPIED)
 
     def download(self, id: str) -> None:
         item = self.items.get(id)

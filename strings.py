@@ -738,6 +738,11 @@ UI_SHELF_RELATED = "Parecido a lo que ves"
 UI_SHELF_TIPS = "Para retomar"
 UI_SHELF_RECENT = "Tu biblioteca reciente"
 UI_SHELF_HINT = (
-    "Doble clic en una tarjeta para descargarla, o para verla si ya la tienes."
+    "Doble clic en una tarjeta para descargarla, o para verla si ya la tienes. "
+    "Clic derecho para abrir el enlace en el navegador o copiarlo."
 )
+UI_MENU_DOWNLOAD = "Descargar"
+UI_MENU_OPEN = "Abrir enlace en el navegador"
+UI_MENU_COPY = "Copiar enlace"
+UI_TOAST_LINK_COPIED = "Enlace copiado."
 UI_SHELF_BADGE_RECOMMENDED = "Recomendado"

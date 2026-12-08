@@ -38,6 +38,8 @@ class SuggestionsView(QWidget):
     refresh = Signal()
     download = Signal(str)  # id de la sugerencia
     play = Signal(str)  # id de una descarga de la biblioteca
+    open_link = Signal(str)  # id de la sugerencia a visitar en el navegador
+    copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
     recommend = Signal(str)  # enlace a recomendar a los otros PCs
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -83,6 +85,14 @@ class SuggestionsView(QWidget):
         self.shelves = (self.recommended, self.related, self.tips, self.recent)
         for shelf in (self.recommended, self.related, self.tips):
             shelf.activated.connect(self.download)
+            shelf.set_menu(
+                [
+                    ("download", strings.UI_MENU_DOWNLOAD),
+                    ("open", strings.UI_MENU_OPEN),
+                    ("copy", strings.UI_MENU_COPY),
+                ]
+            )
+            shelf.chosen.connect(self._chosen)
         self.recent.activated.connect(self.play)
         column = QWidget()
         column.setObjectName("shelvesBody")
@@ -129,6 +139,11 @@ class SuggestionsView(QWidget):
         layout.addWidget(self.status)
         layout.addWidget(self.body, 1)
         layout.addWidget(privacy)
+
+    def _chosen(self, action: str, id: str) -> None:
+        {"download": self.download, "open": self.open_link, "copy": self.copy_link}[
+            action
+        ].emit(id)
 
     def _send_reco(self) -> None:
         link = self.reco_field.text().strip()

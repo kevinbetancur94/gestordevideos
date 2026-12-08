@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox, QWidget
 
 import strings
@@ -128,3 +128,13 @@ class Dialogs:
 
     def open_local(self, path: Path) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def open_link(self, url: str) -> bool:
+        """Abre una dirección web en el navegador predeterminado; solo http/https."""
+        link = QUrl(url)
+        if link.scheme() not in ("http", "https"):
+            return False
+        return QDesktopServices.openUrl(link)
+
+    def copy_text(self, value: str) -> None:
+        QGuiApplication.clipboard().setText(value)

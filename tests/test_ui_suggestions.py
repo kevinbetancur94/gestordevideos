@@ -91,3 +91,29 @@ def test_controller_loads_on_enter_and_downloads(app_: App, qtbot: QtBot) -> Non
     qtbot.waitUntil(lambda: bool(window.model.visible()), timeout=5000)
     window.suggestions.button.click()  # buscar de nuevo
     qtbot.waitUntil(lambda: window.suggestions.button.isEnabled(), timeout=5000)
+
+
+def test_context_menu_opens_and_copies_the_link(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, _ = app_
+    link = SuggestionsController(window.suggestions, controller)
+    window.sidebar.select(nav.SUGGESTIONS)
+    qtbot.waitUntil(
+        lambda: window.suggestions.related.model.rowCount() == 2, timeout=5000
+    )
+    first = next(iter(link.items))
+    shelf = window.suggestions.related
+    menu = shelf.menu_for(first)
+    labels = [a.text() for a in menu.actions()]
+    assert labels == [
+        strings.UI_MENU_DOWNLOAD,
+        strings.UI_MENU_OPEN,
+        strings.UI_MENU_COPY,
+    ]
+    menu.actions()[1].trigger()
+    menu.actions()[2].trigger()
+    answers = controller.dialogs
+    assert answers.links_opened == [link.items[first].url]  # type: ignore[attr-defined]
+    assert answers.copied == [link.items[first].url]  # type: ignore[attr-defined]
+    assert any(
+        t.label.text() == strings.UI_TOAST_LINK_COPIED for t in window.toasts.shown
+    )

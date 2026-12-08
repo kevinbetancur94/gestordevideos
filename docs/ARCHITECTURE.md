@@ -1254,3 +1254,9 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 - Movimiento: fundido de 160 ms al cambiar de pestaña (`ui/transitions.py`, apagado en las
   pruebas) y un brillo del color de acento alrededor de la tarjeta bajo el cursor.
 - Pendiente de ver en pantalla real: tamaños y espaciados de filas y chips.
+
+### Abrir el enlace en vez de descargar
+
+Clic derecho sobre una tarjeta de sugerencias (recomendadas, parecidas, consejos) abre un
+menú: «Descargar», «Abrir enlace en el navegador» (`Dialogs.open_link`, solo http/https) y
+«Copiar enlace». El doble clic sigue descargando. Es solo interfaz: no cambia el contrato.

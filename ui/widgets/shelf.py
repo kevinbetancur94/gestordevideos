@@ -2,12 +2,13 @@
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QModelIndex, Qt, Signal
+from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QLabel,
     QListView,
+    QMenu,
     QVBoxLayout,
     QWidget,
 )
@@ -42,10 +43,12 @@ class Shelf(QWidget):
     """Título y tarjetas; se oculta sola cuando no hay ninguna."""
 
     activated = Signal(str)  # id de la tarjeta (doble clic o Enter)
+    chosen = Signal(str, str)  # (acción, id) del menú de clic derecho
 
     def __init__(self, title: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.model = QStandardItemModel(self)
+        self.entries: list[tuple[str, str]] = []  # (acción, texto) del menú
         self.heading = QLabel(title)
         self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.list = QListView()
@@ -69,6 +72,8 @@ class Shelf(QWidget):
         self.list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.activated.connect(self._activate)
         self.list.doubleClicked.connect(self._activate)
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._menu)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(Metrics.XS)
@@ -97,6 +102,25 @@ class Shelf(QWidget):
 
     def ids(self) -> list[str]:
         return [str(self.model.item(r).data(ID)) for r in range(self.model.rowCount())]
+
+    def set_menu(self, entries: list[tuple[str, str]]) -> None:
+        """Acciones del clic derecho: pares (identificador, texto)."""
+        self.entries = entries
+
+    def menu_for(self, id: str) -> QMenu:
+        menu = QMenu(self.list)
+        for action, label in self.entries:
+            menu.addAction(label).triggered.connect(
+                lambda _=False, a=action: self.chosen.emit(a, id)
+            )
+        return menu
+
+    def _menu(self, where: QPoint) -> None:
+        index = self.list.indexAt(where)
+        id = index.data(ID) if index.isValid() else None
+        if id and self.entries:
+            self.list.setCurrentIndex(index)
+            self.menu_for(str(id)).exec(self.list.viewport().mapToGlobal(where))
 
     def _activate(self, index: QModelIndex) -> None:
         id = index.data(ID)
