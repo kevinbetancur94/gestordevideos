@@ -1231,7 +1231,7 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 ## Fuentes de búsqueda (las configura la persona)
 
 - Botón «Fuentes» en «Para ti»: una por línea, `Nombre | dirección con {q}`; `#` delante la
-  desactiva. Se guardan solo en este PC (`fuentes.json`), máximo 40; cada búsqueda consulta 4 al azar entre las activas (`GET/PUT /v1/sources`).
+  desactiva. Se guardan solo en este PC (`fuentes.json`), máximo 40; cada búsqueda consulta 6 al azar entre las activas, con 3 etiquetas cada una, y devuelve hasta 24 (`GET/PUT /v1/sources`).
 - Un ánimo pide la página de resultados de hasta 3 fuentes activas, con 1–2 etiquetas
   cada una, en paralelo (`RealBackend.fetch_page`: mismas protecciones de red y cookies
   del usuario). `core/suggest/sources.py::extract` toma los enlaces con imagen del mismo
@@ -1255,7 +1255,7 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
   pruebas) y un brillo del color de acento alrededor de la tarjeta bajo el cursor.
 - Pendiente de ver en pantalla real: tamaños y espaciados de filas y chips.
 
-### Abrir el enlace en vez de descargar
+### Abrir el enlace en vez de descargar (también en la Biblioteca: «Abrir enlace original» y «Copiar enlace original»)
 
 Clic derecho sobre una tarjeta de sugerencias (recomendadas, parecidas, consejos) abre un
 menú: «Descargar», «Abrir enlace en el navegador» (`Dialogs.open_link`, solo http/https) y

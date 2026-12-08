@@ -18,7 +18,7 @@ Mood = Literal[
     "adrenaline",
     "laugh",
 ]
-PER_MOOD = 3  # consultas por ánimo
+PER_MOOD = 4  # consultas por ánimo
 FALLBACK = ("accion", "suspenso", "aventura")
 # Ánimos con etiquetas propias; si la persona marcó alguna de ellas se usan primero.
 POOLS: dict[Mood, tuple[str, ...]] = {

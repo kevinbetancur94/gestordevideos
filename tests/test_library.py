@@ -145,6 +145,10 @@ def test_controller_loads_completed_and_edits_tags(app_: App, qtbot: QtBot) -> N
         lambda: window.library.tags.get(first) == ["prueba", "otra"], timeout=5000
     )
     assert dialogs.tags_asked == [[]]
+    window.library.open_link.emit(first)
+    window.library.copy_link.emit(first)
+    url = window.library.items[0].url
+    assert dialogs.links_opened == [url] and dialogs.copied == [url]
     assert keep.view is window.library
 
 

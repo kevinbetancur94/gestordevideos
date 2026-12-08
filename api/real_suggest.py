@@ -20,7 +20,7 @@ from core.suggest.related import Found, RelatedSearch, Seed, normalize
 TTL = timedelta(hours=6)
 RETRY_AFTER = timedelta(minutes=10)
 SEEDS = 5
-MAX_RELATED = 5  # en total, repartidos entre las últimas descargas
+MAX_RELATED = 10  # en total, repartidos entre las últimas descargas
 REASON = "Parecido a: {title}"
 
 

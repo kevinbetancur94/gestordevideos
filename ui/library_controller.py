@@ -31,6 +31,8 @@ class LibraryController:
         view.folder.connect(lambda id: self._open(id, Action.OPEN_FOLDER))
         view.edit_tags.connect(self._edit_tags)
         view.recommend.connect(self._recommend)
+        view.open_link.connect(self._open_link)
+        view.copy_link.connect(self._copy_link)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
 
@@ -92,6 +94,17 @@ class LibraryController:
         download = self._find(id)
         if download:
             self.main._open(download.path, action)
+
+    def _open_link(self, id: str) -> None:
+        download = self._find(id)
+        if download:
+            self.main.dialogs.open_link(download.url)
+
+    def _copy_link(self, id: str) -> None:
+        download = self._find(id)
+        if download:
+            self.main.dialogs.copy_text(download.url)
+            self.main.window.toasts.show(strings.UI_TOAST_LINK_COPIED)
 
     def _edit_tags(self, id: str) -> None:
         current = self.view.tags.get(id, [])

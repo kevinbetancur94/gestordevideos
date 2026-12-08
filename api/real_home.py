@@ -33,9 +33,9 @@ from core.suggest import sources as feeds
 from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
 PER_QUERY = 2
-MAX_MOOD = 9
-SOURCES_PER_MOOD = 4  # fuentes consultadas por búsqueda (al azar entre las activas)
-TAGS_PER_SOURCE = 2
+MAX_MOOD = 24
+SOURCES_PER_MOOD = 6  # fuentes consultadas por búsqueda (al azar entre las activas)
+TAGS_PER_SOURCE = 3
 NAMES = {
     "soft": "suave y lento",
     "intense": "intenso",
@@ -126,7 +126,7 @@ class HomeEndpoints:
 
         results: list[list[Found] | None] = []
         if jobs:
-            with ThreadPoolExecutor(max_workers=4) as pool:
+            with ThreadPoolExecutor(max_workers=6) as pool:
                 results = list(pool.map(run, jobs))
         items: list[Suggestion] = []
         seen = set(known)

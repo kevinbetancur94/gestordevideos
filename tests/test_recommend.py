@@ -107,7 +107,7 @@ def test_other_pcs_see_recommendations_first_and_only_their_own(
     assert sent[0].reason == "Recomendado por Principal"
 
 
-def test_related_are_capped_at_five_in_total(
+def test_related_are_capped_at_ten_in_total(
     parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
 ) -> None:
     from core.suggest.related import Found
@@ -115,11 +115,11 @@ def test_related_are_capped_at_five_in_total(
     client, search, _ = parts
     search.results = [
         Found(f"V{n}", f"https://www.youtube.com/watch?v={n}", "youtube", None, 9, "x")
-        for n in range(9)
+        for n in range(14)
     ]
     finish_one(client)
     items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
-    assert len([i for i in items if i.kind is SuggestionKind.RELATED]) == 5
+    assert len([i for i in items if i.kind is SuggestionKind.RELATED]) == 10
 
 
 def test_can_recommend_needs_main_and_folder() -> None:

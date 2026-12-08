@@ -20,7 +20,7 @@ from core.suggest.related import Found, normalize
 FILE = "fuentes.json"
 MAX_SOURCES = 40
 MAX_PAGE_BYTES = 3_000_000
-PER_PAGE = 4
+PER_PAGE = 6
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
