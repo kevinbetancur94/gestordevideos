@@ -26,10 +26,13 @@ from core.api_schema import (
     CookieImport,
     CreateDownloads,
     CreateResult,
+    DeviceReactionsList,
     DeviceTastesList,
     Download,
     DownloadList,
     Health,
+    ReactionList,
+    ReactionSet,
     Recommend,
     RecommendationList,
     RetryChanges,
@@ -182,6 +185,18 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/tastes/others")
     def others_tastes() -> DeviceTastesList:
         return backend.others_tastes()
+
+    @api.get("/reactions")
+    def reactions() -> ReactionList:
+        return backend.reactions()
+
+    @api.put("/reactions")
+    def put_reaction(request: ReactionSet) -> ReactionList:
+        return backend.set_reaction(request)
+
+    @api.get("/reactions/others")
+    def others_reactions() -> DeviceReactionsList:
+        return backend.others_reactions()
 
     @api.get("/recommendations")
     def recommendations() -> RecommendationList:

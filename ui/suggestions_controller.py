@@ -3,6 +3,8 @@
 import strings
 from core.api_schema import (
     CreateResult,
+    ReactionList,
+    ReactionSet,
     Recommend,
     RecommendationList,
     Settings,
@@ -33,6 +35,7 @@ class SuggestionsController:
         view.refresh.connect(lambda: self.load(refresh=True))
         view.download.connect(self.download)
         view.open_link.connect(self.open_link)
+        view.react.connect(self.react)
         view.copy_link.connect(self.copy_link)
         view.home.reveal.connect(self.reveal)
         view.recommend.connect(self.recommend)
@@ -96,6 +99,23 @@ class SuggestionsController:
         self.revealed = True
         if self._last is not None:
             self.show(self._last, status_line(self._last))
+
+    def react(self, id: str, value: str) -> None:
+        item = self.items.get(id)
+        if item is None:
+            return
+        request = ReactionSet(url=item.url, title=item.title, value=value)
+
+        def done(_: ReactionList) -> None:
+            hot = value == "hot"
+            self.main.window.toasts.show(
+                strings.UI_REACT_HOT if hot else strings.UI_REACT_COLD
+            )
+            if not hot:
+                self.items.pop(id, None)
+                self.view.remove(id)
+
+        self.main.client.set_reaction(request, done, self.main._failed)
 
     def open_link(self, id: str) -> None:
         item = self.items.get(id)

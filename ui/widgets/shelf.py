@@ -103,6 +103,12 @@ class Shelf(QWidget):
     def ids(self) -> list[str]:
         return [str(self.model.item(r).data(ID)) for r in range(self.model.rowCount())]
 
+    def remove(self, id: str) -> None:
+        for row in range(self.model.rowCount()):
+            if str(self.model.item(row).data(ID)) == id:
+                self.model.removeRow(row)
+                return
+
     def set_menu(self, entries: list[tuple[str, str]]) -> None:
         """Acciones del clic derecho: pares (identificador, texto)."""
         self.entries = entries

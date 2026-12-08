@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from api.real_reactions import ReactionEndpoints
 from api.real_recommend import RecommendEndpoints
 from core.api_schema import (
     Download,
@@ -24,7 +25,7 @@ MAX_RELATED = 10  # en total, repartidos entre las últimas descargas
 REASON = "Parecido a: {title}"
 
 
-class SuggestEndpoints(RecommendEndpoints):
+class SuggestEndpoints(RecommendEndpoints, ReactionEndpoints):
     """Mezcla de `RealBackend`: usa `_all`, `worker` y `_related`."""
 
     worker: Worker
@@ -38,6 +39,8 @@ class SuggestEndpoints(RecommendEndpoints):
 
     def _seeds(self, local: list[Download]) -> list[Seed]:
         seeds: dict[str, Seed] = {}
+        for title in self.hot_titles()[:2]:  # lo que le encendió pesa primero
+            seeds.setdefault(title.casefold(), Seed(title, ""))
         for d in local:
             title = (d.title or "").strip()
             if d.state is JobState.COMPLETED and title and not d.device:
@@ -73,8 +76,13 @@ class SuggestEndpoints(RecommendEndpoints):
                 except RuntimeError as failure:
                     error = str(failure) or "la búsqueda no respondió"
                     cache.retry_after = now + RETRY_AFTER
-        related = [item for item in related if normalize(item.url) not in known]
-        sent = self._recommended_for_me(self.worker.settings, known, local)
+        cold = self.cold_urls()
+        related = [item for item in related if normalize(item.url) not in known | cold]
+        sent = [
+            item
+            for item in self._recommended_for_me(self.worker.settings, known, local)
+            if normalize(item.url) not in cold
+        ]
         return SuggestionList(
             items=[*sent, *related, *tips.from_history(local)],
             refreshed_at=at,

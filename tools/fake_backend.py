@@ -12,12 +12,16 @@ from core.api_schema import (
     AppUpdate,
     ClearResult,
     CreateResult,
+    DeviceReactionsList,
     DeviceTastes,
     DeviceTastesList,
     Download,
     DownloadEvent,
     DownloadList,
     Health,
+    Reaction,
+    ReactionList,
+    ReactionSet,
     Recommend,
     Recommendation,
     RecommendationList,
@@ -61,6 +65,7 @@ class FakeBackend(Simulation, FakeConfig):
         self.jobs: dict[str, Job] = {}
         self._tag_map: dict[str, list[str]] = {}
         self._recommended: list[Recommendation] = []
+        self._reactions: list[Reaction] = []
         self._tastes = Tastes()
         self._sources: list[Source] = []
         self._lock = threading.RLock()
@@ -231,6 +236,25 @@ class FakeBackend(Simulation, FakeConfig):
             device="Portátil", tags=["accion", "erotico"], updated_at=datetime.now(UTC)
         )
         return DeviceTastesList(items=[item])
+
+    def reactions(self) -> ReactionList:
+        return ReactionList(items=list(self._reactions))
+
+    def set_reaction(self, request: ReactionSet) -> ReactionList:
+        self._reactions = [r for r in self._reactions if r.url != request.url]
+        if request.value:
+            self._reactions.append(
+                Reaction(
+                    url=request.url,
+                    title=request.title,
+                    value=request.value,
+                    at=datetime.now(UTC),
+                )
+            )
+        return ReactionList(items=list(self._reactions))
+
+    def others_reactions(self) -> DeviceReactionsList:
+        return DeviceReactionsList(items=[])
 
     def recommendations(self) -> RecommendationList:
         return RecommendationList(items=list(self._recommended), limit=10)

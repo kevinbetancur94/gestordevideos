@@ -1284,3 +1284,13 @@ La recomendación se presenta como hecha **por la app**: ya no se muestra el PC 
 sugerencia = «La app te susurra: <nota>»; sin nota, `core/suggest/teasers.py` arma una frase
 según las etiquetas del título (la misma para el mismo título). En el PC principal la barra
 de recomendar tiene un segundo campo para la nota (máx. 140 caracteres).
+
+### Reacciones «Me encendió» / «No me prendió» (8/12/2026, aprobado por Kev)
+Clic derecho en una sugerencia: «🔥 Me encendió» / «❄️ No me prendió». Contrato nuevo:
+`GET/PUT /v1/reactions` (`ReactionSet`, `ReactionList`) y `GET /v1/reactions/others`
+(`DeviceReactionsList`, solo el PC principal). Se guardan en `reacciones.json` (local,
+`core/suggest/reactions.py`, máx. 300). Efectos: lo «frío» no vuelve a sugerirse (ni en
+recomendadas, parecidos ni ánimos); lo «caliente» aporta hasta 2 títulos como semillas de
+«Parecido a lo que ves» y sus etiquetas pesan en los ánimos. Si la persona permitió compartir
+gustos, cada PC publica `reacciones-<PC>.json` en la carpeta sincronizada (un escritor por
+archivo); el principal ve «Lo que les encendió» bajo «Mis gustos». Sin permiso se retira.

@@ -226,6 +226,37 @@ class DeviceTastesList(Model):
     items: list[DeviceTastes]
 
 
+class ReactionSet(Model):
+    """Pedido: «me encendió» (`hot`), «no me prendió» (`cold`) o quitar (`None`)."""
+
+    url: str
+    title: str = ""
+    value: Literal["hot", "cold"] | None = None
+
+
+class Reaction(Model):
+    url: str
+    title: str
+    value: Literal["hot", "cold"]
+    at: datetime
+
+
+class ReactionList(Model):
+    items: list[Reaction]
+
+
+class DeviceReactions(Model):
+    """Reacciones que un PC compartió con el principal."""
+
+    device: str
+    items: list[Reaction]
+    updated_at: datetime
+
+
+class DeviceReactionsList(Model):
+    items: list[DeviceReactions]
+
+
 class Source(Model):
     """Una fuente de búsqueda: dirección con `{q}` donde va la palabra."""
 

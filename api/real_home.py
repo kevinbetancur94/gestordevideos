@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr
 
 import strings
+from api.real_reactions import ReactionEndpoints
 from core import insights
 from core.api_schema import (
     Download,
@@ -55,7 +56,7 @@ NAMES = {
 }
 
 
-class HomeEndpoints:
+class HomeEndpoints(ReactionEndpoints):
     """Mezcla de `RealBackend`: usa `_all`, `_read_tastes`, `worker` y `searcher`."""
 
     worker: Worker
@@ -150,9 +151,10 @@ class HomeEndpoints:
         """Busca por las etiquetas que encajan con el ánimo; no se guarda en caché."""
         mine = self._read_tastes()
         week = [t.tag for t in self.weekly_summary().top]
-        picked = moods.pick(name, mine.tags, mine.adult, week)
+        liked = [tag for title in self.hot_titles() for tag in insights.tags_in(title)]
+        picked = moods.pick(name, [*mine.tags, *liked], mine.adult, week)
         seeds = [Seed(strings.UI_TASTE_LABELS[tag].lower(), "") for tag in picked]
-        known = {normalize(d.url) for d in self._all()}
+        known = {normalize(d.url) for d in self._all()} | self.cold_urls()
         error = None
         found: list[Found] = []
         try:

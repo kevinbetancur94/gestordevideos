@@ -16,10 +16,13 @@ from core.api_schema import (
     ClearResult,
     CookieDomain,
     CreateResult,
+    DeviceReactionsList,
     DeviceTastesList,
     Download,
     DownloadList,
     Health,
+    ReactionList,
+    ReactionSet,
     Recommend,
     RecommendationList,
     RetryChanges,
@@ -74,6 +77,8 @@ _TASTES = _adapter(Tastes)
 _WEEKLY = _adapter(WeeklySummary)
 _SOURCES = _adapter(SourceList)
 _OTHER_TASTES = _adapter(DeviceTastesList)
+_REACTIONS = _adapter(ReactionList)
+_OTHER_REACTIONS = _adapter(DeviceReactionsList)
 _RECOMMENDATIONS = _adapter(RecommendationList)
 
 
@@ -296,6 +301,23 @@ class ApiClient(Transport):
     def other_tastes(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
         """`DeviceTastesList`: lo que compartieron los demás PCs (solo el principal)."""
         self._send("GET", "/tastes/others", _OTHER_TASTES, on_ok, on_error)
+
+    def set_reaction(
+        self, request: ReactionSet, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """`ReactionList`: «me encendió» / «no me prendió» / quitar."""
+        self._send(
+            "PUT",
+            "/reactions",
+            _REACTIONS,
+            on_ok,
+            on_error,
+            body=request.model_dump(mode="json"),
+        )
+
+    def other_reactions(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`DeviceReactionsList`: reacciones compartidas por los demás PCs."""
+        self._send("GET", "/reactions/others", _OTHER_REACTIONS, on_ok, on_error)
 
     def recommend(
         self, request: Recommend, on_ok: OnOk, on_error: OnError | None = None

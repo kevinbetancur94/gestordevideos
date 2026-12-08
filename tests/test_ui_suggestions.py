@@ -102,18 +102,23 @@ def test_context_menu_opens_and_copies_the_link(app_: App, qtbot: QtBot) -> None
     )
     first = next(iter(link.items))
     shelf = window.suggestions.related
+    url = link.items[first].url
     menu = shelf.menu_for(first)
     labels = [a.text() for a in menu.actions()]
     assert labels == [
         strings.UI_MENU_DOWNLOAD,
         strings.UI_MENU_OPEN,
         strings.UI_MENU_COPY,
+        strings.UI_MENU_HOT,
+        strings.UI_MENU_COLD,
     ]
     menu.actions()[1].trigger()
     menu.actions()[2].trigger()
+    menu.actions()[4].trigger()  # «No me prendió»: la tarjeta sale de la lista
+    qtbot.waitUntil(lambda: first not in shelf.ids(), timeout=5000)
     answers = controller.dialogs
-    assert answers.links_opened == [link.items[first].url]  # type: ignore[attr-defined]
-    assert answers.copied == [link.items[first].url]  # type: ignore[attr-defined]
+    assert answers.links_opened == [url]  # type: ignore[attr-defined]
+    assert answers.copied == [url]  # type: ignore[attr-defined]
     assert any(
         t.label.text() == strings.UI_TOAST_LINK_COPIED for t in window.toasts.shown
     )

@@ -1,7 +1,7 @@
 """Pregunta los gustos la primera vez y los muestra al PC principal."""
 
 import strings
-from core.api_schema import DeviceTastesList, Settings, Tastes
+from core.api_schema import DeviceReactionsList, DeviceTastesList, Settings, Tastes
 from ui import nav
 from ui.controller import Controller
 from ui.suggestions_controller import can_recommend
@@ -46,6 +46,7 @@ class TastesController:
     def _entered(self, index: int) -> None:
         if index == nav.SUGGESTIONS and self.settings and can_recommend(self.settings):
             self.main.client.other_tastes(self._others, self.main._failed)
+            self.main.client.other_reactions(self._others_hot, self.main._failed)
 
     def _others(self, answer: DeviceTastesList) -> None:
         if not answer.items:
@@ -58,3 +59,14 @@ class TastesController:
         self.view.others.setText(
             strings.UI_TASTE_OTHERS.format(lines=" · ".join(lines))
         )
+
+    def _others_hot(self, answer: DeviceReactionsList) -> None:
+        lines = []
+        for item in answer.items:
+            titles = [r.title for r in item.items if r.value == "hot" and r.title]
+            if titles:
+                lines.append(f"{item.device}: " + "; ".join(titles[-3:]))
+        self.view.others_hot.setText(
+            strings.UI_REACT_OTHERS.format(lines=" · ".join(lines)) if lines else ""
+        )
+        self.view.others_hot.setVisible(bool(lines))

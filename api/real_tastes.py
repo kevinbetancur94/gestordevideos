@@ -15,6 +15,13 @@ PREFIX, SUFFIX = "gustos-", ".json"
 FILE = "gustos.json"
 
 
+def read_tastes(paths: Paths) -> Tastes:
+    try:
+        return Tastes.model_validate_json((paths.base / FILE).read_text("utf-8"))
+    except (OSError, ValueError):
+        return Tastes()
+
+
 class TastesEndpoints:
     """Mezcla de `RealBackend`: usa `paths` y `worker`."""
 
@@ -57,12 +64,7 @@ class TastesEndpoints:
         return DeviceTastesList(items=found)
 
     def _read_tastes(self) -> Tastes:
-        try:
-            return Tastes.model_validate_json(
-                (self.paths.base / FILE).read_text("utf-8")
-            )
-        except (OSError, ValueError):
-            return Tastes()
+        return read_tastes(self.paths)
 
     def _publish_tastes(self, value: Tastes) -> None:
         """Un archivo por PC (un solo escritor). Sin permiso, se retira."""

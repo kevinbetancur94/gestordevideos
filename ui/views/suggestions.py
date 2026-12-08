@@ -38,6 +38,7 @@ class SuggestionsView(QWidget):
     refresh = Signal()
     download = Signal(str)  # id de la sugerencia
     play = Signal(str)  # id de una descarga de la biblioteca
+    react = Signal(str, str)  # id de la sugerencia y «hot» o «cold»
     open_link = Signal(str)  # id de la sugerencia a visitar en el navegador
     copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
     recommend = Signal(str, str)  # enlace y nota (puede ir vacía)
@@ -57,6 +58,10 @@ class SuggestionsView(QWidget):
         self.others.setWordWrap(True)
         self.others.setProperty("role", "secondary")
         self.others.setVisible(False)  # solo en el PC principal con sincronización
+        self.others_hot = QLabel()
+        self.others_hot.setWordWrap(True)
+        self.others_hot.setProperty("role", "secondary")
+        self.others_hot.setVisible(False)
         self.status = QLabel()
         self.status.setProperty("role", "secondary")
         self.status.setFont(mono(Metrics.FONT_CAPTION))
@@ -96,6 +101,8 @@ class SuggestionsView(QWidget):
                     ("download", strings.UI_MENU_DOWNLOAD),
                     ("open", strings.UI_MENU_OPEN),
                     ("copy", strings.UI_MENU_COPY),
+                    ("hot", strings.UI_MENU_HOT),
+                    ("cold", strings.UI_MENU_COLD),
                 ]
             )
             shelf.chosen.connect(self._chosen)
@@ -142,11 +149,15 @@ class SuggestionsView(QWidget):
         layout.addWidget(self.home)
         layout.addWidget(self.reco_bar)
         layout.addWidget(self.others)
+        layout.addWidget(self.others_hot)
         layout.addWidget(self.status)
         layout.addWidget(self.body, 1)
         layout.addWidget(privacy)
 
     def _chosen(self, action: str, id: str) -> None:
+        if action in ("hot", "cold"):
+            self.react.emit(id, action)
+            return
         {"download": self.download, "open": self.open_link, "copy": self.copy_link}[
             action
         ].emit(id)
@@ -213,6 +224,10 @@ class SuggestionsView(QWidget):
     def _sync_body(self) -> None:
         any_cards = any(not s.isHidden() for s in self.shelves)
         self.body.setCurrentIndex(SHELVES if any_cards else EMPTY)
+
+    def remove(self, id: str) -> None:
+        for shelf in (self.recommended, self.related, self.tips):
+            shelf.remove(id)
 
     def mark_queued(self, id: str) -> None:
         for shelf in (self.recommended, self.related, self.tips):
