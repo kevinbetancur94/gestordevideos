@@ -82,6 +82,11 @@ def _stderr_tail(server: "subprocess.Popen[bytes]") -> str:
     return f"\n{text[-1500:]}" if text.strip() else ""
 
 
+def _missing(health: dict[str, object]) -> list[str]:
+    keys = ("ytdlp_version", "ffmpeg_version", "ffprobe_version")
+    return [k for k in keys if not health.get(k)]
+
+
 def api_problems(app: Path, env: dict[str, str], home: Path) -> list[str]:
     port = free_port()
     server = subprocess.Popen(
@@ -91,6 +96,7 @@ def api_problems(app: Path, env: dict[str, str], home: Path) -> list[str]:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
     )
+    health: dict[str, object] = {}
     try:
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
@@ -104,12 +110,14 @@ def api_problems(app: Path, env: dict[str, str], home: Path) -> list[str]:
                 try:
                     with opener.open(request, timeout=3) as reply:
                         health = json.load(reply)
-                    break
+                    if not _missing(health):  # las versiones se detectan después
+                        break
                 except OSError:
                     pass
             time.sleep(0.5)
         else:
-            return ["API: no respondió a tiempo" + _stderr_tail(server)]
+            if not health:
+                return ["API: no respondió a tiempo" + _stderr_tail(server)]
     finally:
         if server.stdin:
             server.stdin.close()
@@ -117,9 +125,15 @@ def api_problems(app: Path, env: dict[str, str], home: Path) -> list[str]:
             server.wait(20)
         except subprocess.TimeoutExpired:
             server.kill()
-    missing = [k for k in ("ytdlp_version", "ffmpeg_version", "ffprobe_version")
-               if not health.get(k)]  # fmt: skip
-    return [f"API: la salud no ve {', '.join(missing)}"] if missing else []
+    missing = _missing(health)
+    if not missing:
+        return []
+    shown = (
+        sorted(p.name for p in (app / "bin").glob("*"))
+        if (app / "bin").is_dir()
+        else "sin bin"
+    )
+    return [f"API: la salud no ve {', '.join(missing)}; salud={health}; bin={shown}"]
 
 
 def check(app: Path) -> list[str]:
