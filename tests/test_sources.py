@@ -171,3 +171,15 @@ def test_sources_dialog_flow_saves_what_was_typed(app_: App, qtbot: QtBot) -> No
     dialogs.sources_answer = None  # cancelar no cambia nada
     qtbot.wait(300)
     assert keep.main is controller
+
+
+def test_extract_accepts_out_redirect_links_and_search_url_uses_plus() -> None:
+    page = """
+    <a href="/categorias"><img src="/c.jpg" alt="Categorías"></a>
+    <a href="/out/n/abc123"><img src="/t.jpg" alt="Escena"><span>5:00</span></a>
+    """
+    found = feeds.extract(page, "https://porn.test/search?q=x", "motivo")
+    assert [f.url for f in found] == ["https://porn.test/out/n/abc123"]
+    assert feeds.search_url("https://spankbang.test/s/{q}/", "a b") == (
+        "https://spankbang.test/s/a+b/"
+    )

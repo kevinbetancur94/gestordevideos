@@ -26,7 +26,7 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
 _CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b")
-_VIDEOISH = re.compile(r"video|watch|/v/|viewkey|\d{4,}", re.IGNORECASE)
+_VIDEOISH = re.compile(r"video|watch|/v/|/out/n/|viewkey|\d{4,}", re.IGNORECASE)
 _SPACES = re.compile(r"\s+")
 
 
