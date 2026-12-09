@@ -31,6 +31,8 @@ TYPED = [
     "tests",
     "scripts",
 ]
+# En CI un paso colgado se corta y deja el registro; en local no hay límite.
+LIMIT_S = 1200 if os.environ.get("CI") else None
 STEPS = [
     ["ruff", "check", *LINTED],
     ["ruff", "format", "--check", *LINTED],
@@ -52,7 +54,14 @@ def main() -> int:
     failed = []
     for step in STEPS:
         print(f"== {' '.join(step)}", flush=True)
-        if subprocess.run(command(step), cwd=ROOT).returncode:
+        try:
+            code = subprocess.run(command(step), cwd=ROOT, timeout=LIMIT_S).returncode
+        except subprocess.TimeoutExpired:
+            print(
+                f"CORTADO: {step[0]} pasó de {LIMIT_S} s (¿prueba colgada?)", flush=True
+            )
+            code = 1
+        if code:
             failed.append(" ".join(step[:2]))
     print(f"FALLÓ: {', '.join(failed)}" if failed else "TODO EN VERDE")
     return 1 if failed else 0

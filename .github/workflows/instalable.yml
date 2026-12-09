@@ -27,6 +27,7 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       APP_VERSION: ${{ needs.version.outputs.numero }}
     steps:
