@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from pytestqt.qtbot import QtBot
 from test_api import V1
@@ -124,7 +125,11 @@ def test_missing_file_is_marked_and_actions_emit(qtbot: QtBot, tmp_path: Path) -
     assert "humor" not in view.chips.tag_buttons
 
 
-def test_controller_loads_completed_and_edits_tags(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+def test_controller_loads_completed_and_edits_tags(
+    app_: App,  # noqa: F811
+    qtbot: QtBot,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     window, controller, dialogs = app_
     keep = LibraryController(window.library, controller)  # sin referencia se descarta
     window.sidebar.select(nav.LIBRARY)
@@ -149,6 +154,14 @@ def test_controller_loads_completed_and_edits_tags(app_: App, qtbot: QtBot) -> N
     window.library.copy_link.emit(first)
     url = window.library.items[0].url
     assert dialogs.links_opened == [url] and dialogs.copied == [url]
+    sent: list[str] = []
+    monkeypatch.setattr(
+        controller.client,
+        "set_reaction",
+        lambda req, ok, err=None: sent.append(req.value),
+    )
+    window.library.react.emit(first, "hot")
+    assert sent == ["hot"]
     assert keep.view is window.library
 
 

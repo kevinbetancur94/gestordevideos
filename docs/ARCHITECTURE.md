@@ -1286,7 +1286,7 @@ según las etiquetas del título (la misma para el mismo título). En el PC prin
 de recomendar tiene un segundo campo para la nota (máx. 140 caracteres).
 
 ### Reacciones «Me encendió» / «No me prendió» (8/12/2026, aprobado por Kev)
-Clic derecho en una sugerencia: «🔥 Me encendió» / «❄️ No me prendió». Contrato nuevo:
+Clic derecho en una sugerencia o en un vídeo de la Biblioteca: «🔥 Me encendió» / «❄️ No me prendió». Contrato nuevo:
 `GET/PUT /v1/reactions` (`ReactionSet`, `ReactionList`) y `GET /v1/reactions/others`
 (`DeviceReactionsList`, solo el PC principal). Se guardan en `reacciones.json` (local,
 `core/suggest/reactions.py`, máx. 300). Efectos: lo «frío» no vuelve a sugerirse (ni en

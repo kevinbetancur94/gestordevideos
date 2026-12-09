@@ -4,6 +4,7 @@ import strings
 from core.api_schema import (
     Download,
     DownloadList,
+    ReactionSet,
     Recommend,
     RecommendationList,
     Settings,
@@ -32,6 +33,7 @@ class LibraryController:
         view.edit_tags.connect(self._edit_tags)
         view.recommend.connect(self._recommend)
         view.open_link.connect(self._open_link)
+        view.react.connect(self._react)
         view.copy_link.connect(self._copy_link)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
@@ -99,6 +101,20 @@ class LibraryController:
         download = self._find(id)
         if download:
             self.main.dialogs.open_link(download.url)
+
+    def _react(self, id: str, value: str) -> None:
+        download = self._find(id)
+        if download is None:
+            return
+        request = ReactionSet(url=download.url, title=download.title or "", value=value)
+        hot = value == "hot"
+        self.main.client.set_reaction(
+            request,
+            lambda _: self.main.window.toasts.show(
+                strings.UI_REACT_HOT if hot else strings.UI_REACT_COLD
+            ),
+            self.main._failed,
+        )
 
     def _copy_link(self, id: str) -> None:
         download = self._find(id)

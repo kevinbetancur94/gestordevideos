@@ -50,6 +50,7 @@ class LibraryView(QWidget):
     edit_tags = Signal(str)
     recommend = Signal(str)
     open_link = Signal(str)
+    react = Signal(str, str)  # id y «hot» o «cold»
     copy_link = Signal(str)
     refresh = Signal()
 
@@ -202,6 +203,8 @@ class LibraryView(QWidget):
         menu.addAction(strings.UI_LIB_EDIT_TAGS, lambda: self.edit_tags.emit(id))
         menu.addAction(strings.UI_LIB_OPEN_LINK, lambda: self.open_link.emit(id))
         menu.addAction(strings.UI_LIB_COPY_LINK, lambda: self.copy_link.emit(id))
+        menu.addAction(strings.UI_MENU_HOT, lambda: self.react.emit(id, "hot"))
+        menu.addAction(strings.UI_MENU_COLD, lambda: self.react.emit(id, "cold"))
         if self.can_recommend:
             menu.addAction(strings.UI_RECO_MENU, lambda: self.recommend.emit(id))
         menu.exec(self.list.viewport().mapToGlobal(point))
