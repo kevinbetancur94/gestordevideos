@@ -3,6 +3,7 @@
 import pytest
 from card_samples import download
 from PySide6.QtGui import QColor, QImage
+from pytestqt.qtbot import QtBot
 from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
@@ -68,8 +69,13 @@ def test_no_notice_when_window_is_active(app_: App, seen: list[str]) -> None:  #
     assert seen == []
 
 
-def test_no_notice_when_disabled(app_: App, seen: list[str]) -> None:  # noqa: F811
+def test_no_notice_when_disabled(
+    app_: App,  # noqa: F811
+    seen: list[str],
+    qtbot: QtBot,
+) -> None:
     _, controller, _ = app_
+    qtbot.waitUntil(lambda: controller.settings is not None, timeout=5000)
     assert controller.settings is not None
     controller.settings = controller.settings.model_copy(
         update={"notifications": False}
