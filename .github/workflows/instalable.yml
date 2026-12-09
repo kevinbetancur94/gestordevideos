@@ -45,7 +45,8 @@ jobs:
       - name: Pruebas
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y ffmpeg
+          which ffmpeg ffprobe || timeout 420 sudo apt-get install -y -o Acquire::Retries=3 ffmpeg || echo "apt no pudo instalar ffmpeg"
+          echo "== ffmpeg: $(which ffmpeg || echo no)"
           python scripts/check.py
       - name: Construir y probar el instalable
         run: python empaquetado/build.py
