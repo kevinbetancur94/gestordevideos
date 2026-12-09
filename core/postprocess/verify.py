@@ -7,6 +7,7 @@ sitio no da duración, esa cabecera sirve de referencia.
 
 import json
 import subprocess
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -43,20 +44,54 @@ def _failed(reason: str) -> EngineError:
     return EngineError(ErrorCode.INTEGRITY_FAILED, reason)
 
 
-def _lines(args: list[str]) -> Iterator[str]:
+def why_unreadable(path: Path, tail: str = "") -> str:
+    """Motivo probable de que ffprobe no lea un archivo, para el registro."""
+    try:
+        size = path.stat().st_size
+        with path.open("rb") as stream:
+            start = stream.read(512)
+    except OSError as error:
+        return f"no se pudo abrir el archivo ({error.strerror or error})"
+    if size == 0:
+        return "el archivo está vacío"
+    lowered = start.lstrip().lower()
+    if lowered.startswith((b"<!doctype", b"<html", b"<?xml")) or b"<html" in lowered:
+        return (
+            "el sitio devolvió una página web y no el video "
+            f"({size} bytes): puede pedir verificar la edad o iniciar sesión"
+        )
+    if lowered.startswith(b"#extm3u"):
+        return (
+            f"se guardó una lista de reproducción (.m3u8) y no el video ({size} bytes)"
+        )
+    last = next((x for x in reversed(tail.splitlines()) if x.strip()), "").strip()
+    return f"ffprobe no pudo leer el archivo ({size} bytes): {last[:200]}".rstrip(": ")
+
+
+def _lines(args: list[str], path: Path | None = None) -> Iterator[str]:
     """Salida línea a línea: un video largo tiene cientos de miles de paquetes."""
-    with subprocess.Popen(
-        args,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        encoding="utf-8",
-        errors="replace",
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    ) as process:
+    with (
+        tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as errors,
+        subprocess.Popen(
+            args,
+            stdout=subprocess.PIPE,
+            stderr=errors,
+            encoding="utf-8",
+            errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ) as process,
+    ):
         assert process.stdout
         yield from process.stdout
-    if process.returncode:
-        raise _failed("ffprobe no pudo leer el archivo")
+        process.wait()
+        if process.returncode:
+            errors.seek(0)
+            tail = errors.read()[-2000:]
+            raise _failed(
+                why_unreadable(path, tail)
+                if path
+                else "ffprobe no pudo leer el archivo"
+            )
 
 
 def probe(path: Path, ffprobe: str | None = None) -> ProbeResult:
@@ -65,7 +100,7 @@ def probe(path: Path, ffprobe: str | None = None) -> ProbeResult:
     base = [tool, "-v", "error"]
     target = str(path.resolve())
     query = [*base, "-show_format", "-show_streams", "-of", "json", target]
-    header = json.loads("".join(_lines(query)))
+    header = json.loads("".join(_lines(query, path)))
     container = header.get("format", {})
     declared = None
     if any(kind in container.get("format_name", "") for kind in _DECLARING):
@@ -91,7 +126,7 @@ def probe(path: Path, ffprobe: str | None = None) -> ProbeResult:
         "compact=p=0",
         target,
     ]
-    for line in _lines(packets):
+    for line in _lines(packets, path):
         fields = dict(f.split("=", 1) for f in line.strip().split("|") if "=" in f)
         try:
             index, start = int(fields["stream_index"]), float(fields["pts_time"])
