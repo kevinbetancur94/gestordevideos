@@ -1,7 +1,9 @@
 """La interfaz se prueba sin pantalla."""
 
+import faulthandler
 import os
 import sys
+from collections.abc import Iterator
 
 import pytest
 
@@ -29,3 +31,15 @@ def _no_transitions(monkeypatch: pytest.MonkeyPatch) -> None:
     from ui import transitions
 
     monkeypatch.setattr(transitions, "enabled", False)
+
+
+@pytest.fixture(autouse=True)
+def _watchdog(request: pytest.FixtureRequest) -> Iterator[None]:
+    """En CI, una prueba colgada mata el proceso con las trazas de todos los hilos:
+    el registro dice cuál era en vez de quedarse esperando media hora."""
+    if os.environ.get("CI"):
+        print(f"\n[prueba] {request.node.nodeid}", file=sys.stderr, flush=True)
+        faulthandler.dump_traceback_later(240, exit=True)
+    yield
+    if os.environ.get("CI"):
+        faulthandler.cancel_dump_traceback_later()
