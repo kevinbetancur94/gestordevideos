@@ -1,6 +1,7 @@
 """Ejecuta todas las comprobaciones: `python scripts/check.py`."""
 
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -34,7 +35,8 @@ STEPS = [
     ["ruff", "check", *LINTED],
     ["ruff", "format", "--check", *LINTED],
     ["mypy", *TYPED],
-    ["pytest", "-q"],
+    # En CI se nombra cada prueba: si Qt se cae, el registro dice cuál era.
+    ["pytest", "-v" if os.environ.get("CI") else "-q"],
 ]
 
 
