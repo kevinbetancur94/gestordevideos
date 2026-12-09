@@ -1294,3 +1294,14 @@ recomendadas, parecidos ni ánimos); lo «caliente» aporta hasta 2 títulos com
 «Parecido a lo que ves» y sus etiquetas pesan en los ánimos. Si la persona permitió compartir
 gustos, cada PC publica `reacciones-<PC>.json` en la carpeta sincronizada (un escritor por
 archivo); el principal ve «Lo que les encendió» bajo «Mis gustos». Sin permiso se retira.
+
+### Tono provocativo, «Probar carpeta» y recomendar a un PC concreto (8/12/2026, aprobado por Kev)
+- **Tono:** con la mayoría de edad confirmada en «Mis gustos» (`Tastes.adult`), `SuggestionsView.set_spicy`
+  cambia saludo, títulos de estantes, aviso y botón «Descubrir» a las variantes `UI_SPICY_*`.
+  Sin la confirmación se queda el tono neutro. No hay imágenes explícitas en la interfaz.
+- **Probar carpeta:** `GET /v1/sync/check` (`SyncCheck`: `no_folder | missing | read_only | ok`, PCs
+  vistos con sus archivos y última señal, y si hay recomendaciones). Escribe y borra
+  `prueba-<PC>.tmp`. Botón junto a «Quitar» en Ajustes → Historial compartido; prueba la carpeta
+  **guardada** (si el campo difiere pide guardar antes).
+- **Recomendar a un PC:** la barra del principal trae un selector «Todos los PCs» + los PCs
+  vistos en la carpeta; usa el `target` que ya existía (ahora comparado por nombre de archivo).

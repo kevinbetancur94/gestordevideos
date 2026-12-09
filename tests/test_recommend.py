@@ -139,12 +139,14 @@ def test_view_bar_is_hidden_until_main_and_emits_the_link(qtbot: QtBot) -> None:
     view.show()
     assert not view.reco_bar.isVisible()
     view.reco_bar.setVisible(True)
-    got: list[tuple[str, str]] = []
-    view.recommend.connect(lambda link, note: got.append((link, note)))
+    got: list[tuple[str, str, str]] = []
+    view.recommend.connect(lambda link, note, to: got.append((link, note, to)))
+    view.set_targets(["Portatil"])
+    view.reco_target.setCurrentIndex(1)
     view.reco_field.setText("  https://a.test/v ")
     view.reco_note.setText(" para ver con calma ")
     view.reco_button.click()
-    assert got == [("https://a.test/v", "para ver con calma")]
+    assert got == [("https://a.test/v", "para ver con calma", "Portatil")]
 
 
 def test_teaser_uses_the_note_or_a_stable_phrase_by_title() -> None:

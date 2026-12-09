@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -41,7 +42,7 @@ class SuggestionsView(QWidget):
     react = Signal(str, str)  # id de la sugerencia y «hot» o «cold»
     open_link = Signal(str)  # id de la sugerencia a visitar en el navegador
     copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
-    recommend = Signal(str, str)  # enlace y nota (puede ir vacía)
+    recommend = Signal(str, str, str)  # enlace, nota y PC destino (vacío = todos)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -77,12 +78,16 @@ class SuggestionsView(QWidget):
         self.reco_note.setPlaceholderText(strings.UI_RECO_NOTE)
         self.reco_note.setAccessibleName(strings.UI_RECO_NOTE)
         self.reco_note.setMaxLength(140)
+        self.reco_target = QComboBox()
+        self.reco_target.setAccessibleName(strings.UI_RECO_TARGET_ALL)
+        self.reco_target.addItem(strings.UI_RECO_TARGET_ALL, "")
         self.reco_button = pill(strings.UI_RECO_BUTTON)
         self.reco_bar = QWidget()
         bar = QHBoxLayout(self.reco_bar)
         bar.setContentsMargins(0, 0, 0, 0)
         bar.addWidget(self.reco_field, 2)
         bar.addWidget(self.reco_note, 1)
+        bar.addWidget(self.reco_target)
         bar.addWidget(self.reco_button)
         self.reco_bar.setVisible(False)  # solo en el PC principal con sincronización
         self.reco_field.returnPressed.connect(self._send_reco)
@@ -165,7 +170,8 @@ class SuggestionsView(QWidget):
     def _send_reco(self) -> None:
         link = self.reco_field.text().strip()
         if link:
-            self.recommend.emit(link, self.reco_note.text().strip())
+            target = str(self.reco_target.currentData() or "")
+            self.recommend.emit(link, self.reco_note.text().strip(), target)
 
     def set_busy(self, busy: bool) -> None:
         """Mientras busca no se puede pedir otra búsqueda."""
@@ -224,6 +230,36 @@ class SuggestionsView(QWidget):
     def _sync_body(self) -> None:
         any_cards = any(not s.isHidden() for s in self.shelves)
         self.body.setCurrentIndex(SHELVES if any_cards else EMPTY)
+
+    def set_spicy(self, spicy: bool) -> None:
+        """Títulos y saludo con tono provocativo si la persona es mayor de edad."""
+        names = (
+            (
+                strings.UI_SPICY_SHELF_RECOMMENDED,
+                strings.UI_SPICY_SHELF_RELATED,
+                strings.UI_SPICY_SHELF_TIPS,
+                strings.UI_SPICY_SHELF_RECENT,
+            )
+            if spicy
+            else (
+                strings.UI_SHELF_RECOMMENDED,
+                strings.UI_SHELF_RELATED,
+                strings.UI_SHELF_TIPS,
+                strings.UI_SHELF_RECENT,
+            )
+        )
+        for shelf, title in zip(self.shelves, names, strict=True):
+            shelf.set_title(title)
+        self.home.set_spicy(spicy)
+
+    def set_targets(self, names: list[str]) -> None:
+        """PCs a los que se puede dirigir una recomendación («todos» va primero)."""
+        current = self.reco_target.currentData()
+        self.reco_target.clear()
+        self.reco_target.addItem(strings.UI_RECO_TARGET_ALL, "")
+        for name in names:
+            self.reco_target.addItem(name, name)
+        self.reco_target.setCurrentIndex(max(self.reco_target.findData(current), 0))
 
     def remove(self, id: str) -> None:
         for shelf in (self.recommended, self.related, self.tips):

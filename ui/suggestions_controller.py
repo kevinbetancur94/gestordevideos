@@ -11,8 +11,10 @@ from core.api_schema import (
     Suggestion,
     SuggestionKind,
     SuggestionList,
+    SyncCheck,
 )
 from core.contracts import DownloadSpec, DuplicatePolicy
+from core.sync import share
 from ui import nav
 from ui.api_http import ApiFailure
 from ui.controller import Controller
@@ -45,7 +47,7 @@ class SuggestionsController:
     def _settings(self, settings: Settings) -> None:
         self.view.reco_bar.setVisible(can_recommend(settings))
 
-    def recommend(self, link: str, note: str = "") -> None:
+    def recommend(self, link: str, note: str = "", target: str = "") -> None:
         def sent(result: RecommendationList) -> None:
             self.view.reco_field.clear()
             self.view.reco_note.clear()
@@ -54,12 +56,23 @@ class SuggestionsController:
             )
 
         self.client.recommend(
-            Recommend(url=link, note=note or None), sent, self.main._failed
+            Recommend(url=link, note=note or None, target=target or None),
+            sent,
+            self.main._failed,
         )
+
+    def _targets(self, check: SyncCheck) -> None:
+        settings = self.main.settings
+        own = share.file_stem(
+            share.device_name(settings.device_name if settings else "")
+        )
+        self.view.set_targets([d.name for d in check.devices if d.name != own])
 
     def _entered(self, index: int) -> None:
         if index == SUGGESTIONS_VIEW and self.main.online and not self._busy:
             self.load()
+            if self.view.reco_bar.isVisibleTo(self.view):
+                self.client.sync_check(self._targets, self.main._failed)
 
     def load(self, refresh: bool = False) -> None:
         if self._busy and not refresh:

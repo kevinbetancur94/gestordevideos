@@ -541,6 +541,33 @@ UI_SET_SYNC_DEVICE = "Nombre de este PC"
 UI_SET_SYNC_DEVICE_HINT = "Si lo dejas vacío se usa el nombre del equipo"
 UI_SET_SYNC_FOLDER = "Carpeta sincronizada"
 UI_SET_SYNC_CLEAR = "Quitar"
+UI_SYNC_TEST = "Probar carpeta"
+UI_SYNC_SAVE_FIRST = "Guarda los ajustes y vuelve a probar."
+UI_SYNC_STATUS = {
+    "no_folder": "Todavía no has elegido una carpeta sincronizada.",
+    "missing": (
+        "La carpeta guardada no existe en este PC. Revisa que Drive (o el programa "
+        "que uses) esté abierto y sincronizando."
+    ),
+    "read_only": (
+        "La carpeta existe, pero este PC no puede escribir en ella. Revisa los "
+        "permisos o que no sea de solo lectura."
+    ),
+    "ok": "La carpeta funciona: este PC puede escribir en ella.",
+}
+UI_SYNC_DEVICES = "PCs que dejaron archivos ahí:"
+UI_SYNC_DEVICE_LINE = "• {name} — {files} (última señal: {seen})"
+UI_SYNC_NO_DEVICES = (
+    "Aún no hay archivos de ningún PC. Termina una descarga en cada PC y espera "
+    "a que sincronice."
+)
+UI_SYNC_RECOS = "Hay recomendaciones guardadas en la carpeta."
+UI_SYNC_FILES = {
+    "historial": "historial",
+    "gustos": "gustos",
+    "reacciones": "reacciones",
+}
+UI_RECO_TARGET_ALL = "Todos los PCs"
 UI_SET_SYNC_MAIN = "Este es el PC principal (ve el historial de todos)"
 UI_SET_UPDATE_YTDLP = "Actualizar yt-dlp"
 UI_SET_UPDATE_APP = "Buscar actualizaciones de la aplicación"
@@ -740,6 +767,19 @@ UI_HOME_WEEK = "Esta semana tu onda fue: {tags}."
 UI_HOME_WEEK_MORE = "Más de eso"
 UI_HOME_TEASER = "La app te guardó {count} sorpresa(s) para esta noche…"
 UI_HOME_REVEAL = "Descubrir"
+# Tono provocativo: solo se usa si la persona confirmó ser mayor de edad.
+UI_SPICY_GREET_NIGHT = "Sigues despierto… y yo también tengo ganas de algo."
+UI_SPICY_GREET_MORNING = "Buen día… empieza con algo que te caliente."
+UI_SPICY_GREET_AFTERNOON = "Buenas tardes… ¿algo para subir la temperatura?"
+UI_SPICY_GREET_EVENING = "Buenas noches… la mejor hora para lo que quieres."
+UI_SPICY_TEASER = (
+    "La app te guardó {count} sorpresa(s) que te van a encender… ¿las descubres?"
+)
+UI_SPICY_REVEAL = "Destápame"
+UI_SPICY_SHELF_RECOMMENDED = "Lo que la app sabe que te va a encender"
+UI_SPICY_SHELF_RELATED = "Si te gustó eso, esto te va a encantar"
+UI_SPICY_SHELF_TIPS = "Lo que dejaste a medias"
+UI_SPICY_SHELF_RECENT = "Tu colección privada"
 UI_HOME_SURPRISE_PICK = "Esta es para ti: {title}"
 UI_HOME_SURPRISE_NONE = "Aún no tienes videos para sorprenderte. Prueba un ánimo."
 UI_SRC_BUTTON = "Fuentes"

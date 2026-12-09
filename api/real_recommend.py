@@ -89,7 +89,9 @@ class RecommendEndpoints:
         own = share.device_name(settings.device_name)
         found = []
         for item in reversed(store.read()):
-            if item.target not in (None, "", own) or normalize(item.url) in known:
+            if normalize(item.url) in known:
+                continue
+            if item.target and share.file_stem(item.target) != share.file_stem(own):
                 continue
             found.append(
                 Suggestion(

@@ -13,6 +13,7 @@ from api.events import EventHub
 from api.real_config import ConfigEndpoints
 from api.real_home import HomeEndpoints
 from api.real_suggest import SuggestEndpoints
+from api.real_sync import SyncEndpoints
 from api.real_tastes import TastesEndpoints
 from api.real_update import AppUpdateEndpoints
 from api.records import to_download
@@ -86,6 +87,7 @@ class RealBackend(
     TastesEndpoints,
     HomeEndpoints,
     AppUpdateEndpoints,
+    SyncEndpoints,
 ):
     """Cola, historial, ajustes y cookies del usuario."""
 

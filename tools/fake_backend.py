@@ -33,6 +33,8 @@ from core.api_schema import (
     Suggestion,
     SuggestionKind,
     SuggestionList,
+    SyncCheck,
+    SyncDevice,
     TagCount,
     TagMap,
     TagSet,
@@ -236,6 +238,12 @@ class FakeBackend(Simulation, FakeConfig):
             device="Portátil", tags=["accion", "erotico"], updated_at=datetime.now(UTC)
         )
         return DeviceTastesList(items=[item])
+
+    def sync_check(self) -> SyncCheck:
+        return SyncCheck(
+            status="ok",
+            devices=[SyncDevice(name="Portatil", files=["historial"])],
+        )
 
     def reactions(self) -> ReactionList:
         return ReactionList(items=list(self._reactions))

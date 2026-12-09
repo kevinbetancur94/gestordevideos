@@ -48,6 +48,8 @@ class ForYouPanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.spicy = False
+        self._count = 0
         self.greeting = QLabel(home.greeting(datetime.now().hour))
         self.greeting.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.moods: dict[str, QPushButton] = {}
@@ -102,15 +104,26 @@ class ForYouPanel(QWidget):
 
     def refresh_greeting(self, hour: int | None = None) -> None:
         now = datetime.now().hour if hour is None else hour
-        self.greeting.setText(home.greeting(now))
+        self.greeting.setText(home.greeting(now, self.spicy))
 
     def set_week(self, line: str | None) -> None:
         self.week.setText(line or "")
         self.week_row.setVisible(bool(line))
 
     def set_teaser(self, count: int) -> None:
-        self.teaser.setText(strings.UI_HOME_TEASER.format(count=count))
+        self._count = count
+        text = strings.UI_SPICY_TEASER if self.spicy else strings.UI_HOME_TEASER
+        self.teaser.setText(text.format(count=count))
         self.teaser_row.setVisible(count > 0)
+
+    def set_spicy(self, spicy: bool) -> None:
+        """Tono provocativo (solo con la mayoría de edad confirmada)."""
+        self.spicy = spicy
+        self.reveal_button.setText(
+            strings.UI_SPICY_REVEAL if spicy else strings.UI_HOME_REVEAL
+        )
+        self.refresh_greeting()
+        self.set_teaser(self._count)
 
     def set_busy(self, busy: bool) -> None:
         for button in (*self.moods.values(), self.more, self.surprise_button):

@@ -5,14 +5,20 @@ from core.api_schema import Source, WeeklySummary
 from core.suggest.sources import valid
 
 
-def greeting(hour: int) -> str:
+def greeting(hour: int, spicy: bool = False) -> str:
     if hour < 6:
-        return strings.UI_HOME_GREET_NIGHT
+        return strings.UI_SPICY_GREET_NIGHT if spicy else strings.UI_HOME_GREET_NIGHT
     if hour < 12:
-        return strings.UI_HOME_GREET_MORNING
+        return (
+            strings.UI_SPICY_GREET_MORNING if spicy else strings.UI_HOME_GREET_MORNING
+        )
     if hour < 19:
-        return strings.UI_HOME_GREET_AFTERNOON
-    return strings.UI_HOME_GREET_EVENING
+        return (
+            strings.UI_SPICY_GREET_AFTERNOON
+            if spicy
+            else strings.UI_HOME_GREET_AFTERNOON
+        )
+    return strings.UI_SPICY_GREET_EVENING if spicy else strings.UI_HOME_GREET_EVENING
 
 
 def week_line(summary: WeeklySummary) -> str | None:

@@ -3,7 +3,7 @@
 from pydantic import ValidationError
 
 import strings
-from core.api_schema import CookieDomain, Settings
+from core.api_schema import CookieDomain, Settings, SyncCheck
 from ui import app_update, nav, ytdlp_actions
 from ui.controller import Controller
 from ui.thumbs import loader
@@ -24,6 +24,7 @@ class SettingsController:
         view.delete_domain.connect(self.delete_domain)
         view.pick_folder.connect(self.pick_folder)
         view.form.pick_sync_folder.connect(self.pick_sync_folder)
+        view.form.test_sync_folder.connect(self.test_sync_folder)
         view.clear_thumbnails.connect(self.clear_thumbnails)
         view.update_app.connect(lambda: app_update.check(main, silent=False))
         view.update_ytdlp.connect(lambda: ytdlp_actions.update(main))
@@ -79,6 +80,16 @@ class SettingsController:
         if chosen:
             self.view.form.directory.setText(chosen)
 
+    def test_sync_folder(self) -> None:
+        saved = self.main.settings.sync_dir if self.main.settings else None
+        if (self.view.form.sync_dir.text() or None) != (saved or None):
+            self.main.window.toasts.show(strings.UI_SYNC_SAVE_FIRST)
+            return
+        self.main.client.sync_check(self._sync_checked, self.main._failed)
+
+    def _sync_checked(self, result: SyncCheck) -> None:
+        self.dialogs.inform(sync_report(result))
+
     def pick_sync_folder(self) -> None:
         chosen = self.dialogs.pick_folder(self.view.form.sync_dir.text())
         if chosen:
@@ -107,3 +118,29 @@ class SettingsController:
             self.client.cookies(self._cookies, self.main._failed)
 
         self.client.delete_cookies(domain, done, self.main._failed)
+
+
+def sync_report(result: SyncCheck) -> str:
+    """Texto de «Probar carpeta»: estado, PCs vistos y recomendaciones."""
+    lines = [strings.UI_SYNC_STATUS[result.status]]
+    if result.status != "ok":
+        return lines[0]
+    if not result.devices:
+        lines.append(strings.UI_SYNC_NO_DEVICES)
+    else:
+        lines.append(strings.UI_SYNC_DEVICES)
+        for device in result.devices:
+            seen = (
+                device.last_seen.astimezone().strftime("%d/%m %H:%M")
+                if device.last_seen
+                else "—"
+            )
+            files = ", ".join(strings.UI_SYNC_FILES.get(f, f) for f in device.files)
+            lines.append(
+                strings.UI_SYNC_DEVICE_LINE.format(
+                    name=device.name, files=files, seen=seen
+                )
+            )
+    if result.has_recommendations:
+        lines.append(strings.UI_SYNC_RECOS)
+    return "\n".join(lines)

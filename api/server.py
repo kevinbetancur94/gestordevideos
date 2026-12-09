@@ -41,6 +41,7 @@ from core.api_schema import (
     SourceList,
     Stats,
     SuggestionList,
+    SyncCheck,
     TagMap,
     TagSet,
     Tastes,
@@ -185,6 +186,10 @@ def _routes(backend: Backend) -> APIRouter:
     @api.get("/tastes/others")
     def others_tastes() -> DeviceTastesList:
         return backend.others_tastes()
+
+    @api.get("/sync/check")
+    def sync_check() -> SyncCheck:
+        return backend.sync_check()
 
     @api.get("/reactions")
     def reactions() -> ReactionList:

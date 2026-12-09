@@ -1896,6 +1896,75 @@
         "title": "SuggestionList",
         "type": "object"
       },
+      "SyncCheck": {
+        "additionalProperties": false,
+        "description": "Resultado de \u00abProbar carpeta\u00bb; `status` es un c\u00f3digo que la interfaz explica.",
+        "properties": {
+          "devices": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SyncDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "has_recommendations": {
+            "default": false,
+            "title": "Has Recommendations",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "no_folder",
+              "missing",
+              "read_only"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SyncCheck",
+        "type": "object"
+      },
+      "SyncDevice": {
+        "additionalProperties": false,
+        "description": "Un PC que dej\u00f3 archivos en la carpeta sincronizada.",
+        "properties": {
+          "files": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SyncDevice",
+        "type": "object"
+      },
       "TagCount": {
         "additionalProperties": false,
         "properties": {
@@ -5466,6 +5535,84 @@
           }
         },
         "summary": "Weekly Summary"
+      }
+    },
+    "/api/v1/sync/check": {
+      "get": {
+        "operationId": "sync_check_api_v1_sync_check_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Sync Check"
       }
     },
     "/api/v1/tags": {

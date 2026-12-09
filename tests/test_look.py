@@ -98,3 +98,21 @@ def test_recent_row_lists_the_library_and_plays_a_card(
     assert shelf.isVisibleTo(window.suggestions)
     shelf.list.activated.emit(shelf.model.index(0, 0))
     assert len(opened) == 1 and keep.main is controller
+
+
+def test_spicy_tone_only_when_asked(qtbot: QtBot) -> None:
+    from ui import fonts, home
+    from ui.views.suggestions import SuggestionsView
+
+    fonts.load()
+    view = SuggestionsView()
+    qtbot.addWidget(view)
+    neutral = view.recommended.heading.text()
+    greeting = view.home.greeting.text()
+    view.set_spicy(True)
+    assert view.recommended.heading.text() == strings.UI_SPICY_SHELF_RECOMMENDED
+    assert view.home.reveal_button.text() == strings.UI_SPICY_REVEAL
+    assert home.greeting(23, True) == strings.UI_SPICY_GREET_EVENING
+    view.set_spicy(False)
+    assert view.recommended.heading.text() == neutral
+    assert view.home.greeting.text() == greeting

@@ -31,6 +31,7 @@ from core.api_schema import (
     SourceList,
     Stats,
     SuggestionList,
+    SyncCheck,
     TagMap,
     TagSet,
     Tastes,
@@ -78,6 +79,7 @@ _WEEKLY = _adapter(WeeklySummary)
 _SOURCES = _adapter(SourceList)
 _OTHER_TASTES = _adapter(DeviceTastesList)
 _REACTIONS = _adapter(ReactionList)
+_SYNC_CHECK = _adapter(SyncCheck)
 _OTHER_REACTIONS = _adapter(DeviceReactionsList)
 _RECOMMENDATIONS = _adapter(RecommendationList)
 
@@ -301,6 +303,10 @@ class ApiClient(Transport):
     def other_tastes(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
         """`DeviceTastesList`: lo que compartieron los demás PCs (solo el principal)."""
         self._send("GET", "/tastes/others", _OTHER_TASTES, on_ok, on_error)
+
+    def sync_check(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`SyncCheck`: estado de la carpeta sincronizada guardada en Ajustes."""
+        self._send("GET", "/sync/check", _SYNC_CHECK, on_ok, on_error)
 
     def set_reaction(
         self, request: ReactionSet, on_ok: OnOk, on_error: OnError | None = None

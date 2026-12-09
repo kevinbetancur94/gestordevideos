@@ -226,6 +226,22 @@ class DeviceTastesList(Model):
     items: list[DeviceTastes]
 
 
+class SyncDevice(Model):
+    """Un PC que dejó archivos en la carpeta sincronizada."""
+
+    name: str
+    last_seen: datetime | None = None
+    files: list[str] = []
+
+
+class SyncCheck(Model):
+    """Resultado de «Probar carpeta»; `status` es un código que la interfaz explica."""
+
+    status: Literal["ok", "no_folder", "missing", "read_only"]
+    devices: list[SyncDevice] = []
+    has_recommendations: bool = False
+
+
 class ReactionSet(Model):
     """Pedido: «me encendió» (`hot`), «no me prendió» (`cold`) o quitar (`None`)."""
 

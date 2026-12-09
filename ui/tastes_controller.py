@@ -28,6 +28,7 @@ class TastesController:
             self.main.client.tastes(self._first, self.main._failed)
 
     def _first(self, current: Tastes) -> None:
+        self.view.set_spicy(current.answered and current.adult)
         if not current.answered:
             self._ask(current)
 
@@ -38,7 +39,8 @@ class TastesController:
         can_share = bool(self.settings and not self.settings.sync_main)
         chosen = self.main.dialogs.ask_tastes(current, can_share)
 
-        def saved(_: Tastes) -> None:
+        def saved(done: Tastes) -> None:
+            self.view.set_spicy(done.answered and done.adult)
             self.main.window.toasts.show(strings.UI_TASTE_SAVED)
 
         self.main.client.set_tastes(chosen, saved, self.main._failed)

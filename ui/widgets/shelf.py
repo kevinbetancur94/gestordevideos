@@ -103,6 +103,9 @@ class Shelf(QWidget):
     def ids(self) -> list[str]:
         return [str(self.model.item(r).data(ID)) for r in range(self.model.rowCount())]
 
+    def set_title(self, title: str) -> None:
+        self.heading.setText(title)
+
     def remove(self, id: str) -> None:
         for row in range(self.model.rowCount()):
             if str(self.model.item(row).data(ID)) == id:

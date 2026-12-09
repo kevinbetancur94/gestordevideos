@@ -69,6 +69,7 @@ class SettingsForm(QWidget):
 
     pick_folder = Signal()
     pick_sync_folder = Signal()
+    test_sync_folder = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -140,9 +141,11 @@ class SettingsForm(QWidget):
             edit.setMaximumWidth(EDIT_W)
         self.sync_pick = QPushButton(strings.UI_SET_DIR_PICK)
         self.sync_clear = QPushButton(strings.UI_SET_SYNC_CLEAR)
-        for button in (self.sync_pick, self.sync_clear):
+        self.sync_test = QPushButton(strings.UI_SYNC_TEST)
+        for button in (self.sync_pick, self.sync_clear, self.sync_test):
             button.setProperty("role", "action")
-            button.setFixedSize(Metrics.XXL * 3, Metrics.COMMAND_H)
+            button.setFixedHeight(Metrics.COMMAND_H)
+            button.setMinimumWidth(Metrics.XXL * 3)
         help_text = QLabel(strings.UI_SET_SYNC_HELP)
         help_text.setWordWrap(True)
         help_text.setProperty("role", "secondary")
@@ -154,9 +157,14 @@ class SettingsForm(QWidget):
         folder.addWidget(self.sync_pick)
         folder.addWidget(self.sync_clear)
         block.addRow(strings.UI_SET_SYNC_FOLDER, folder)
+        test = QHBoxLayout()
+        test.addWidget(self.sync_test)
+        test.addStretch(1)
+        block.addRow("", test)
         self._flag(block, "sync_main")
         self.sync_pick.clicked.connect(self.pick_sync_folder)
         self.sync_clear.clicked.connect(self.sync_dir.clear)
+        self.sync_test.clicked.connect(self.test_sync_folder)
 
     def _preview(self, template: str) -> None:
         """Cómo quedaría un nombre con datos de ejemplo, o por qué no vale."""
