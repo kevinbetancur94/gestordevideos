@@ -38,7 +38,7 @@ STEPS = [
     ["ruff", "format", "--check", *LINTED],
     ["mypy", *TYPED],
     # En CI se nombra cada prueba: si Qt se cae, el registro dice cuál era.
-    ["pytest", "-v" if os.environ.get("CI") else "-q"],
+    ["pytest", "-q"],
 ]
 
 
