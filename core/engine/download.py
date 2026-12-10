@@ -81,6 +81,26 @@ def without_remux(args: list[str]) -> list[str]:
     return args[:index] + args[index + 2 :]
 
 
+def without_thumbnails(args: list[str]) -> list[str]:
+    """Los mismos argumentos sin pedir ni convertir la miniatura."""
+    out = [a for a in args if a not in ("--write-thumbnail", "--convert-thumbnails")]
+    index = out.index("jpg") if "jpg" in out else None
+    return out if index is None else out[:index] + out[index + 1 :]
+
+
+def thumbnail_refused(args: list[str], error: EngineError) -> bool:
+    """La miniatura no se pudo convertir (p. ej. un .avif que ffmpeg no abre).
+
+    yt-dlp la convierte antes de bajar el video y, si falla, da el pedido por
+    perdido aunque el video no tenga ningún problema. La carátula es opcional.
+    """
+    return (
+        "--convert-thumbnails" in args
+        and error.code is ErrorCode.UNKNOWN
+        and "ERROR: Preprocessing" in error.detail
+    )
+
+
 def remux_refused(args: list[str], error: EngineError) -> bool:
     """El contenedor pedido no admite los códecs descargados."""
     return (
@@ -141,20 +161,37 @@ class YtDlpEngine(YtDlpAnalyzer):
                 *cookies,
                 spec.url,
             ]
-            try:
-                self._follow(args, on_progress, cancel)
-            except EngineError as error:
-                if not remux_refused(args, error):
-                    raise
+            self._attempt(args, spec, work_dir, on_progress, cancel)
+        files = result_files(work_dir)
+        if not files:
+            raise EngineError(ErrorCode.UNKNOWN, "yt-dlp no generó ningún archivo")
+        return files
+
+    def _attempt(
+        self,
+        args: list[str],
+        spec: DownloadSpec,
+        work_dir: Path,
+        on_progress: ProgressCallback,
+        cancel: CancelToken,
+    ) -> None:
+        """Una pasada de yt-dlp con las salidas de emergencia conocidas."""
+        try:
+            self._follow(args, on_progress, cancel)
+        except EngineError as error:
+            if thumbnail_refused(args, error):
+                # Se repite sin miniatura; lo ya descargado no se vuelve a bajar.
+                self._attempt(
+                    without_thumbnails(args), spec, work_dir, on_progress, cancel
+                )
+            elif remux_refused(args, error):
                 # Se borra la conversión a medias y se deja el formato original;
                 # yt-dlp reconoce lo ya descargado y no lo vuelve a bajar.
                 for name in (f"media.{spec.container}", f"media.temp.{spec.container}"):
                     (work_dir / name).unlink(missing_ok=True)
                 self._follow(without_remux(args), on_progress, cancel)
-        files = result_files(work_dir)
-        if not files:
-            raise EngineError(ErrorCode.UNKNOWN, "yt-dlp no generó ningún archivo")
-        return files
+            else:
+                raise
 
     def _follow(
         self, args: list[str], on_progress: ProgressCallback, cancel: CancelToken

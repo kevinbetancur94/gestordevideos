@@ -16,6 +16,10 @@ from core.tools import locate
 
 TOLERANCE = 0.02
 _FLOOR_S = 0.5  # en clips muy cortos el 2 % es menos que un par de fotogramas
+# Los sitios redondean o anuncian otra duración; que sobre no indica daño, y en
+# clips cortos 14,8 s frente a 14,0 s es normal. Solo se vigila por exceso grande.
+_OVER = 0.10
+_OVER_FLOOR_S = 3.0
 _TRIM_SLACK_S = 10.0  # sin recodificar, el recorte se ajusta a fotogramas clave
 # Solo en estos contenedores la duración va escrita; en otros ffprobe la estima.
 _DECLARING = ("mp4", "matroska")
@@ -177,7 +181,8 @@ def verify(
     if expected:
         margin = max(expected * TOLERANCE, _FLOOR_S)
         extra = _TRIM_SLACK_S if trimmed else 0
-        if not expected - margin <= result.duration_s <= expected + margin + extra:
+        over = max(expected * _OVER, _OVER_FLOOR_S)
+        if not expected - margin <= result.duration_s <= expected + over + extra:
             raise _failed(
                 f"duración {result.duration_s:.1f} s; se esperaban {expected:.1f} s"
             )

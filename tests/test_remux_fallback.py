@@ -57,3 +57,37 @@ def test_missing_page_is_not_a_network_failure() -> None:
     assert classify_error(missing) is ErrorCode.UNSUPPORTED_URL
     fragment = "ERROR: unable to download video data: HTTP Error 404: Not Found"
     assert classify_error(fragment) is ErrorCode.NETWORK
+
+
+THUMB_FAKE = """
+import sys
+from pathlib import Path
+
+args = sys.argv[1:]
+folder = Path(args[args.index("--paths") + 1])
+if "--convert-thumbnails" in args:
+    print("[ThumbnailsConvertor] Converting thumbnail")
+    print("ERROR: Preprocessing: Error opening output files: Invalid argument")
+    sys.exit(1)
+(folder / "media.mp4").write_bytes(b"x" * 10)
+"""
+
+
+def test_video_survives_a_thumbnail_that_cannot_be_converted(tmp_path: Path) -> None:
+    script = tmp_path / "fake.py"
+    script.write_text(THUMB_FAKE, encoding="utf-8")
+    engine = YtDlpEngine([sys.executable, str(script)], ffmpeg="ffmpeg")
+    files = engine.download(
+        DownloadSpec(url="https://a.test/clip.mp4"),
+        tmp_path / "work",
+        lambda progress: None,
+        threading.Event(),
+    )
+    assert [f.name for f in files] == ["media.mp4"]
+
+
+def test_thumbnail_flags_are_removed_together() -> None:
+    from core.engine.download import without_thumbnails
+
+    args = ["-f", "b", "--write-thumbnail", "--convert-thumbnails", "jpg", "--newline"]
+    assert without_thumbnails(args) == ["-f", "b", "--newline"]

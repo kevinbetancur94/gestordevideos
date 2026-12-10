@@ -47,6 +47,13 @@ def test_complete_file_passes(media: dict[str, Path]) -> None:
     assert result.height == 96 and abs(result.duration_s - 6) < 0.2
 
 
+def test_site_duration_a_little_short_is_not_damage(media: dict[str, Path]) -> None:
+    # El sitio anunció 5 s y el archivo dura 6 s: sobra, pero no está roto.
+    assert verify(media["full"], 5.0).duration_s > 5.5
+    with pytest.raises(EngineError):
+        verify(media["full"], 1.0)  # muy distinto sí es sospechoso
+
+
 def test_truncated_file_fails(media: dict[str, Path]) -> None:
     with pytest.raises(EngineError) as error:
         verify(media["cut"], 6.0)
