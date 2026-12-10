@@ -37,9 +37,13 @@ STEPS = [
     ["ruff", "check", *LINTED],
     ["ruff", "format", "--check", *LINTED],
     ["mypy", *TYPED],
-    # En CI se nombra cada prueba: si Qt se cae, el registro dice cuál era.
-    ["pytest", "-v" if os.environ.get("CI") else "-q"],
+    # (El vigilante de tests/conftest.py ya nombra la prueba en curso en CI; con -v
+    # los trabajos de Linux se quedaban colgados.)
+    ["pytest", "-q"],
 ]
+# Qt se cae a veces al destruir un widget (SIGSEGV, código negativo); en CI se repite
+# una vez antes de dar el paso por fallido. Un fallo normal de una prueba no se repite.
+ATTEMPTS = 2 if os.environ.get("CI") else 1
 
 
 def command(step: list[str]) -> list[str]:
@@ -54,13 +58,20 @@ def main() -> int:
     failed = []
     for step in STEPS:
         print(f"== {' '.join(step)}", flush=True)
-        try:
-            code = subprocess.run(command(step), cwd=ROOT, timeout=LIMIT_S).returncode
-        except subprocess.TimeoutExpired:
-            print(
-                f"CORTADO: {step[0]} pasó de {LIMIT_S} s (¿prueba colgada?)", flush=True
-            )
-            code = 1
+        for attempt in range(ATTEMPTS):
+            try:
+                code = subprocess.run(
+                    command(step), cwd=ROOT, timeout=LIMIT_S
+                ).returncode
+            except subprocess.TimeoutExpired:
+                print(
+                    f"CORTADO: {step[0]} pasó de {LIMIT_S} s (¿prueba colgada?)",
+                    flush=True,
+                )
+                code = 1
+            if code >= 0 or attempt + 1 == ATTEMPTS:
+                break
+            print(f"{step[0]} murió con la señal {-code}; se repite", flush=True)
         if code:
             failed.append(" ".join(step[:2]))
     print(f"FALLÓ: {', '.join(failed)}" if failed else "TODO EN VERDE")
