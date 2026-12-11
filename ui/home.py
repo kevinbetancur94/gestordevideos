@@ -1,7 +1,7 @@
 """Textos del inicio «Para ti» que dependen de la hora o de los datos (sin widgets)."""
 
 import strings
-from core.api_schema import Source, WeeklySummary
+from core.api_schema import Source, SourceCheck, WeeklySummary
 from core.suggest.sources import valid
 
 
@@ -48,3 +48,15 @@ def parse_sources(text: str) -> list[Source]:
         if valid(template):
             found.append(Source(name=name.strip(), template=template, enabled=enabled))
     return found
+
+
+def format_report(items: list[SourceCheck]) -> str:
+    """Una línea por fuente: las que sirven primero, con cuántos videos trajeron."""
+    ordered = sorted(items, key=lambda c: (c.status != "ok", -c.count, c.name.lower()))
+    lines = [
+        strings.UI_SRC_REPORT_OK.format(name=c.name, count=c.count)
+        if c.status == "ok"
+        else strings.UI_SRC_REPORT_BAD.format(name=c.name, detail=c.detail or "")
+        for c in ordered
+    ]
+    return "\n".join(lines)

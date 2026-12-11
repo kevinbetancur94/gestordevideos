@@ -789,6 +789,25 @@ UI_SRC_PROMPT = (
     "Ejemplo: Mi sitio | https://sitio.example/buscar?q={q}"
 )
 UI_SRC_SAVED = "Fuentes guardadas ({count})."
+UI_SRC_CHECK_BUTTON = "Probar fuentes"
+UI_SRC_CHECKING = "Probando las fuentes activas…"
+UI_SRC_CHECK_NONE = "No hay fuentes activas que probar. Agrega alguna en «Fuentes»."
+UI_SRC_REPORT_TITLE = "Resultado de las fuentes"
+UI_SRC_REPORT_OK = "✔ {name}: {count} videos"
+UI_SRC_REPORT_BAD = "✖ {name}: {detail}"
+UI_SRC_DISABLE_ASK = (
+    "¿Desactivar las {n} que no trajeron videos? Quedan guardadas y puedes "
+    "reactivarlas quitando el # en «Fuentes»."
+)
+UI_SRC_DISABLED = "Fuentes desactivadas ({count})."
+UI_SRC_HINT_EMPTY = (
+    "la página abrió ({size} KB) pero no se reconoció ningún video: puede pedir "
+    "verificar la edad, tener captcha o cargar con JavaScript"
+)
+UI_SRC_HINT_TINY = (
+    "la página llegó casi vacía ({size} bytes): el sitio bloquea o exige JavaScript"
+)
+UI_SRC_HINT_ERROR = "no se pudo abrir: {why}"
 UI_SET_APPEARANCE = "Apariencia"
 UI_SET_ACCENT = "Color de la aplicación"
 UI_ACCENT_NAMES = {

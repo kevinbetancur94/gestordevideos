@@ -50,6 +50,9 @@ class Answers(Dialogs):
         self.update_answer = False
         self.tastes_asked: list[tuple[Tastes, bool]] = []
         self.sources_asked: list[str] = []
+        self.reports: list[str] = []
+        self.disable_asked: list[int] = []
+        self.disable_answer = False
         self.links_opened: list[str] = []
         self.cancel_all_asked: list[int] = []
         self.cancel_all_answer = True
@@ -75,6 +78,13 @@ class Answers(Dialogs):
     def ask_tags(self, current: list[str]) -> list[str] | None:
         self.tags_asked.append(list(current))
         return self.tags_answer
+
+    def show_text(self, title: str, text: str) -> None:
+        self.reports.append(text)
+
+    def confirm_disable_sources(self, count: int) -> bool:
+        self.disable_asked.append(count)
+        return self.disable_answer
 
     def ask_sources(self, current: str) -> str | None:
         self.sources_asked.append(current)

@@ -45,6 +45,7 @@ class ForYouPanel(QWidget):
     surprise = Signal()
     reveal = Signal()
     sources = Signal()
+    check_sources = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -68,6 +69,9 @@ class ForYouPanel(QWidget):
         self.sources_button = pill(strings.UI_SRC_BUTTON)
         self.sources_button.clicked.connect(self.sources)
         row.addWidget(self.sources_button)
+        self.check_button = pill(strings.UI_SRC_CHECK_BUTTON)
+        self.check_button.clicked.connect(self.check_sources)
+        row.addWidget(self.check_button)
         row.addStretch(1)
 
         self.week = QLabel()

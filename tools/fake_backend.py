@@ -28,6 +28,8 @@ from core.api_schema import (
     RemovedEvent,
     RetryChanges,
     Source,
+    SourceCheck,
+    SourceCheckList,
     SourceList,
     Stats,
     Suggestion,
@@ -208,6 +210,15 @@ class FakeBackend(Simulation, FakeConfig):
     def set_sources(self, items: list[Source]) -> SourceList:
         self._sources = list(items)[:8]
         return self.sources()
+
+    def check_sources(self) -> SourceCheckList:
+        return SourceCheckList(
+            items=[
+                SourceCheck(name=s.name, template=s.template, status="ok", count=6)
+                for s in self._sources
+                if s.enabled
+            ]
+        )
 
     def weekly_summary(self) -> WeeklySummary:
         top = [TagCount(tag="accion", count=2), TagCount(tag="suspenso", count=1)]

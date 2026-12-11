@@ -12,7 +12,7 @@ from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
 from api.real import RealBackend
-from core.api_schema import Source, SourceList, SuggestionList
+from core.api_schema import Source, SourceCheckList, SourceList, SuggestionList
 from core.suggest import sources as feeds
 from ui import home
 from ui.home_controller import HomeController
@@ -183,3 +183,86 @@ def test_extract_accepts_out_redirect_links_and_search_url_uses_plus() -> None:
     assert feeds.search_url("https://spankbang.test/s/{q}/", "a b") == (
         "https://spankbang.test/s/a+b/"
     )
+
+
+def test_check_reports_ok_empty_and_broken_sources(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _, _ = parts
+    put_sources(
+        client,
+        [
+            {"name": "Viva", "template": "https://sitio.test/buscar?q={q}"},
+            {"name": "Muro", "template": "https://muro.test/buscar?q={q}"},
+            {"name": "Vacia", "template": "https://vacia.test/buscar?q={q}"},
+            {"name": "Caida", "template": "https://caida.test/buscar?q={q}"},
+            {"name": "Apagada", "template": "https://off.test/{q}", "enabled": False},
+        ],
+    )
+
+    def fake_fetch(self: RealBackend, url: str) -> str:
+        if "caida.test" in url:
+            raise OSError("no se encontró el servidor")
+        if "muro.test" in url:
+            return "<html></html>"
+        if "vacia.test" in url:
+            return "<html><body>" + "texto " * 600 + "</body></html>"
+        return PAGE
+
+    monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+    response = client.post(f"{V1}/sources/check")
+    assert response.status_code == 200, response.text
+    checks = {c.name: c for c in SourceCheckList.model_validate(response.json()).items}
+    assert set(checks) == {"Viva", "Muro", "Vacia", "Caida"}  # la apagada no se prueba
+    assert checks["Viva"].status == "ok" and checks["Viva"].count == 3
+    assert checks["Muro"].status == "empty" and "casi vacía" in (
+        checks["Muro"].detail or ""
+    )
+    assert checks["Vacia"].status == "empty" and "ningún video" in (
+        checks["Vacia"].detail or ""
+    )
+    assert checks["Caida"].status == "error" and "servidor" in (
+        checks["Caida"].detail or ""
+    )
+
+
+def test_report_lists_working_sources_first() -> None:
+    from core.api_schema import SourceCheck
+
+    text = home.format_report(
+        [
+            SourceCheck(
+                name="Mala", template="https://m.test/{q}", status="error", detail="x"
+            ),
+            SourceCheck(
+                name="Poca", template="https://p.test/{q}", status="ok", count=1
+            ),
+            SourceCheck(
+                name="Buena", template="https://b.test/{q}", status="ok", count=5
+            ),
+        ]
+    )
+    lines = text.splitlines()
+    assert lines[0].startswith("✔ Buena") and lines[1].startswith("✔ Poca")
+    assert lines[2].startswith("✖ Mala")
+
+
+def test_check_button_reports_and_can_disable_the_ones_that_failed(
+    app_: App,  # noqa: F811
+    qtbot: QtBot,
+) -> None:
+    window, controller, dialogs = app_
+    suggestions = SuggestionsController(window.suggestions, controller)
+    keep = HomeController(window.suggestions, controller, suggestions)
+    dialogs.sources_answer = "Una | https://a.test/s?q={q}"
+    window.suggestions.home.sources_button.click()
+    qtbot.waitUntil(lambda: len(dialogs.sources_asked) == 1, timeout=5000)
+    qtbot.waitUntil(
+        lambda: any("1" in t.label.text() for t in window.toasts.shown), timeout=5000
+    )
+    window.suggestions.home.check_button.click()
+    qtbot.waitUntil(lambda: len(dialogs.reports) == 1, timeout=5000)
+    assert dialogs.reports[0].startswith("✔ Una")
+    assert dialogs.disable_asked == []  # todo sirvió: no se pregunta
+    assert keep.main is controller

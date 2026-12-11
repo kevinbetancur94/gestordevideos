@@ -28,6 +28,7 @@ from core.api_schema import (
     RetryChanges,
     Settings,
     Source,
+    SourceCheckList,
     SourceList,
     Stats,
     SuggestionList,
@@ -77,6 +78,7 @@ _SUGGESTIONS = _adapter(SuggestionList)
 _TASTES = _adapter(Tastes)
 _WEEKLY = _adapter(WeeklySummary)
 _SOURCES = _adapter(SourceList)
+_SOURCE_CHECKS = _adapter(SourceCheckList)
 _OTHER_TASTES = _adapter(DeviceTastesList)
 _REACTIONS = _adapter(ReactionList)
 _SYNC_CHECK = _adapter(SyncCheck)
@@ -267,6 +269,17 @@ class ApiClient(Transport):
             on_ok,
             on_error,
             body=[i.model_dump(mode="json") for i in items],
+        )
+
+    def check_sources(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`SourceCheckList`: prueba cada fuente activa (tarda: pide varias páginas)."""
+        self._send(
+            "POST",
+            "/sources/check",
+            _SOURCE_CHECKS,
+            on_ok,
+            on_error,
+            timeout=SLOW_TIMEOUT_S * 6,
         )
 
     def weekly_summary(self, on_ok: OnOk, on_error: OnError | None = None) -> None:

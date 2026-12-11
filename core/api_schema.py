@@ -286,6 +286,21 @@ class SourceList(Model):
     limit: int
 
 
+class SourceCheck(Model):
+    """Qué pasó al probar una fuente con una palabra de prueba."""
+
+    name: str
+    template: str
+    status: Literal["ok", "empty", "error"]
+    count: int = 0  # videos reconocidos en la página
+    seconds: float = 0.0
+    detail: str | None = None  # por qué no sirvió, en palabras de la persona
+
+
+class SourceCheckList(Model):
+    items: list[SourceCheck]
+
+
 class TagCount(Model):
     tag: str  # identificador del catálogo de gustos
     count: int

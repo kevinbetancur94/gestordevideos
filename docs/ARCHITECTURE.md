@@ -1305,3 +1305,21 @@ archivo); el principal ve «Lo que les encendió» bajo «Mis gustos». Sin perm
   **guardada** (si el campo difiere pide guardar antes).
 - **Recomendar a un PC:** la barra del principal trae un selector «Todos los PCs» + los PCs
   vistos en la carpeta; usa el `target` que ya existía (ahora comparado por nombre de archivo).
+
+### Probar fuentes (11/12/2026)
+
+Contrato nuevo: `POST /v1/sources/check` → `SourceCheckList` (`SourceCheck`: `name`,
+`template`, `status` ok | empty | error, `count`, `seconds`, `detail`).
+
+- **Qué hace:** pide a cada fuente activa la página de resultados de la palabra de prueba
+  (`feeds.CHECK_WORD`, «amateur») con el mismo lector que usan los ánimos, 6 a la vez, y
+  cuenta los videos que `extract` reconoce. Las desactivadas no se piden.
+- **Estados:** `ok` (trae videos), `empty` (la página abrió pero no se reconoció ninguno;
+  si pesa menos de 2 000 bytes se dice «casi vacía»: bloqueo o JavaScript) y `error` (no
+  abrió: el motivo de red va en `detail`).
+- **Interfaz:** botón «Probar fuentes» junto a «Fuentes». Muestra el informe (las que
+  sirven primero) y, si alguna no trajo videos, pregunta si desactivarlas; desactivar solo
+  pone `enabled=false`, no borra la línea.
+- **Límite:** no ejecuta JavaScript ni resuelve captchas, igual que la búsqueda; una fuente
+  que «no sirve» aquí tampoco serviría en los ánimos. Una página con la verificación de
+  edad dentro del propio HTML puede dar `empty` aunque el sitio funcione en un navegador.

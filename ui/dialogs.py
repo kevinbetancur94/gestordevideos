@@ -72,6 +72,23 @@ class Dialogs:
         )
         return answer if ok else None
 
+    def show_text(self, title: str, text: str) -> None:
+        """Informe largo en un cuadro con desplazamiento."""
+        box = QMessageBox(self.parent)
+        box.setWindowTitle(title)
+        box.setTextFormat(box.textFormat().PlainText)
+        box.setText(text)
+        box.exec()
+
+    def confirm_disable_sources(self, count: int) -> bool:
+        box = QMessageBox(self.parent)
+        box.setWindowTitle(strings.UI_SRC_REPORT_TITLE)
+        box.setText(strings.UI_SRC_DISABLE_ASK.format(n=count))
+        yes = box.addButton(QMessageBox.StandardButton.Yes)
+        box.addButton(QMessageBox.StandardButton.No)
+        box.exec()
+        return box.clickedButton() is yes
+
     def ask_tastes(self, current: Tastes, can_share: bool) -> Tastes:
         """Siempre devuelve algo: omitir también cuenta como contestado."""
         dialog = TasteDialog(current, can_share, self.parent)

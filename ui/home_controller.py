@@ -7,6 +7,7 @@ import strings
 from core.api_schema import (
     Download,
     DownloadList,
+    SourceCheckList,
     SourceList,
     SuggestionList,
     WeeklySummary,
@@ -36,6 +37,7 @@ class HomeController:
         view.home.mood.connect(self.mood)
         view.home.surprise.connect(self.surprise)
         view.home.sources.connect(self.edit_sources)
+        view.home.check_sources.connect(self.check_sources)
         view.play.connect(self.play)
         self._recent: list[Download] = []
         main.window.sidebar.selected.connect(self._entered)
@@ -101,6 +103,34 @@ class HomeController:
             self.main.window.toasts.show(strings.UI_SRC_SAVED.format(count=count))
 
         self.main.client.set_sources(home.parse_sources(text), saved, self.main._failed)
+
+    def check_sources(self) -> None:
+        self.main.window.toasts.show(strings.UI_SRC_CHECKING)
+        self.main.client.check_sources(self._report_sources, self.main._failed)
+
+    def _report_sources(self, result: SourceCheckList) -> None:
+        if not result.items:
+            self.main.window.toasts.show(strings.UI_SRC_CHECK_NONE)
+            return
+        self.main.dialogs.show_text(
+            strings.UI_SRC_REPORT_TITLE, home.format_report(result.items)
+        )
+        bad = {c.template for c in result.items if c.status != "ok"}
+        if bad and self.main.dialogs.confirm_disable_sources(len(bad)):
+            self.main.client.sources(
+                lambda cur: self._disable(cur, bad), self.main._failed
+            )
+
+    def _disable(self, current: SourceList, bad: set[str]) -> None:
+        items = [
+            s.model_copy(update={"enabled": s.enabled and s.template not in bad})
+            for s in current.items
+        ]
+
+        def saved(_: SourceList) -> None:
+            self.main.window.toasts.show(strings.UI_SRC_DISABLED.format(count=len(bad)))
+
+        self.main.client.set_sources(items, saved, self.main._failed)
 
     def surprise(self) -> None:
         self.main.client.history(

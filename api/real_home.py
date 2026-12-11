@@ -1,6 +1,7 @@
 """«Para ti»: resumen semanal y búsquedas por ánimo."""
 
 import random
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -15,6 +16,8 @@ from core.api_schema import (
     Download,
     Settings,
     Source,
+    SourceCheck,
+    SourceCheckList,
     SourceList,
     Suggestion,
     SuggestionKind,
@@ -80,6 +83,46 @@ class HomeEndpoints(ReactionEndpoints):
     def set_sources(self, items: list[Source]) -> SourceList:
         store = feeds.SourceStore(self.paths.base / feeds.FILE)
         return SourceList(items=store.write(items), limit=feeds.MAX_SOURCES)
+
+    def check_sources(self) -> SourceCheckList:
+        """Prueba cada fuente activa con una palabra de prueba y cuenta sus videos."""
+        active = [s for s in self.sources().items if s.enabled]
+
+        def run(source: Source) -> SourceCheck:
+            url = feeds.search_url(source.template, feeds.CHECK_WORD)
+            started = time.monotonic()
+            try:
+                page = self.fetch_page(url)
+            except Exception as error:  # el motivo se le muestra a la persona
+                why = str(getattr(error, "detail", None) or error)[:140]
+                return SourceCheck(
+                    name=source.name,
+                    template=source.template,
+                    status="error",
+                    seconds=round(time.monotonic() - started, 1),
+                    detail=strings.UI_SRC_HINT_ERROR.format(why=why or "sin detalle"),
+                )
+            found = feeds.extract(page, url, "")
+            size = len(page.encode("utf-8", "replace"))
+            tiny = size < feeds.TINY_PAGE_BYTES
+            hint = None
+            if not found:
+                hint = (
+                    strings.UI_SRC_HINT_TINY.format(size=size)
+                    if tiny
+                    else strings.UI_SRC_HINT_EMPTY.format(size=size // 1024)
+                )
+            return SourceCheck(
+                name=source.name,
+                template=source.template,
+                status="ok" if found else "empty",
+                count=len(found),
+                seconds=round(time.monotonic() - started, 1),
+                detail=hint,
+            )
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            return SourceCheckList(items=list(pool.map(run, active)))
 
     def fetch_page(self, url: str) -> str:
         """HTML de una página de resultados (punto de sustitución en pruebas)."""

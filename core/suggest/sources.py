@@ -21,6 +21,8 @@ FILE = "fuentes.json"
 MAX_SOURCES = 40
 MAX_PAGE_BYTES = 3_000_000
 PER_PAGE = 6
+CHECK_WORD = "amateur"  # palabra de prueba: casi todo sitio tiene resultados
+TINY_PAGE_BYTES = 2000  # menos que esto no es una página de resultados
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
