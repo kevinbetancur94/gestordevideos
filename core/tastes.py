@@ -17,6 +17,7 @@ EXPLICIT = (
     "latinas",
     "rubias",
     "morenas",
+    "incesto",
 )
 ADULT = (*SUGGESTIVE, *EXPLICIT)
 GENERAL = (
