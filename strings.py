@@ -728,7 +728,6 @@ UI_TASTE_LABELS = {
     "latinas": "Latinas",
     "rubias": "Rubias",
     "morenas": "Morenas",
-    "incesto": "Incesto",
     "accion": "Acción",
     "terror": "Terror",
     "comedia": "Comedia",

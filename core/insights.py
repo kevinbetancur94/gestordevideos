@@ -38,7 +38,6 @@ WORDS: dict[str, str] = {
     "latinas": r"latina|latin",
     "rubias": r"rubia|blonde",
     "morenas": r"morena|brunette",
-    "incesto": r"incest|step-?(?:mom|dad|sis|bro|son|daughter)",
 }
 _PATTERNS = {tag: re.compile(words, re.IGNORECASE) for tag, words in WORDS.items()}
 
