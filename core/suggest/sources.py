@@ -22,6 +22,8 @@ MAX_SOURCES = 40
 MAX_PAGE_BYTES = 3_000_000
 PER_PAGE = 6
 CHECK_WORD = "amateur"  # palabra de prueba: casi todo sitio tiene resultados
+DIAGNOSTIC_DIR = "fuentes-diagnostico"  # páginas que no se entendieron
+MAX_SAVED_CHARS = 600_000
 TINY_PAGE_BYTES = 2000  # menos que esto no es una página de resultados
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -84,23 +86,33 @@ class SourceStore:
 
 
 class _Links(HTMLParser):
-    """Enlaces que contienen una imagen: así suelen ser las tarjetas de video."""
+    """Todos los enlaces con su título, texto y miniatura (si traen imagen).
+
+    En muchos sitios la imagen y el título son dos enlaces al mismo video; se unen
+    después, por dirección.
+    """
 
     def __init__(self, base: str) -> None:
         super().__init__(convert_charrefs=True)
         self.base = base
-        self.cards: list[tuple[str, str, str, str]] = []
+        self.anchors: list[
+            tuple[str, str, str, str]
+        ] = []  # href, título, texto, imagen
+        self.scripts: list[str] = []
+        self.title = ""
         self._href: str | None = None
         self._label = ""
         self._text: list[str] = []
-        self._thumb: str | None = None
+        self._thumb = ""
         self._alt = ""
+        self._in: str | None = None
+        self._script: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: v or "" for k, v in attrs}
         if tag == "a" and a.get("href"):
             self._href, self._label = a["href"], a.get("title", "")
-            self._text, self._thumb, self._alt = [], None, ""
+            self._text, self._thumb, self._alt = [], "", ""
         elif tag == "img" and self._href is not None:
             src = a.get("data-src") or a.get("data-original") or a.get("src", "")
             if src and not src.startswith("data:"):
@@ -110,19 +122,29 @@ class _Links(HTMLParser):
                     self.base, a.get("data-mediumthumb") or a["data-thumb"]
                 )
             self._alt = a.get("alt") or a.get("title") or ""
+        elif tag == "script" and "ld+json" in a.get("type", "").lower():
+            self._in, self._script = "script", []
+        elif tag == "title":
+            self._in = "title"
 
     def handle_data(self, data: str) -> None:
+        if self._in == "script":
+            self._script.append(data)
+        elif self._in == "title":
+            self.title += data
         if self._href is not None:
             self._text.append(data)
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._in == "script":
+            self.scripts.append("".join(self._script))
+            self._in = None
+        elif tag == "title":
+            self._in = None
         if tag != "a" or self._href is None:
             return
         text = _SPACES.sub(" ", " ".join(self._text)).strip()
-        if self._thumb:
-            self.cards.append(
-                (self._href, self._label or self._alt or text, text, self._thumb)
-            )
+        self.anchors.append((self._href, self._label or self._alt, text, self._thumb))
         self._href = None
 
 
@@ -140,6 +162,79 @@ def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").removeprefix("www.")
 
 
+_ONLY_CLOCK = re.compile(r"^\s*\d{1,2}:\d{2}(?::\d{2})?\s*$")
+_ISO = re.compile(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?$")
+_GATES = re.compile(
+    r"just a moment|attention required|captcha|verify|robot|access denied|"
+    r"age verification|verificaci",
+    re.IGNORECASE,
+)
+
+
+def page_title(html: str) -> str:
+    """El `<title>` de la página (vacío si no tiene): dice si es un muro anti-robots."""
+    parser = _Links("")
+    parser.feed(html)
+    return _SPACES.sub(" ", parser.title).strip()[:80]
+
+
+def page_stats(html: str, page_url: str) -> tuple[int, int]:
+    """Cuántos enlaces tiene la página y cuántos con imagen."""
+    parser = _Links(page_url)
+    parser.feed(html)
+    return len(parser.anchors), sum(1 for a in parser.anchors if a[3])
+
+
+def looks_gated(html: str) -> bool:
+    """El título de la página parece una comprobación anti-robots o de edad."""
+    return bool(_GATES.search(page_title(html)))
+
+
+def _iso_seconds(text: str) -> float | None:
+    found = _ISO.match(text.strip())
+    if not found or not any(found.groups()):
+        return None
+    hours, minutes, seconds = found.groups()
+    return int(hours or 0) * 3600 + int(minutes or 0) * 60 + float(seconds or 0)
+
+
+def _ld_videos(node: object) -> list[dict[str, object]]:
+    """Objetos `VideoObject` de un JSON-LD, estén donde estén."""
+    if isinstance(node, list):
+        return [v for item in node for v in _ld_videos(item)]
+    if not isinstance(node, dict):
+        return []
+    kind = node.get("@type")
+    kinds = kind if isinstance(kind, list) else [kind]
+    own = [node] if "VideoObject" in kinds else []
+    return own + [v for value in node.values() for v in _ld_videos(value)]
+
+
+def _ld_cards(scripts: list[str], page_url: str) -> list[tuple[str, str, str, str]]:
+    cards: list[tuple[str, str, str, str]] = []
+    for raw in scripts:
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        for video in _ld_videos(data):
+            name = str(video.get("name") or "").strip()
+            link = video.get("url") or video.get("contentUrl") or video.get("embedUrl")
+            thumb = video.get("thumbnailUrl")
+            if isinstance(thumb, list):
+                thumb = thumb[0] if thumb else ""
+            if not (
+                name and isinstance(link, str) and isinstance(thumb, str) and thumb
+            ):
+                continue
+            length = _iso_seconds(str(video.get("duration") or ""))
+            clock = f"{int(length) // 60}:{int(length) % 60:02d}" if length else ""
+            cards.append(
+                (urljoin(page_url, link), name, clock, urljoin(page_url, thumb))
+            )
+    return cards
+
+
 def extract(
     html: str, page_url: str, reason: str, limit: int = PER_PAGE
 ) -> list[Found]:
@@ -147,18 +242,32 @@ def extract(
     parser = _Links(page_url)
     parser.feed(html)
     here = _host(page_url)
-    cards: list[tuple[str, str, str, str]] = []
-    for href, label, text, thumb in parser.cards:
+    groups: dict[str, dict[str, object]] = {}
+    for href, label, text, thumb in parser.anchors:
         url = urljoin(page_url, href)
         parts = urlsplit(url)
         if (
             parts.scheme not in ("http", "https")
             or _host(url) != here
             or parts.path in ("", "/")
-            or not label.strip()
         ):
             continue
-        cards.append((url, label.strip(), text, thumb))
+        group = groups.setdefault(url, {"label": "", "texts": [], "thumb": ""})
+        if not group["label"] and label.strip() and not _ONLY_CLOCK.match(label):
+            group["label"] = label.strip()
+        group["thumb"] = group["thumb"] or thumb
+        cast_texts: list[str] = group["texts"]  # type: ignore[assignment]
+        cast_texts.append(text)
+    cards: list[tuple[str, str, str, str]] = []
+    for url, group in groups.items():
+        texts: list[str] = group["texts"]  # type: ignore[assignment]
+        title = str(group["label"]) or max(
+            (t for t in texts if t and not _ONLY_CLOCK.match(t)), key=len, default=""
+        )
+        if group["thumb"] and title.strip():
+            cards.append((url, title.strip(), " ".join(texts), str(group["thumb"])))
+    if not cards:
+        cards = [c for c in _ld_cards(parser.scripts, page_url) if _host(c[0]) == here]
     likely = [
         c
         for c in cards

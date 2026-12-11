@@ -266,3 +266,69 @@ def test_check_button_reports_and_can_disable_the_ones_that_failed(
     assert dialogs.reports[0].startswith("✔ Una")
     assert dialogs.disable_asked == []  # todo sirvió: no se pregunta
     assert keep.main is controller
+
+
+# Un sitio habitual: la imagen y el título son dos enlaces al mismo video.
+SPLIT = """
+<html><head><title>Resultados</title></head><body>
+<div class="thumb-block">
+  <div class="thumb"><a href="/video-ab12/escena_larga">
+    <img data-src="https://cdn.sitio.test/a.jpg"></a></div>
+  <div class="thumb-under"><p>
+    <a href="/video-ab12/escena_larga" title="Escena larga completa">
+    Escena larga</a></p><span class="duration">12:34</span>
+    <a href="/video-ab12/escena_larga">12:34</a></div>
+</div>
+</body></html>
+"""
+LD = """
+<html><head><title>Lista</title>
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [
+  {"@type": "VideoObject", "name": "Desde JSON", "url": "/watch/9981",
+   "thumbnailUrl": ["/img/9981.jpg"], "duration": "PT3M5S"},
+  {"@type": "VideoObject", "name": "Ajeno", "url": "https://otro.test/watch/1",
+   "thumbnailUrl": "https://otro.test/1.jpg"}
+]}
+</script></head><body><p>lista cargada con script</p></body></html>
+"""
+
+
+def test_title_and_image_in_separate_links_are_joined() -> None:
+    found = feeds.extract(SPLIT, BASE, "x")
+    assert [f.title for f in found] == ["Escena larga completa"]  # no «12:34»
+    assert found[0].thumbnail == "https://cdn.sitio.test/a.jpg"
+    assert found[0].duration_s == 12 * 60 + 34
+
+
+def test_json_ld_videos_are_used_when_the_html_has_no_cards() -> None:
+    found = feeds.extract(LD, BASE, "x")
+    assert [f.title for f in found] == ["Desde JSON"]  # el de otro sitio no
+    assert found[0].url == "https://sitio.test/watch/9981"
+    assert found[0].thumbnail == "https://sitio.test/img/9981.jpg"
+    assert found[0].duration_s == 185
+
+
+def test_page_diagnostics_name_gates_and_count_links() -> None:
+    wall = "<html><head><title>Just a moment...</title></head><body></body></html>"
+    assert feeds.looks_gated(wall) and not feeds.looks_gated(SPLIT)
+    assert feeds.page_title(SPLIT) == "Resultados"
+    assert feeds.page_stats(PAGE, BASE) == (8, 7)
+
+
+def test_empty_page_is_saved_for_review_and_says_where(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _, _ = parts
+    put_sources(client, [{"name": "Rara / X", "template": "https://rara.test/{q}"}])
+    page = (
+        "<html><head><title>Hola</title></head><body>" + "x " * 2000 + "</body></html>"
+    )
+    monkeypatch.setattr(RealBackend, "fetch_page", lambda self, url: page)
+    check = SourceCheckList.model_validate(client.post(f"{V1}/sources/check").json())
+    detail = check.items[0].detail or ""
+    assert check.items[0].status == "empty" and "«Hola»" in detail
+    saved = Path(detail.rsplit(" en ", 1)[1])
+    assert saved.is_file() and saved.name == "Rara_X.html"
+    assert "<title>Hola</title>" in saved.read_text(encoding="utf-8")

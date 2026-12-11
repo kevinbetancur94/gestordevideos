@@ -1,6 +1,7 @@
 """«Para ti»: resumen semanal y búsquedas por ánimo."""
 
 import random
+import re
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -104,14 +105,9 @@ class HomeEndpoints(ReactionEndpoints):
                 )
             found = feeds.extract(page, url, "")
             size = len(page.encode("utf-8", "replace"))
-            tiny = size < feeds.TINY_PAGE_BYTES
             hint = None
             if not found:
-                hint = (
-                    strings.UI_SRC_HINT_TINY.format(size=size)
-                    if tiny
-                    else strings.UI_SRC_HINT_EMPTY.format(size=size // 1024)
-                )
+                hint = self._why_empty(source, page, url, size)
             return SourceCheck(
                 name=source.name,
                 template=source.template,
@@ -123,6 +119,34 @@ class HomeEndpoints(ReactionEndpoints):
 
         with ThreadPoolExecutor(max_workers=6) as pool:
             return SourceCheckList(items=list(pool.map(run, active)))
+
+    def _why_empty(self, source: Source, page: str, url: str, size: int) -> str:
+        """Motivo probable de que no haya videos; guarda la página para revisarla."""
+        links, images = feeds.page_stats(page, url)
+        title = feeds.page_title(page)
+        if feeds.looks_gated(page):
+            why = strings.UI_SRC_HINT_GATE.format(title=title)
+        elif size < feeds.TINY_PAGE_BYTES:
+            why = strings.UI_SRC_HINT_TINY.format(size=size)
+        else:
+            why = strings.UI_SRC_HINT_EMPTY.format(
+                size=size // 1024, links=links, images=images, title=title
+            )
+        saved = self._save_page(source, page)
+        return (
+            f"{why}. {strings.UI_SRC_HINT_SAVED.format(path=saved)}" if saved else why
+        )
+
+    def _save_page(self, source: Source, page: str) -> str | None:
+        """Guarda en la carpeta de datos lo que devolvió el sitio."""
+        slug = re.sub(r"[^\w.-]+", "_", source.name.strip())[:40] or "fuente"
+        path = self.paths.base / feeds.DIAGNOSTIC_DIR / f"{slug}.html"
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(page[: feeds.MAX_SAVED_CHARS], encoding="utf-8")
+        except OSError:
+            return None
+        return str(path)
 
     def fetch_page(self, url: str) -> str:
         """HTML de una página de resultados (punto de sustitución en pruebas)."""

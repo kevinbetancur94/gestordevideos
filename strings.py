@@ -801,9 +801,13 @@ UI_SRC_DISABLE_ASK = (
 )
 UI_SRC_DISABLED = "Fuentes desactivadas ({count})."
 UI_SRC_HINT_EMPTY = (
-    "la página abrió ({size} KB) pero no se reconoció ningún video: puede pedir "
-    "verificar la edad, tener captcha o cargar con JavaScript"
+    "la página abrió ({size} KB, «{title}»: {links} enlaces, {images} con imagen) "
+    "pero no se reconoció ningún video; puede cargarlos con JavaScript"
 )
+UI_SRC_HINT_GATE = (
+    "el sitio muestra una comprobación anti-robots o de edad («{title}»), no resultados"
+)
+UI_SRC_HINT_SAVED = "página guardada para revisarla en {path}"
 UI_SRC_HINT_TINY = (
     "la página llegó casi vacía ({size} bytes): el sitio bloquea o exige JavaScript"
 )

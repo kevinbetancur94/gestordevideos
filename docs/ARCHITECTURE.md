@@ -1323,3 +1323,10 @@ Contrato nuevo: `POST /v1/sources/check` → `SourceCheckList` (`SourceCheck`: `
 - **Límite:** no ejecuta JavaScript ni resuelve captchas, igual que la búsqueda; una fuente
   que «no sirve» aquí tampoco serviría en los ánimos. Una página con la verificación de
   edad dentro del propio HTML puede dar `empty` aunque el sitio funcione en un navegador.
+
+**Ajuste tras el primer informe real (11/12/2026):** el lector de páginas (`feeds.extract`)
+ahora une por dirección los enlaces de un mismo video (imagen en uno, título en otro, como
+en muchos sitios) y, si no hay tarjetas, lee los `VideoObject` del JSON-LD. Una fuente
+`empty` ahora dice el título de la página, cuántos enlaces tiene y cuántos con imagen, avisa
+si parece un muro anti-robots, y guarda la página en `fuentes-diagnostico/<nombre>.html`
+dentro de la carpeta de datos para poder revisarla. Sin cambios de contrato.
