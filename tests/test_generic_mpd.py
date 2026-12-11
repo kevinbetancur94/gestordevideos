@@ -262,12 +262,18 @@ def test_drm_is_rejected_before_planning() -> None:
         ("<MPD><Period></MPD>", "ilegible"),
         ("<html/>", "no es MPD"),
         (mpd(""), "Period"),
-        ("<MPD>" + "x" * 2_100_000 + "</MPD>", "grande"),
     ],
 )
 def test_unusable_manifests_raise_mpd_error(xml: str, message: str) -> None:
     with pytest.raises(MpdError, match=message):
         plan_mpd(xml, URL)
+
+
+def test_an_oversized_mpd_is_rejected() -> None:
+    # Se arma aquí y no como parámetro: pytest pone el id del caso en una variable de
+    # entorno, y en Windows no puede pasar de 32767 caracteres (falló ahí con 2 MB).
+    with pytest.raises(MpdError, match="grande"):
+        plan_mpd("<MPD>" + "x" * 2_100_000 + "</MPD>", URL)
 
 
 def test_a_template_without_timeline_or_known_duration_is_an_error() -> None:
