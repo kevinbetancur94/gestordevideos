@@ -807,6 +807,7 @@ UI_SRC_HINT_EMPTY = (
 UI_SRC_HINT_GATE = (
     "el sitio muestra una comprobación anti-robots o de edad («{title}»), no resultados"
 )
+UI_SRC_VIA_YTDLP = "funciona con yt-dlp (el HTML solo no se entendía)"
 UI_SRC_HINT_SAVED = "página guardada para revisarla en {path}"
 UI_SRC_HINT_TINY = (
     "la página llegó casi vacía ({size} bytes): el sitio bloquea o exige JavaScript"

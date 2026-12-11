@@ -33,7 +33,7 @@ from core.generic.http import Fetcher
 from core.queue.urls import Resolver
 from core.queue.worker import Worker
 from core.storage.paths import Paths
-from core.suggest import moods
+from core.suggest import listing, moods
 from core.suggest import sources as feeds
 from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
@@ -95,6 +95,16 @@ class HomeEndpoints(ReactionEndpoints):
             try:
                 page = self.fetch_page(url)
             except Exception as error:  # el motivo se le muestra a la persona
+                rescued = self._listed(url, "") if listing.walled(error) else None
+                if rescued:
+                    return SourceCheck(
+                        name=source.name,
+                        template=source.template,
+                        status="ok",
+                        count=len(rescued),
+                        seconds=round(time.monotonic() - started, 1),
+                        detail=strings.UI_SRC_VIA_YTDLP,
+                    )
                 why = str(getattr(error, "detail", None) or error)[:140]
                 return SourceCheck(
                     name=source.name,
@@ -106,6 +116,10 @@ class HomeEndpoints(ReactionEndpoints):
             found = feeds.extract(page, url, "")
             size = len(page.encode("utf-8", "replace"))
             hint = None
+            if not found:
+                found = self._listed(url, "") or []
+                if found:
+                    hint = strings.UI_SRC_VIA_YTDLP
             if not found:
                 hint = self._why_empty(source, page, url, size)
             return SourceCheck(
@@ -147,6 +161,19 @@ class HomeEndpoints(ReactionEndpoints):
         except OSError:
             return None
         return str(path)
+
+    def list_page(self, url: str, reason: str) -> list[Found]:
+        """Videos de una página según yt-dlp (punto de sustitución en pruebas)."""
+        return listing.list_page(
+            url, reason, feeds.PER_PAGE, proxy=self.worker.settings.proxy
+        )
+
+    def _listed(self, url: str, reason: str) -> list[Found] | None:
+        """Respaldo con yt-dlp; `None` si tampoco pudo (cuenta como lectura fallida)."""
+        try:
+            return self.list_page(url, reason)
+        except Exception:
+            return None
 
     def fetch_page(self, url: str) -> str:
         """HTML de una página de resultados (punto de sustitución en pruebas)."""
@@ -190,11 +217,12 @@ class HomeEndpoints(ReactionEndpoints):
         def run(job: tuple[Source, str]) -> list[Found] | None:
             source, word = job
             url = feeds.search_url(source.template, word)
+            why = f"{reason} · {source.name}"
             try:
                 page = self.fetch_page(url)
-            except Exception:  # un sitio caído no debe tumbar la búsqueda
-                return None
-            return feeds.extract(page, url, f"{reason} · {source.name}")
+            except Exception as error:  # un sitio caído no debe tumbar la búsqueda
+                return self._listed(url, why) if listing.walled(error) else None
+            return feeds.extract(page, url, why) or self._listed(url, why) or []
 
         results: list[list[Found] | None] = []
         if jobs:

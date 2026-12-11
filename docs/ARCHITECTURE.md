@@ -1330,3 +1330,11 @@ en muchos sitios) y, si no hay tarjetas, lee los `VideoObject` del JSON-LD. Una 
 `empty` ahora dice el título de la página, cuántos enlaces tiene y cuántos con imagen, avisa
 si parece un muro anti-robots, y guarda la página en `fuentes-diagnostico/<nombre>.html`
 dentro de la carpeta de datos para poder revisarla. Sin cambios de contrato.
+
+**Respaldo con yt-dlp (11/12/2026):** `core/suggest/listing.py`. Si el lector de HTML no
+reconoce videos en la página de una fuente —o el sitio la rechaza con 403, 429 o 503—, se
+le pide a `yt-dlp --flat-playlist --dump-single-json --playlist-end 6` esa misma dirección.
+Solo valen resultados que yt-dlp entregue como lista (`entries`). Se usa en la búsqueda por
+ánimo y en «Probar fuentes» (que entonces dice «funciona con yt-dlp»). Tope de 45 s por
+página; no se usa con errores de conexión o DNS. No se sabe de antemano qué sitios
+admiten páginas de búsqueda: depende de los extractores de yt-dlp. Sin cambios de contrato.

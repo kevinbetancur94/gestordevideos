@@ -1,5 +1,6 @@
 """Fuentes de búsqueda: extracción de videos de una página, almacén y ánimos."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -13,10 +14,23 @@ from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
 from api.real import RealBackend
 from core.api_schema import Source, SourceCheckList, SourceList, SuggestionList
+from core.suggest import listing
 from core.suggest import sources as feeds
+from core.suggest.related import Found
 from ui import home
 from ui.home_controller import HomeController
 from ui.suggestions_controller import SuggestionsController
+
+
+@pytest.fixture(autouse=True)
+def _no_real_ytdlp(monkeypatch: pytest.MonkeyPatch) -> None:
+    """El respaldo con yt-dlp no sale a la red en las pruebas."""
+
+    def none(self: RealBackend, url: str, reason: str) -> list[Found]:
+        raise RuntimeError("sin yt-dlp en las pruebas")
+
+    monkeypatch.setattr(RealBackend, "list_page", none)
+
 
 PAGE = """
 <html><body>
@@ -332,3 +346,72 @@ def test_empty_page_is_saved_for_review_and_says_where(
     saved = Path(detail.rsplit(" en ", 1)[1])
     assert saved.is_file() and saved.name == "Rara_X.html"
     assert "<title>Hola</title>" in saved.read_text(encoding="utf-8")
+
+
+LISTING = json.dumps(
+    {
+        "_type": "playlist",
+        "entries": [
+            {
+                "title": "Uno",
+                "url": "https://sitio.test/v/1",
+                "thumbnail": "https://sitio.test/1.jpg",
+                "duration": 61,
+            },
+            {"title": "Repetido", "url": "https://sitio.test/v/1"},
+            {"title": "Sin enlace"},
+            {"title": "Dos", "webpage_url": "https://sitio.test/v/2"},
+        ],
+    }
+)
+
+
+def test_listing_parses_what_ytdlp_returns() -> None:
+    found = listing.parse_listing(LISTING, "https://www.sitio.test/s?q=x", "r", 5)
+    assert [f.title for f in found] == ["Uno", "Dos"]
+    assert found[0].duration_s == 61 and found[0].site == "sitio.test"
+    assert listing.parse_listing("no es json", "https://a.test/", "r", 5) == []
+    assert listing.parse_listing('{"id": "solo"}', "https://a.test/", "r", 5) == []
+    assert listing.walled(OSError("HTTP Error 403: Forbidden"))
+    assert not listing.walled(OSError("ConnectError"))
+
+
+def test_mood_and_check_fall_back_to_ytdlp_when_html_is_not_enough(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, search, _ = parts
+    search.results = []
+    put_sources(
+        client,
+        [
+            {"name": "Vacia", "template": "https://vacia.test/{q}"},
+            {"name": "Muro", "template": "https://muro.test/{q}"},
+        ],
+    )
+
+    def fetch(self: RealBackend, url: str) -> str:
+        if "muro.test" in url:
+            raise OSError("HTTP 403")
+        return "<html><body>cargado con script</body></html>"
+
+    def listed(self: RealBackend, url: str, reason: str) -> list[Found]:
+        host = "vacia" if "vacia.test" in url else "muro"
+        return [
+            Found(f"De {host}", f"https://{host}.test/v/1", host, None, None, reason)
+        ]
+
+    monkeypatch.setattr(RealBackend, "fetch_page", fetch)
+    monkeypatch.setattr(RealBackend, "list_page", listed)
+    checks = {
+        c.name: c
+        for c in SourceCheckList.model_validate(
+            client.post(f"{V1}/sources/check").json()
+        ).items
+    }
+    assert all(c.status == "ok" and c.count == 1 for c in checks.values())
+    assert "yt-dlp" in (checks["Muro"].detail or "")
+    client.put(f"{V1}/tastes", json={"tags": ["accion"], "adult": False})
+    answer = SuggestionList.model_validate(client.get(f"{V1}/moods/soft").json())
+    assert {i.title for i in answer.items} >= {"De vacia", "De muro"}
+    assert answer.related_error is None
