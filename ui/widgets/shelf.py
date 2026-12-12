@@ -6,6 +6,7 @@ from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QHBoxLayout,
     QLabel,
     QListView,
     QMenu,
@@ -13,8 +14,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import strings
 from ui.fonts import text
 from ui.metrics import Metrics
+from ui.widgets.buttons import pill
 from ui.widgets.library_delegate import (
     BADGE,
     CARD,
@@ -79,6 +82,23 @@ class Shelf(QWidget):
         layout.setSpacing(Metrics.XS)
         layout.addWidget(self.heading)
         layout.addWidget(self.list)
+        self.picked = QLabel()
+        self.picked.setProperty("role", "secondary")
+        self.buttons = QWidget()
+        self.buttons_row = QHBoxLayout(self.buttons)
+        self.buttons_row.setContentsMargins(0, 0, 0, 0)
+        self.bar = QWidget()
+        bar = QVBoxLayout(self.bar)
+        bar.setContentsMargins(0, 0, 0, 0)
+        bar.setSpacing(Metrics.XS)
+        bar.addWidget(self.picked)
+        bar.addWidget(self.buttons)
+        self.bar.setVisible(False)  # solo con una tarjeta elegida y acciones definidas
+        layout.addWidget(self.bar)
+        self.has_actions = False
+        self.list.selectionModel().currentChanged.connect(self._sync_bar)
+        self.model.modelReset.connect(self._sync_bar)
+        self.model.rowsRemoved.connect(self._sync_bar)
         self.setVisible(False)
 
     def set_cards(self, cards: list[Card]) -> None:
@@ -115,6 +135,39 @@ class Shelf(QWidget):
     def set_menu(self, entries: list[tuple[str, str]]) -> None:
         """Acciones del clic derecho: pares (identificador, texto)."""
         self.entries = entries
+
+    def set_actions(self, actions: list[tuple[str, str]]) -> None:
+        """Botones bajo la tarjeta elegida: pares (id, texto); el 1.º destaca."""
+        while self.buttons_row.count():
+            item = self.buttons_row.takeAt(0)
+            widget = item.widget() if item else None
+            if widget is not None:
+                widget.deleteLater()
+        for position, (action, label) in enumerate(actions):
+            button = pill(label, primary=position == 0)
+            button.clicked.connect(lambda _=False, a=action: self._act(a))
+            self.buttons_row.addWidget(button)
+        self.buttons_row.addStretch(1)
+        self.has_actions = bool(actions)
+        self._sync_bar()
+
+    def selected_id(self) -> str | None:
+        index = self.list.currentIndex()
+        return str(index.data(ID)) if index.isValid() and index.data(ID) else None
+
+    def _act(self, action: str) -> None:
+        id = self.selected_id()
+        if id:
+            self.chosen.emit(action, id)
+
+    def _sync_bar(self, *_: object) -> None:
+        index = self.list.currentIndex()
+        shown = self.has_actions and index.isValid()
+        if shown:
+            title = str(index.data(Qt.ItemDataRole.DisplayRole) or "")
+            clipped = title if len(title) <= 70 else title[:69] + "…"
+            self.picked.setText(strings.UI_ACT_SELECTED.format(title=clipped))
+        self.bar.setVisible(shown)
 
     def menu_for(self, id: str) -> QMenu:
         menu = QMenu(self.list)

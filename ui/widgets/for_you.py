@@ -44,6 +44,7 @@ class ForYouPanel(QWidget):
     mood = Signal(str)
     surprise = Signal()
     reveal = Signal()
+    hide_again = Signal()
     sources = Signal()
     check_sources = Signal()
 
@@ -51,6 +52,7 @@ class ForYouPanel(QWidget):
         super().__init__(parent)
         self.spicy = False
         self._count = 0
+        self._shown = False
         self.greeting = QLabel(home.greeting(datetime.now().hour))
         self.greeting.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.moods: dict[str, QPushButton] = {}
@@ -94,6 +96,10 @@ class ForYouPanel(QWidget):
         teaser.setContentsMargins(0, 0, 0, 0)
         teaser.addWidget(self.teaser)
         teaser.addWidget(self.reveal_button)
+        self.hide_button = pill(strings.UI_HOME_HIDE)
+        self.hide_button.clicked.connect(self.hide_again)
+        self.hide_button.setVisible(False)
+        teaser.addWidget(self.hide_button)
         teaser.addStretch(1)
         self.teaser_row.setVisible(False)
 
@@ -114,10 +120,16 @@ class ForYouPanel(QWidget):
         self.week.setText(line or "")
         self.week_row.setVisible(bool(line))
 
-    def set_teaser(self, count: int) -> None:
-        self._count = count
-        text = strings.UI_SPICY_TEASER if self.spicy else strings.UI_HOME_TEASER
+    def set_teaser(self, count: int, shown: bool = False) -> None:
+        """Con sorpresas veladas pide «Descubrir»; ya a la vista, ofrece taparlas."""
+        self._count, self._shown = count, shown
+        if shown:
+            text = strings.UI_SPICY_SHOWN if self.spicy else strings.UI_HOME_SHOWN
+        else:
+            text = strings.UI_SPICY_TEASER if self.spicy else strings.UI_HOME_TEASER
         self.teaser.setText(text.format(count=count))
+        self.reveal_button.setVisible(not shown)
+        self.hide_button.setVisible(shown)
         self.teaser_row.setVisible(count > 0)
 
     def set_spicy(self, spicy: bool) -> None:
@@ -126,8 +138,11 @@ class ForYouPanel(QWidget):
         self.reveal_button.setText(
             strings.UI_SPICY_REVEAL if spicy else strings.UI_HOME_REVEAL
         )
+        self.hide_button.setText(
+            strings.UI_SPICY_HIDE if spicy else strings.UI_HOME_HIDE
+        )
         self.refresh_greeting()
-        self.set_teaser(self._count)
+        self.set_teaser(self._count, self._shown)
 
     def set_busy(self, busy: bool) -> None:
         for button in (*self.moods.values(), self.more, self.surprise_button):

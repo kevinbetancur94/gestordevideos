@@ -170,7 +170,18 @@ def test_home_flow_mood_veiled_recommendations_and_surprise(
     window.suggestions.home.reveal_button.click()
     assert window.suggestions.related.model.rowCount() == 1
     assert window.suggestions.recommended.model.rowCount() == 1
-    assert not window.suggestions.home.teaser_row.isVisibleTo(window.suggestions)
+    home = window.suggestions.home
+    assert home.teaser_row.isVisibleTo(window.suggestions)  # sigue: ahora para taparlas
+    assert home.hide_button.isVisibleTo(window.suggestions)
+    assert not home.reveal_button.isVisibleTo(window.suggestions)
+    assert "1" in home.teaser.text()
+    home.hide_button.click()  # volver a ocultar
+    assert window.suggestions.recommended.model.rowCount() == 0
+    assert not window.suggestions.recommended.isVisibleTo(window.suggestions)
+    assert home.reveal_button.isVisibleTo(window.suggestions)
+    assert not home.hide_button.isVisibleTo(window.suggestions)
+    home.reveal_button.click()
+    assert window.suggestions.recommended.model.rowCount() == 1
     # sorpréndeme: sin archivos avisa; con archivos abre uno distinto cada vez
     from core.api_schema import DownloadList
 

@@ -40,6 +40,7 @@ class SuggestionsController:
         view.react.connect(self.react)
         view.copy_link.connect(self.copy_link)
         view.home.reveal.connect(self.reveal)
+        view.home.hide_again.connect(self.hide_again)
         view.recommend.connect(self.recommend)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
@@ -105,11 +106,17 @@ class SuggestionsController:
         sent = [i for i in answer.items if i.kind is SuggestionKind.RECOMMENDED]
         veiled = bool(sent) and not self.revealed
         shown = [i for i in answer.items if not (veiled and i in sent)]
-        self.view.home.set_teaser(len(sent) if veiled else 0)
+        self.view.home.set_teaser(len(sent), shown=bool(sent) and self.revealed)
         self.view.show_list(shown, status)
 
     def reveal(self) -> None:
         self.revealed = True
+        if self._last is not None:
+            self.show(self._last, status_line(self._last))
+
+    def hide_again(self) -> None:
+        """Vuelve a velar las recomendaciones del PC principal."""
+        self.revealed = False
         if self._last is not None:
             self.show(self._last, status_line(self._last))
 

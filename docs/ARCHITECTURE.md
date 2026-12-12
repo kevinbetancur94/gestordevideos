@@ -1338,3 +1338,15 @@ Solo valen resultados que yt-dlp entregue como lista (`entries`). Se usa en la b
 ánimo y en «Probar fuentes» (que entonces dice «funciona con yt-dlp»). Tope de 45 s por
 página; no se usa con errores de conexión o DNS. No se sabe de antemano qué sitios
 admiten páginas de búsqueda: depende de los extractores de yt-dlp. Sin cambios de contrato.
+
+### Ocultar de nuevo y botones bajo la tarjeta (11/12/2026)
+
+Solo interfaz, sin cambios de contrato.
+
+- **Volver a ocultar:** con las sorpresas del PC principal a la vista, la franja de «Para ti»
+  sigue visible con «Volver a ocultar» (o «Tápalas otra vez» en tono provocativo) en vez de
+  «Descubrir». `SuggestionsController.hide_again()` pone `revealed=False` y vuelve a pintar.
+- **Botones bajo la tarjeta:** `Shelf.set_actions()` muestra, al elegir una tarjeta, su título
+  y una fila de botones: Descargar (destacado), Ver en línea, Copiar enlace, 🔥 Me encendió y
+  ❄️ No me prendió. Usan la misma señal `chosen` que el clic derecho, que sigue existiendo, y
+  el doble clic sigue descargando. «Tu biblioteca reciente» no los muestra.

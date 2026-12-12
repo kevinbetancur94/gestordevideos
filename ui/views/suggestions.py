@@ -110,6 +110,15 @@ class SuggestionsView(QWidget):
                     ("cold", strings.UI_MENU_COLD),
                 ]
             )
+            shelf.set_actions(
+                [
+                    ("download", strings.UI_ACT_DOWNLOAD),
+                    ("open", strings.UI_ACT_WATCH),
+                    ("copy", strings.UI_ACT_COPY),
+                    ("hot", strings.UI_MENU_HOT),
+                    ("cold", strings.UI_MENU_COLD),
+                ]
+            )
             shelf.chosen.connect(self._chosen)
         self.recent.activated.connect(self.play)
         column = QWidget()

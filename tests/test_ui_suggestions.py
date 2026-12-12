@@ -1,7 +1,7 @@
 """Vista Sugerencias: lista, botón por fila y conexión con la API falsa."""
 
 import pytest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 from pytestqt.qtbot import QtBot
 from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
@@ -122,3 +122,35 @@ def test_context_menu_opens_and_copies_the_link(app_: App, qtbot: QtBot) -> None
     assert any(
         t.label.text() == strings.UI_TOAST_LINK_COPIED for t in window.toasts.shown
     )
+
+
+def test_selecting_a_card_shows_buttons_below_it(app_: App, qtbot: QtBot) -> None:  # noqa: F811
+    window, controller, _ = app_
+    link = SuggestionsController(window.suggestions, controller)
+    window.sidebar.select(nav.SUGGESTIONS)
+    qtbot.waitUntil(
+        lambda: window.suggestions.related.model.rowCount() == 2, timeout=5000
+    )
+    shelf = window.suggestions.related
+    assert not shelf.bar.isVisibleTo(shelf)  # sin tarjeta elegida no hay botones
+    first = shelf.ids()[0]
+    shelf.list.setCurrentIndex(shelf.model.index(0, 0))
+    assert shelf.bar.isVisibleTo(shelf) and shelf.selected_id() == first
+    assert link.items[first].title in shelf.picked.text()
+    buttons = shelf.buttons.findChildren(QPushButton)
+    assert [b.text() for b in buttons] == [
+        strings.UI_ACT_DOWNLOAD,
+        strings.UI_ACT_WATCH,
+        strings.UI_ACT_COPY,
+        strings.UI_MENU_HOT,
+        strings.UI_MENU_COLD,
+    ]
+    url = link.items[first].url
+    buttons[1].click()  # «Ver en línea»
+    buttons[2].click()  # «Copiar enlace»
+    answers = controller.dialogs
+    assert answers.links_opened == [url]  # type: ignore[attr-defined]
+    assert answers.copied == [url]  # type: ignore[attr-defined]
+    buttons[4].click()  # «No me prendió»: sale la tarjeta
+    qtbot.waitUntil(lambda: first not in shelf.ids(), timeout=5000)
+    assert shelf.selected_id() != first
