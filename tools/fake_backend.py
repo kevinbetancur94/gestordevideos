@@ -294,6 +294,10 @@ class FakeBackend(Simulation, FakeConfig):
         self._recommended = [*self._recommended, item][-10:]
         return RecommendationList(items=self._recommended, limit=10)
 
+    def dismiss_recommendation(self, id: str) -> RecommendationList:
+        self._recommended = [r for r in self._recommended if r.id != id]
+        return RecommendationList(items=self._recommended, limit=10)
+
     def history(
         self,
         text: str,

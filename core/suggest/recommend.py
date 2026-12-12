@@ -45,6 +45,12 @@ class RecommendStore:
         self._write(items)
         return items
 
+    def remove(self, id: str) -> list[Recommendation]:
+        """Retira una recomendación por su id (solo la escribe el PC principal)."""
+        items = [r for r in self.read() if r.id != id]
+        self._write(items)
+        return items
+
     def _write(self, items: list[Recommendation]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         body = {"v": 1, "items": [r.model_dump(mode="json") for r in items]}

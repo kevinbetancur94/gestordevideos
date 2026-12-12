@@ -38,6 +38,7 @@ class SuggestionsController:
         view.download.connect(self.download)
         view.open_link.connect(self.open_link)
         view.react.connect(self.react)
+        view.remove_reco.connect(self.remove_reco)
         view.copy_link.connect(self.copy_link)
         view.home.reveal.connect(self.reveal)
         view.home.hide_again.connect(self.hide_again)
@@ -136,6 +137,24 @@ class SuggestionsController:
                 self.view.remove(id)
 
         self.main.client.set_reaction(request, done, self.main._failed)
+
+    def remove_reco(self, id: str) -> None:
+        """Elimina una recomendación recibida (el id de la tarjeta lleva un prefijo)."""
+        if id not in self.items:
+            return
+        real = id.removeprefix("recommended:")
+
+        def done(_: RecommendationList) -> None:
+            self.items.pop(id, None)
+            self.view.remove(id)
+            self.main.window.toasts.show(strings.UI_RECO_REMOVED)
+            if self._last is not None:  # que «Volver a ocultar» no la traiga de vuelta
+                kept = [i for i in self._last.items if i.id != id]
+                self._last = self._last.model_copy(update={"items": kept})
+                sent = [i for i in kept if i.kind is SuggestionKind.RECOMMENDED]
+                self.view.home.set_teaser(len(sent), shown=bool(sent) and self.revealed)
+
+        self.main.client.dismiss_recommendation(real, done, self.main._failed)
 
     def open_link(self, id: str) -> None:
         item = self.items.get(id)

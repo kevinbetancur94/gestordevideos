@@ -1350,3 +1350,18 @@ Solo interfaz, sin cambios de contrato.
   y una fila de botones: Descargar (destacado), Ver en línea, Copiar enlace, 🔥 Me encendió y
   ❄️ No me prendió. Usan la misma señal `chosen` que el clic derecho, que sigue existiendo, y
   el doble clic sigue descargando. «Tu biblioteca reciente» no los muestra.
+
+### Eliminar una recomendación (12/12/2026)
+
+Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 si ya no está,
+409 sin carpeta sincronizada).
+
+- **En un PC que recibe:** no puede escribir en `recomendaciones.json` (un solo escritor),
+  así que el enlace se anota en `descartadas.json` (local, `core/suggest/dismissed.py`) y
+  `_recommended_for_me` ya no lo muestra. No cuenta como «no me prendió»: no toca
+  `reacciones.json` ni los gustos. Los demás PCs la siguen viendo.
+- **En el principal:** la retira del archivo compartido (`RecommendStore.remove`), así que
+  desaparece para todos. Hoy el principal no tiene una lista de lo que envió; el endpoint
+  ya funciona, falta una vista para usarlo.
+- **Interfaz:** botón «Eliminar recomendación» (y entrada del clic derecho) solo en el
+  estante de recomendaciones; quita la tarjeta, actualiza la franja de sorpresas y avisa.

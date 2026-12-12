@@ -216,6 +216,10 @@ def _routes(backend: Backend) -> APIRouter:
     def recommend(request: Recommend) -> RecommendationList:
         return backend.recommend(request)
 
+    @api.delete("/recommendations/{id}")
+    def dismiss_recommendation(id: str) -> RecommendationList:
+        return backend.dismiss_recommendation(id)
+
     @api.delete("/history")
     def clear_history(state: JobState | None = None) -> ClearResult:
         return backend.clear_history(state)

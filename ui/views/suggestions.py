@@ -42,6 +42,7 @@ class SuggestionsView(QWidget):
     react = Signal(str, str)  # id de la sugerencia y «hot» o «cold»
     open_link = Signal(str)  # id de la sugerencia a visitar en el navegador
     copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
+    remove_reco = Signal(str)  # id de la recomendación que se elimina
     recommend = Signal(str, str, str)  # enlace, nota y PC destino (vacío = todos)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -120,6 +121,9 @@ class SuggestionsView(QWidget):
                 ]
             )
             shelf.chosen.connect(self._chosen)
+        extra = ("remove", strings.UI_ACT_REMOVE)  # solo para lo que mandó el principal
+        self.recommended.set_menu([*self.recommended.entries, extra])
+        self.recommended.set_actions([*self.recommended.action_list, extra])
         self.recent.activated.connect(self.play)
         column = QWidget()
         column.setObjectName("shelvesBody")
@@ -171,6 +175,9 @@ class SuggestionsView(QWidget):
     def _chosen(self, action: str, id: str) -> None:
         if action in ("hot", "cold"):
             self.react.emit(id, action)
+            return
+        if action == "remove":
+            self.remove_reco.emit(id)
             return
         {"download": self.download, "open": self.open_link, "copy": self.copy_link}[
             action

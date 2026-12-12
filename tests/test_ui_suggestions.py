@@ -154,3 +154,35 @@ def test_selecting_a_card_shows_buttons_below_it(app_: App, qtbot: QtBot) -> Non
     buttons[4].click()  # «No me prendió»: sale la tarjeta
     qtbot.waitUntil(lambda: first not in shelf.ids(), timeout=5000)
     assert shelf.selected_id() != first
+
+
+def test_recommended_shelf_has_a_remove_button_that_drops_the_card(
+    app_: App,  # noqa: F811
+    qtbot: QtBot,
+) -> None:
+    from core.api_schema import SuggestionKind, SuggestionList
+
+    window, controller, _ = app_
+    link = SuggestionsController(window.suggestions, controller)
+    window.sidebar.select(nav.SUGGESTIONS)
+    qtbot.waitUntil(
+        lambda: window.suggestions.related.model.rowCount() == 2, timeout=5000
+    )
+    sample = next(iter(link.items.values()))
+    sent = sample.model_copy(
+        update={"id": "recommended:r0", "kind": SuggestionKind.RECOMMENDED}
+    )
+    link.revealed = True
+    link.show(SuggestionList(items=[sample, sent], refreshed_at=None), "x")
+    shelf = window.suggestions.recommended
+    assert shelf.ids() == ["recommended:r0"]
+    shelf.list.setCurrentIndex(shelf.model.index(0, 0))
+    buttons = shelf.buttons.findChildren(QPushButton)
+    assert buttons[-1].text() == strings.UI_ACT_REMOVE
+    assert strings.UI_ACT_REMOVE not in [
+        b.text() for b in window.suggestions.related.buttons.findChildren(QPushButton)
+    ]  # solo en lo que mandó el principal
+    buttons[-1].click()
+    qtbot.waitUntil(lambda: shelf.ids() == [], timeout=5000)
+    assert not window.suggestions.home.teaser_row.isVisibleTo(window.suggestions)
+    assert any(t.label.text() == strings.UI_RECO_REMOVED for t in window.toasts.shown)

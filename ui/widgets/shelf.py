@@ -96,6 +96,7 @@ class Shelf(QWidget):
         self.bar.setVisible(False)  # solo con una tarjeta elegida y acciones definidas
         layout.addWidget(self.bar)
         self.has_actions = False
+        self.action_list: list[tuple[str, str]] = []
         self.list.selectionModel().currentChanged.connect(self._sync_bar)
         self.model.modelReset.connect(self._sync_bar)
         self.model.rowsRemoved.connect(self._sync_bar)
@@ -148,6 +149,7 @@ class Shelf(QWidget):
             button.clicked.connect(lambda _=False, a=action: self._act(a))
             self.buttons_row.addWidget(button)
         self.buttons_row.addStretch(1)
+        self.action_list = list(actions)
         self.has_actions = bool(actions)
         self._sync_bar()
 

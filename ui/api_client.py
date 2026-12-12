@@ -351,6 +351,14 @@ class ApiClient(Transport):
             body=request.model_dump(mode="json"),
         )
 
+    def dismiss_recommendation(
+        self, id: str, on_ok: OnOk, on_error: OnError | None = None
+    ) -> None:
+        """`RecommendationList`: elimina una recomendación (id sin el prefijo)."""
+        self._send(
+            "DELETE", f"/recommendations/{id}", _RECOMMENDATIONS, on_ok, on_error
+        )
+
     def tags(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
         """`TagMap`: etiquetas de todas las descargas."""
         self._send("GET", "/tags", _TAG_MAP, on_ok, on_error)

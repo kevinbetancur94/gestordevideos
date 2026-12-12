@@ -159,3 +159,46 @@ def test_teaser_uses_the_note_or_a_stable_phrase_by_title() -> None:
     one = teaser("Noche de lencería y pasión")
     assert one == teaser("Noche de lencería y pasión")  # siempre la misma
     assert one.startswith(PREFIX) and teaser("Algo sin pistas").startswith(PREFIX)
+
+
+def test_dismissing_a_recommendation_hides_it_only_on_this_pc(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    client = parts[0]
+    sync = tmp_path / "sync"
+    sync.mkdir()
+    put(client, sync_dir=str(sync), sync_main=True, device_name="Principal")
+    keep = recommend(client, "https://a.test/queda").items[-1]
+    gone = recommend(client, "https://a.test/se-va").items[-1]
+    finish_one(client)
+    put(client, sync_main=False, device_name="Portatil")
+    assert client.delete(f"{V1}/recommendations/no-existe").status_code == 404
+    left = client.delete(f"{V1}/recommendations/{gone.id}")
+    assert left.status_code == 200
+    # el archivo compartido no se toca: otros PCs y el principal lo siguen viendo
+    assert len(RecommendationList.model_validate(left.json()).items) == 2
+    items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
+    sent = [i.url for i in items if i.kind is SuggestionKind.RECOMMENDED]
+    assert sent == ["https://a.test/queda"] and keep.id
+    # no cuenta como «no me prendió»: los gustos no cambian
+    assert client.get(f"{V1}/reactions").json()["items"] == []
+
+
+def test_the_main_pc_retracts_a_recommendation_for_everyone(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    client = parts[0]
+    sync = tmp_path / "sync"
+    sync.mkdir()
+    put(client, sync_dir=str(sync), sync_main=True, device_name="Principal")
+    first = recommend(client, "https://a.test/uno").items[-1]
+    recommend(client, "https://a.test/dos")
+    result = client.delete(f"{V1}/recommendations/{first.id}")
+    assert [r.url for r in RecommendationList.model_validate(result.json()).items] == [
+        "https://a.test/dos"
+    ]
+    assert [r.url for r in RecommendStore(sync).read()] == ["https://a.test/dos"]
+    put(client, sync_dir="")
+    assert client.delete(f"{V1}/recommendations/x").status_code == 409
