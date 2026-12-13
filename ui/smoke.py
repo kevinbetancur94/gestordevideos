@@ -40,6 +40,19 @@ def geometry_problems(root: QWidget) -> list[str]:
     return problems
 
 
+def _fill_suggestions(window: Shell) -> None:
+    """Deja visibles las franjas opcionales de «Para ti» con textos largos."""
+    view = window.suggestions
+    view.home.set_spicy(True)
+    view.home.set_teaser(3, shown=True)
+    view.home.set_week("Esta semana tu onda fue: " + " · ".join(["porno"] * 8))
+    view.reco_bar.setVisible(True)
+    long_line = ", ".join(["Erótico", "Sensual", "Pasional", "Solo adultos"] * 6)
+    for label in (view.others, view.others_hot):
+        label.setText(long_line)
+        label.setVisible(True)
+
+
 def run(app: QApplication, store: QSettings) -> list[str]:
     """Devuelve la lista de problemas; vacía si todo va bien."""
     problems: list[str] = []
@@ -52,6 +65,7 @@ def run(app: QApplication, store: QSettings) -> list[str]:
     try:
         window = Shell(store)
         window.show()
+        _fill_suggestions(window)  # con todo visible es cuando se apiña
         for width, height in SIZES:
             window.resize(width, height)
             for index in range(window.views.count()):

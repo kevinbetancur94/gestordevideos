@@ -1,7 +1,7 @@
 """Vista Estadísticas: totales, descargado por semana y sitios más usados."""
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -19,18 +19,22 @@ from ui.fonts import text
 from ui.metrics import Metrics
 from ui.widgets.bar_chart import Bar, BarChart
 
+CARD_MIN_W = 150
+
 
 class Card(QFrame):
     """Un número grande con su nombre."""
 
     def __init__(self, name: str) -> None:
         super().__init__()
-        self.setObjectName("card")
+        self.setObjectName("statCard")
         self.name = QLabel(name)
         self.name.setProperty("role", "secondary")
         self.value = QLabel(strings.UI_STATS_NONE)
-        self.value.setFont(text(Metrics.FONT_H2, QFont.Weight.DemiBold))
+        self.value.setProperty("role", "stat")
+        self.value.setFont(text(Metrics.FONT_H1, QFont.Weight.DemiBold))
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(Metrics.M, Metrics.M, Metrics.M, Metrics.M)
         layout.setSpacing(Metrics.XS)
         layout.addWidget(self.name)
         layout.addWidget(self.value)
@@ -57,10 +61,10 @@ class StatsView(QWidget):
             "hours": Card(strings.UI_STATS_HOURS),
             "free": Card(strings.UI_STATS_FREE),
         }
-        grid = QGridLayout()
-        grid.setSpacing(Metrics.M)
-        for column, card in enumerate(self.cards.values()):
-            grid.addWidget(card, 0, column)
+        self.grid = QGridLayout()
+        self.grid.setSpacing(Metrics.M)
+        self._columns = 0
+        self._place(len(self.cards))
 
         self.weeks = BarChart()
         self.sites = BarChart()
@@ -75,12 +79,31 @@ class StatsView(QWidget):
         layout.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.M)
         layout.setSpacing(Metrics.M)
         layout.addLayout(head)
-        layout.addLayout(grid)
+        layout.addLayout(self.grid)
         layout.addWidget(self._heading(strings.UI_STATS_WEEKS))
         layout.addWidget(self.weeks, 1)
         layout.addWidget(self._heading(strings.UI_STATS_SITES))
         layout.addWidget(self.sites, 1)
         layout.addWidget(self.note)
+
+    def _place(self, columns: int) -> None:
+        """Reparte las tarjetas en `columns` columnas, todas del mismo ancho."""
+        if columns == self._columns:
+            return
+        self._columns = columns
+        for card in self.cards.values():
+            self.grid.removeWidget(card)
+        for index, card in enumerate(self.cards.values()):
+            self.grid.addWidget(card, index // columns, index % columns)
+        for column in range(len(self.cards)):
+            self.grid.setColumnStretch(column, 1 if column < columns else 0)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """Con la ventana angosta las tarjetas bajan a otra fila en vez de apretarse."""
+        super().resizeEvent(event)
+        step = CARD_MIN_W + Metrics.M
+        fit = (event.size().width() - 2 * Metrics.L + Metrics.M) // step
+        self._place(max(2, min(len(self.cards), fit)))
 
     @staticmethod
     def _heading(name: str) -> QLabel:

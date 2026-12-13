@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -25,6 +26,7 @@ from ui.metrics import Metrics
 from ui.widgets.settings_form import SettingsForm
 
 BUTTON_W = 112
+FORM_MAX_W = 960  # más ancho que esto el formulario se estira sin ganar nada
 
 
 def _button(label: str, primary: bool = False) -> QPushButton:
@@ -107,7 +109,15 @@ class SettingsView(QWidget):
         body.setObjectName("settingsBody")
         column = QVBoxLayout(body)
         column.setContentsMargins(0, 0, Metrics.L, 0)
-        column.addWidget(self.form)
+        self.form.setMaximumWidth(FORM_MAX_W)
+        self.form.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        centered = QHBoxLayout()
+        centered.addStretch(1)
+        centered.addWidget(self.form, 100)
+        centered.addStretch(1)
+        column.addLayout(centered)
         column.addStretch()
         self.scroller = QScrollArea()
         self.scroller.setWidgetResizable(True)

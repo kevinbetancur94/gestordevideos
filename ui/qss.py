@@ -115,7 +115,17 @@ QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
     background: transparent;
 }}
 QScrollArea {{ background: transparent; border: none; }}
-QWidget#cardList, QWidget#settingsBody {{ background: transparent; }}
+QWidget#cardList, QWidget#settingsBody, QWidget#shelvesBody,
+QWidget#chipBody {{ background: transparent; }}
+QFrame#statCard {{
+    background: {theme.bg_surface};
+    border: 1px solid {theme.border};
+    border-radius: {Metrics.RADIUS_CARD}px;
+}}
+QFrame#statCard QLabel[role="stat"] {{
+    color: {theme.accent};
+    background: transparent;
+}}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{
     background: {theme.border_strong};

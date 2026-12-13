@@ -46,6 +46,7 @@ class ChipBar(QScrollArea):
         self.recent_button.toggled.connect(lambda _: self.changed.emit())
         self.group.buttonClicked.connect(lambda _: self.changed.emit())
         body = QWidget()
+        body.setObjectName("chipBody")
         body.setAutoFillBackground(False)
         self._row = QHBoxLayout(body)
         self._row.setContentsMargins(0, 0, 0, 0)
