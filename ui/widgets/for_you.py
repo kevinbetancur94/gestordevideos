@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QResizeEvent
 from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
@@ -69,14 +69,14 @@ class ForYouPanel(QWidget):
         search_row.addWidget(self.search_field, 1)
         search_row.addWidget(self.search_button)
         self.moods: dict[str, QPushButton] = {}
-        grid = QGridLayout()
-        grid.setSpacing(Metrics.S)
-        for index, (key, label) in enumerate(MOODS):
+        self.grid = QGridLayout()
+        self.grid.setSpacing(Metrics.S)
+        for key, label in MOODS:
             button = pill(label, primary=True)
             button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
             self.moods[key] = button
-            grid.addWidget(button, index // PER_ROW, index % PER_ROW)
-        grid.setColumnStretch(PER_ROW, 1)
+        self._columns = 0
+        self._place(PER_ROW)
         row = QHBoxLayout()
         self.surprise_button = pill(strings.UI_MOOD_SURPRISE)
         self.surprise_button.clicked.connect(self.surprise)
@@ -121,10 +121,29 @@ class ForYouPanel(QWidget):
         layout.setSpacing(Metrics.S)
         layout.addWidget(self.greeting)
         layout.addLayout(search_row)
-        layout.addLayout(grid)
+        layout.addLayout(self.grid)
         layout.addLayout(row)
         layout.addWidget(self.teaser_row)
         layout.addWidget(self.week_row)
+
+    def _place(self, columns: int) -> None:
+        """Reparte los ánimos en `columns` columnas; la última queda libre."""
+        if columns == self._columns:
+            return
+        self._columns = columns
+        for button in self.moods.values():
+            self.grid.removeWidget(button)
+        for index, button in enumerate(self.moods.values()):
+            self.grid.addWidget(button, index // columns, index % columns)
+        for column in range(len(MOODS) + 1):
+            self.grid.setColumnStretch(column, 1 if column == columns else 0)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        """Con menos ancho caben menos botones por fila: baja a más filas."""
+        super().resizeEvent(event)
+        widest = max(b.sizeHint().width() for b in self.moods.values())
+        step = widest + Metrics.S
+        self._place(max(2, min(len(MOODS), (event.size().width() + Metrics.S) // step)))
 
     def refresh_greeting(self, hour: int | None = None) -> None:
         now = datetime.now().hour if hour is None else hour

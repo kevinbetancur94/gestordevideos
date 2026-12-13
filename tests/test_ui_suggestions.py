@@ -41,11 +41,11 @@ def view(qapp: QApplication, qtbot: QtBot) -> SuggestionsView:
 def test_empty_then_filled_into_shelves_and_activation_downloads(
     view: SuggestionsView,
 ) -> None:
-    assert view.empty.isVisible() and not view.scroller.isVisible()
+    assert view.empty.isVisible() and not view.shelves_body.isVisible()
     sent = tip(9, SuggestionKind.RECOMMENDED)
     retry = tip(8, SuggestionKind.RETRY)
     view.show_list([tip(1), tip(2), sent, retry], "estado")
-    assert view.scroller.isVisible() and view.status.text() == "estado"
+    assert view.shelves_body.isVisible() and view.status.text() == "estado"
     assert view.related.model.rowCount() == 2
     assert view.recommended.model.rowCount() == 1 and view.tips.model.rowCount() == 1
     assert not view.recent.isVisibleTo(view)  # sin biblioteca no hay fila
