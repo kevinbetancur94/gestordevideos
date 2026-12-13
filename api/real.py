@@ -68,6 +68,8 @@ from core.updater import ytdlp as updater
 from core.versions import tool_version
 
 ACTIVE = (JobState.RESOLVING, JobState.DOWNLOADING, JobState.PROCESSING)
+VERSION_RETRIES = 12  # reintentos de las versiones que no respondieron al arrancar
+VERSION_RETRY_S = 5.0
 EngineFactory = Callable[[Settings, CookieJar], DownloadEngine]
 
 
@@ -136,21 +138,42 @@ class RealBackend(
             log=self.log_store,
         )
         self.queue = QueueManager(self.worker, on_progress=self._advanced)
-        ffmpeg, ffprobe = locate("ffmpeg"), locate("ffprobe")
         seed_ytdlp()
-        binary = default_binary()
-        self._versions = {
-            "ytdlp_version": tool_version(
-                str(binary) if binary.is_file() else None, "--version"
-            ),
-            "ffmpeg_version": tool_version(ffmpeg, "-version"),
-            "ffprobe_version": tool_version(ffprobe, "-version"),
-            "js_runtime": tool_version(locate("deno"), "--version"),
-        }
+        self._versions = self._probe_versions()
+        threading.Thread(target=self._retry_versions, daemon=True).start()
         self.registry = self.make_registry()
         self._stopping.clear()
         self._thread = threading.Thread(target=self._schedule, daemon=True)
         self._thread.start()
+
+    @staticmethod
+    def _probe_versions() -> dict[str, str | None]:
+        binary = default_binary()
+        return {
+            "ytdlp_version": tool_version(
+                str(binary) if binary.is_file() else None, "--version"
+            ),
+            "ffmpeg_version": tool_version(locate("ffmpeg"), "-version"),
+            "ffprobe_version": tool_version(locate("ffprobe"), "-version"),
+            "js_runtime": tool_version(locate("deno"), "--version"),
+        }
+
+    def _retry_versions(self) -> None:
+        """Repite lo que no respondió: en el primer arranque el antivirus o el
+        desempaquetado pueden hacer fallar la primera consulta."""
+        for _ in range(VERSION_RETRIES):
+            if self._stopping.wait(VERSION_RETRY_S):
+                return
+            missing = [
+                k
+                for k in ("ytdlp_version", "ffmpeg_version", "ffprobe_version")
+                if not self._versions.get(k)
+            ]
+            if not missing:
+                return
+            for key, value in self._probe_versions().items():
+                if value and not self._versions.get(key):
+                    self._versions[key] = value
 
     def _schedule(self) -> None:
         while not self._stopping.wait(self.tick_s):

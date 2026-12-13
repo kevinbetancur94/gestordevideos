@@ -118,6 +118,7 @@ def test_main_pc_sees_the_shared_tastes_in_suggestions(app_: App, qtbot: QtBot) 
     window, controller, _ = app_
     keep = TastesController(window.suggestions, controller)
     keep._asked = True  # aquí no se prueba el primer arranque: evita respuestas tardías
+    qtbot.waitUntil(lambda: controller.settings is not None, timeout=10000)
     assert controller.settings is not None
     main = controller.settings.model_copy(update={"sync_main": True, "sync_dir": "/s"})
     controller.settings_changed.emit(main)

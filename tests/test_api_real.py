@@ -219,3 +219,32 @@ def test_clear_history_removes_finished_entries_but_not_files(
     assert done.status_code == 200 and done.json() == {"removed": 1}
     assert client.get(f"{V1}/history").json()["total"] == 0
     assert path.exists()  # el archivo descargado se conserva
+
+
+def test_tool_versions_that_failed_at_startup_are_retried(
+    paths: Paths,
+    clip: Path,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answers = iter([None, "ffmpeg 7"])
+    real = RealBackend._probe_versions
+
+    def flaky() -> dict[str, str | None]:
+        found = real()
+        found["ffmpeg_version"] = next(answers, "ffmpeg 7")
+        return found
+
+    monkeypatch.setattr(RealBackend, "_probe_versions", staticmethod(flaky))
+    monkeypatch.setattr("api.real.VERSION_RETRY_S", 0.05)
+    backend = RealBackend(
+        paths,
+        lambda s, j: FakeEngine(clip),
+        resolver=lambda host: ["93.184.216.34"],
+        tick_s=0.02,
+    )
+    backend.start()
+    try:
+        assert backend._versions["ffmpeg_version"] is None  # falló al arrancar
+        wait(lambda: backend._versions["ffmpeg_version"] == "ffmpeg 7")
+    finally:
+        backend.close()
