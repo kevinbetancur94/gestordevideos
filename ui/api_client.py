@@ -297,6 +297,18 @@ class ApiClient(Transport):
             timeout=SLOW_TIMEOUT_S * 3,
         )
 
+    def search(self, q: str, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`SuggestionList` con lo que se encontró para el texto escrito."""
+        self._send(
+            "GET",
+            "/search",
+            _SUGGESTIONS,
+            on_ok,
+            on_error,
+            params={"q": q},
+            timeout=SLOW_TIMEOUT_S * 3,
+        )
+
     def tastes(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
         """`Tastes`: lo que esta persona marcó (o vacío si nunca contestó)."""
         self._send("GET", "/tastes", _TASTES, on_ok, on_error)

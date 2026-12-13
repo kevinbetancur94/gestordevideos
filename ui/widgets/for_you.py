@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -47,6 +48,7 @@ class ForYouPanel(QWidget):
     hide_again = Signal()
     sources = Signal()
     check_sources = Signal()
+    search = Signal(str)  # texto escrito en el buscador
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -55,6 +57,17 @@ class ForYouPanel(QWidget):
         self._shown = False
         self.greeting = QLabel(home.greeting(datetime.now().hour))
         self.greeting.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
+        self.search_field = QLineEdit()
+        self.search_field.setPlaceholderText(strings.UI_SEARCH_PLACEHOLDER)
+        self.search_field.setAccessibleName(strings.UI_SEARCH_PLACEHOLDER)
+        self.search_field.setMaxLength(100)
+        self.search_field.setClearButtonEnabled(True)
+        self.search_button = pill(strings.UI_SEARCH_BUTTON, primary=True)
+        self.search_field.returnPressed.connect(self._search)
+        self.search_button.clicked.connect(self._search)
+        search_row = QHBoxLayout()
+        search_row.addWidget(self.search_field, 1)
+        search_row.addWidget(self.search_button)
         self.moods: dict[str, QPushButton] = {}
         grid = QGridLayout()
         grid.setSpacing(Metrics.S)
@@ -107,6 +120,7 @@ class ForYouPanel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(Metrics.S)
         layout.addWidget(self.greeting)
+        layout.addLayout(search_row)
         layout.addLayout(grid)
         layout.addLayout(row)
         layout.addWidget(self.teaser_row)
@@ -144,6 +158,16 @@ class ForYouPanel(QWidget):
         self.refresh_greeting()
         self.set_teaser(self._count, self._shown)
 
+    def _search(self) -> None:
+        text = " ".join(self.search_field.text().split())
+        if text:
+            self.search.emit(text)
+
     def set_busy(self, busy: bool) -> None:
-        for button in (*self.moods.values(), self.more, self.surprise_button):
+        for button in (
+            *self.moods.values(),
+            self.more,
+            self.surprise_button,
+            self.search_button,
+        ):
             button.setEnabled(not busy)

@@ -200,3 +200,39 @@ def test_home_flow_mood_veiled_recommendations_and_surprise(
     assert len(opened) == 2 and opened[0] != opened[1]
     window.suggestions.home.surprise_button.click()  # camino real con la API falsa
     qtbot.wait(500)
+
+
+def test_search_bar_shows_results_in_their_own_shelf(
+    app_: App,  # noqa: F811
+    qtbot: QtBot,
+) -> None:
+    window, controller, _ = app_
+    suggestions = SuggestionsController(window.suggestions, controller)
+    keep = HomeController(window.suggestions, controller, suggestions)
+    assert keep.view is window.suggestions
+    window.sidebar.select(nav.SUGGESTIONS)
+    home_panel = window.suggestions.home
+    qtbot.waitUntil(lambda: home_panel.week_row.isVisible(), timeout=5000)
+    home_panel.search_field.setText("   ")
+    home_panel.search_button.click()  # vacío: no pide nada
+    assert not window.suggestions.results.isVisibleTo(window.suggestions)
+    home_panel.search_field.setText("  una   frase ")
+    home_panel.search_button.click()
+    qtbot.waitUntil(
+        lambda: (
+            strings.UI_SEARCH_STATUS.format(q="una frase")
+            in window.suggestions.status.text()
+        ),
+        timeout=5000,
+    )
+    qtbot.waitUntil(lambda: home_panel.search_button.isEnabled())
+    assert window.suggestions.results.model.rowCount() == 1
+    assert window.suggestions.related.model.rowCount() == 0
+    assert window.suggestions.results.isVisibleTo(window.suggestions)
+    assert [key for key, _ in window.suggestions.results.action_list] == [
+        "download",
+        "open",
+        "copy",
+        "hot",
+        "cold",
+    ]

@@ -173,7 +173,7 @@ class SuggestionsController:
             return
         policy = (
             DuplicatePolicy.SKIP
-            if item.kind is SuggestionKind.RELATED
+            if item.kind in (SuggestionKind.RELATED, SuggestionKind.SEARCH)
             else DuplicatePolicy.RENAME
         )
         spec = DownloadSpec(url=item.url, duplicate_policy=policy)

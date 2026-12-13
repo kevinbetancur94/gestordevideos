@@ -237,6 +237,19 @@ class FakeBackend(Simulation, FakeConfig):
         )
         return SuggestionList(items=[item], refreshed_at=None)
 
+    def search(self, q: str) -> SuggestionList:
+        item = Suggestion(
+            id=f"mood:search:{q}",
+            kind=SuggestionKind.SEARCH,
+            title=f"Resultado para {q}",
+            url=f"https://example.com/search/{q}",
+            site="example",
+            thumbnail_url=None,
+            duration_s=60.0,
+            reason=f"Tu búsqueda: {q}",
+        )
+        return SuggestionList(items=[item], refreshed_at=None)
+
     def tastes(self) -> Tastes:
         return self._tastes
 

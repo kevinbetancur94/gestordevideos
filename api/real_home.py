@@ -39,6 +39,9 @@ from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
 PER_QUERY = 2
 MAX_MOOD = 24
+SEARCH_SOURCES = 12  # fuentes consultadas por búsqueda escrita
+MAX_SEARCH = 36
+PER_SEARCH_YT = 8
 SOURCES_PER_MOOD = 6  # fuentes consultadas por búsqueda (al azar entre las activas)
 TAGS_PER_SOURCE = 3
 NAMES = {
@@ -203,16 +206,30 @@ class HomeEndpoints(ReactionEndpoints):
         return body.decode("utf-8", "replace")
 
     def _from_sources(
-        self, tags: list[str], known: set[str], reason: str
+        self,
+        tags: list[str],
+        known: set[str],
+        reason: str,
+        *,
+        typed: str | None = None,
     ) -> tuple[list[Suggestion], int]:
-        """Resultados de las fuentes activas y cuántas lecturas fallaron."""
+        """Resultados de las fuentes activas y cuántas lecturas fallaron.
+
+        Con `typed` se busca esa frase en más fuentes; si no, las palabras de `tags`.
+        """
         enabled = [s for s in self.sources().items if s.enabled]
-        active = random.sample(enabled, min(SOURCES_PER_MOOD, len(enabled)))
-        jobs = [
-            (source, strings.UI_TASTE_LABELS[tag].lower())
-            for source in active
-            for tag in tags[:TAGS_PER_SOURCE]
-        ]
+        kind = SuggestionKind.RELATED
+        if typed is None:
+            active = random.sample(enabled, min(SOURCES_PER_MOOD, len(enabled)))
+            jobs = [
+                (source, strings.UI_TASTE_LABELS[tag].lower())
+                for source in active
+                for tag in tags[:TAGS_PER_SOURCE]
+            ]
+        else:
+            kind = SuggestionKind.SEARCH
+            active = random.sample(enabled, min(SEARCH_SOURCES, len(enabled)))
+            jobs = [(source, typed) for source in active]
 
         def run(job: tuple[Source, str]) -> list[Found] | None:
             source, word = job
@@ -236,7 +253,7 @@ class HomeEndpoints(ReactionEndpoints):
                 if key in seen:
                     continue
                 seen.add(key)
-                items.append(_suggestion(f, f.reason))
+                items.append(_suggestion(f, f.reason, kind))
         return items, sum(1 for r in results if r is None)
 
     def weekly_summary(self) -> WeeklySummary:
@@ -268,11 +285,48 @@ class HomeEndpoints(ReactionEndpoints):
             related_error=error,
         )
 
+    def search(self, q: str) -> SuggestionList:
+        """Busca lo escrito en YouTube y, si es adulto confirmado, en las fuentes.
 
-def _suggestion(found: Found, reason: str) -> Suggestion:
+        Sin esa confirmación no se consulta ninguna fuente propia: la lista de
+        fuentes no distingue sitios generales de adultos, así que solo YouTube.
+        """
+        word = " ".join(q.split())[:100]
+        mine = self._read_tastes()
+        known = {normalize(d.url) for d in self._all()} | self.cold_urls()
+        error = None
+        found: list[Found] = []
+        try:
+            found = self.searcher(self.worker.settings).search(
+                [Seed(word, "")], known, PER_SEARCH_YT
+            )
+        except RuntimeError as failure:
+            error = str(failure) or "la búsqueda no respondió"
+        reason = f"Tu búsqueda: {word}"
+        extra: list[Suggestion] = []
+        failed = 0
+        if mine.adult and word:
+            extra, failed = self._from_sources([], known, reason, typed=word)
+        if failed and not extra and not found and error is None:
+            error = "no se pudieron leer las fuentes"
+        items = [
+            *extra,
+            *(_suggestion(f, reason, SuggestionKind.SEARCH) for f in found),
+        ]
+        unique = {i.id: i for i in items}
+        return SuggestionList(
+            items=list(unique.values())[:MAX_SEARCH],
+            refreshed_at=datetime.now(UTC),
+            related_error=error,
+        )
+
+
+def _suggestion(
+    found: Found, reason: str, kind: SuggestionKind = SuggestionKind.RELATED
+) -> Suggestion:
     return Suggestion(
         id=f"mood:{normalize(found.url)}",
-        kind=SuggestionKind.RELATED,
+        kind=kind,
         title=found.title,
         url=found.url,
         site=found.site or urlsplit(found.url).hostname,

@@ -35,6 +35,7 @@ class HomeController:
         self._last_pick: str | None = None
         self._ticket = 0
         view.home.mood.connect(self.mood)
+        view.home.search.connect(self.search)
         view.home.surprise.connect(self.surprise)
         view.home.sources.connect(self.edit_sources)
         view.home.check_sources.connect(self.check_sources)
@@ -89,6 +90,30 @@ class HomeController:
                 self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
         self.main.client.mood(name, got, failed)
+
+    def search(self, text: str) -> None:
+        self._ticket += 1
+        ticket = self._ticket
+        self.view.home.set_busy(True)
+        self.view.status.setText(strings.UI_SEARCH_BUSY.format(q=text))
+
+        def got(answer: SuggestionList) -> None:
+            if ticket != self._ticket:
+                return
+            self.view.home.set_busy(False)
+            line = strings.UI_SEARCH_STATUS.format(q=text)
+            if not answer.items:
+                line = strings.UI_SEARCH_EMPTY.format(q=text)
+            if answer.related_error:
+                line = strings.UI_SUGGEST_ERROR.format(detail=answer.related_error)
+            self.suggestions.show(answer, line)
+
+        def failed(failure: ApiFailure) -> None:
+            if ticket == self._ticket:
+                self.view.home.set_busy(False)
+                self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
+
+        self.main.client.search(text, got, failed)
 
     def edit_sources(self) -> None:
         self.main.client.sources(self._ask_sources, self.main._failed)

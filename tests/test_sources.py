@@ -13,7 +13,13 @@ from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
 from api.real import RealBackend
-from core.api_schema import Source, SourceCheckList, SourceList, SuggestionList
+from core.api_schema import (
+    Source,
+    SourceCheckList,
+    SourceList,
+    SuggestionKind,
+    SuggestionList,
+)
 from core.suggest import listing
 from core.suggest import sources as feeds
 from core.suggest.related import Found
@@ -415,3 +421,35 @@ def test_mood_and_check_fall_back_to_ytdlp_when_html_is_not_enough(
     answer = SuggestionList.model_validate(client.get(f"{V1}/moods/soft").json())
     assert {i.title for i in answer.items} >= {"De vacia", "De muro"}
     assert answer.related_error is None
+
+
+def test_search_uses_typed_text_in_sources_only_for_confirmed_adults(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, search, _ = parts
+    finish_one(client)
+    put_sources(client, [{"name": "Viva", "template": "https://sitio.test/b?q={q}"}])
+    asked: list[str] = []
+
+    def fake_fetch(self: RealBackend, url: str) -> str:
+        asked.append(url)
+        return PAGE
+
+    monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+    client.put(f"{V1}/tastes", json={"tags": [], "adult": False})
+    plain = SuggestionList.model_validate(
+        client.get(f"{V1}/search", params={"q": "una frase"}).json()
+    )
+    assert asked == []  # sin mayoría de edad confirmada no se pide ninguna fuente
+    assert all(i.kind is SuggestionKind.SEARCH for i in plain.items)
+    assert search.calls and search.calls[-1] == ["una frase"]
+
+    client.put(f"{V1}/tastes", json={"tags": [], "adult": True})
+    adult = SuggestionList.model_validate(
+        client.get(f"{V1}/search", params={"q": "una  frase"}).json()
+    )
+    assert asked == ["https://sitio.test/b?q=una+frase"]
+    assert adult.items and all(i.kind is SuggestionKind.SEARCH for i in adult.items)
+    assert adult.items[0].reason.startswith("Tu búsqueda: una frase")
+    assert client.get(f"{V1}/search", params={"q": ""}).status_code == 422

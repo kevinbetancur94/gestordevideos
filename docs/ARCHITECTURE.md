@@ -1365,3 +1365,15 @@ Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 
   ya funciona, falta una vista para usarlo.
 - **Interfaz:** botón «Eliminar recomendación» (y entrada del clic derecho) solo en el
   estante de recomendaciones; quita la tarjeta, actualiza la franja de sorpresas y avisa.
+
+## Buscador en «Para ti»
+
+- Contrato nuevo: `GET /v1/search?q=` (1 a 100 caracteres) devuelve una `SuggestionList` con
+  `kind = search`. La interfaz los muestra en su propio estante, «Resultados de tu búsqueda»,
+  con los mismos botones y menú que los demás (descargar, ver en línea, copiar, 🔥, ❄️).
+- Siempre busca el texto en YouTube (`PER_SEARCH_YT` resultados). Solo con la mayoría de edad
+  confirmada en «Mis gustos» consulta además hasta `SEARCH_SOURCES` fuentes activas al azar,
+  con la `{q}` sustituida por el texto escrito, con el respaldo de yt-dlp de `listing`.
+- La lista de fuentes no distingue sitios generales de sitios para adultos, así que sin esa
+  confirmación no se consulta ninguna fuente propia, solo YouTube.
+- Excluye lo ya descargado y lo marcado «No me prendió». Máximo `MAX_SEARCH` resultados.

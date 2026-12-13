@@ -148,6 +148,7 @@ class SuggestionKind(StrEnum):
     RETRY = "retry"  # falló o se canceló
     MISSING = "missing"  # descargado, pero el archivo ya no está
     RECOMMENDED = "recommended"  # lo envió el PC principal
+    SEARCH = "search"  # resultado de lo que se escribió en el buscador
 
 
 class Suggestion(Model):

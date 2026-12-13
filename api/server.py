@@ -180,6 +180,12 @@ def _routes(backend: Backend) -> APIRouter:
     def mood(name: Mood) -> SuggestionList:
         return backend.mood(name)
 
+    @api.get("/search")
+    def search(
+        q: Annotated[str, Query(min_length=1, max_length=100)],
+    ) -> SuggestionList:
+        return backend.search(q)
+
     @api.get("/tastes")
     def get_tastes() -> Tastes:
         return backend.tastes()

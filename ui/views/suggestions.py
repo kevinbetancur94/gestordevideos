@@ -95,12 +95,19 @@ class SuggestionsView(QWidget):
         self.reco_note.returnPressed.connect(self._send_reco)
         self.reco_button.clicked.connect(self._send_reco)
 
+        self.results = Shelf(strings.UI_SHELF_SEARCH)
         self.recommended = Shelf(strings.UI_SHELF_RECOMMENDED)
         self.related = Shelf(strings.UI_SHELF_RELATED)
         self.tips = Shelf(strings.UI_SHELF_TIPS)
         self.recent = Shelf(strings.UI_SHELF_RECENT)
-        self.shelves = (self.recommended, self.related, self.tips, self.recent)
-        for shelf in (self.recommended, self.related, self.tips):
+        self.shelves = (
+            self.results,
+            self.recommended,
+            self.related,
+            self.tips,
+            self.recent,
+        )
+        for shelf in (self.results, self.recommended, self.related, self.tips):
             shelf.activated.connect(self.download)
             shelf.set_menu(
                 [
@@ -198,7 +205,12 @@ class SuggestionsView(QWidget):
     def show_list(self, items: list[Suggestion], status: str) -> None:
         """Reparte las sugerencias en sus filas; `status` es la línea de estado."""
         self.status.setText(status)
-        groups: dict[str, list[Card]] = {"recommended": [], "related": [], "tips": []}
+        groups: dict[str, list[Card]] = {
+            "results": [],
+            "recommended": [],
+            "related": [],
+            "tips": [],
+        }
         for item in items:
             second = item.reason
             if item.duration_s:
@@ -214,10 +226,13 @@ class SuggestionsView(QWidget):
             )
             if sent:
                 groups["recommended"].append(card)
+            elif item.kind is SuggestionKind.SEARCH:
+                groups["results"].append(card)
             elif item.kind is SuggestionKind.RELATED:
                 groups["related"].append(card)
             else:
                 groups["tips"].append(card)
+        self.results.set_cards(groups["results"])
         self.recommended.set_cards(groups["recommended"])
         self.related.set_cards(groups["related"])
         self.tips.set_cards(groups["tips"])
@@ -251,6 +266,7 @@ class SuggestionsView(QWidget):
         """Títulos y saludo con tono provocativo si la persona es mayor de edad."""
         names = (
             (
+                strings.UI_SPICY_SHELF_SEARCH,
                 strings.UI_SPICY_SHELF_RECOMMENDED,
                 strings.UI_SPICY_SHELF_RELATED,
                 strings.UI_SPICY_SHELF_TIPS,
@@ -258,6 +274,7 @@ class SuggestionsView(QWidget):
             )
             if spicy
             else (
+                strings.UI_SHELF_SEARCH,
                 strings.UI_SHELF_RECOMMENDED,
                 strings.UI_SHELF_RELATED,
                 strings.UI_SHELF_TIPS,
