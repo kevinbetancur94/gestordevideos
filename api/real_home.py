@@ -1,6 +1,5 @@
 """«Para ti»: resumen semanal y búsquedas por ánimo."""
 
-import random
 import re
 import time
 from collections.abc import Callable
@@ -35,6 +34,7 @@ from core.queue.worker import Worker
 from core.storage.paths import Paths
 from core.suggest import listing, moods
 from core.suggest import sources as feeds
+from core.suggest.health import SourceHealth
 from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
 PER_QUERY = 2
@@ -135,7 +135,12 @@ class HomeEndpoints(ReactionEndpoints):
             )
 
         with ThreadPoolExecutor(max_workers=6) as pool:
-            return SourceCheckList(items=list(pool.map(run, active)))
+            checked = list(pool.map(run, active))
+        self._health().record({c.name: c.status == "ok" for c in checked})
+        return SourceCheckList(items=checked)
+
+    def _health(self) -> SourceHealth:
+        return SourceHealth(self.paths.base)
 
     def _why_empty(self, source: Source, page: str, url: str, size: int) -> str:
         """Motivo probable de que no haya videos; guarda la página para revisarla."""
@@ -220,7 +225,7 @@ class HomeEndpoints(ReactionEndpoints):
         enabled = [s for s in self.sources().items if s.enabled]
         kind = SuggestionKind.RELATED
         if typed is None:
-            active = random.sample(enabled, min(SOURCES_PER_MOOD, len(enabled)))
+            active = self._health().pick(enabled, SOURCES_PER_MOOD)
             jobs = [
                 (source, strings.UI_TASTE_LABELS[tag].lower())
                 for source in active
@@ -228,7 +233,7 @@ class HomeEndpoints(ReactionEndpoints):
             ]
         else:
             kind = SuggestionKind.SEARCH
-            active = random.sample(enabled, min(SEARCH_SOURCES, len(enabled)))
+            active = self._health().pick(enabled, SEARCH_SOURCES)
             jobs = [(source, typed) for source in active]
 
         def run(job: tuple[Source, str]) -> list[Found] | None:
@@ -245,6 +250,10 @@ class HomeEndpoints(ReactionEndpoints):
         if jobs:
             with ThreadPoolExecutor(max_workers=6) as pool:
                 results = list(pool.map(run, jobs))
+        outcome: dict[str, bool] = {}
+        for (source, _), batch in zip(jobs, results, strict=True):
+            outcome[source.name] = outcome.get(source.name, False) or bool(batch)
+        self._health().record(outcome)
         items: list[Suggestion] = []
         seen = set(known)
         for batch in results:

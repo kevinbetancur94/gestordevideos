@@ -1377,3 +1377,13 @@ Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 
 - La lista de fuentes no distingue sitios generales de sitios para adultos, así que sin esa
   confirmación no se consulta ninguna fuente propia, solo YouTube.
 - Excluye lo ya descargado y lo marcado «No me prendió». Máximo `MAX_SEARCH` resultados.
+
+## Memoria de fuentes
+
+- `core/suggest/health.py` guarda en `fuentes-estado.json` (solo este PC) cuántas veces cada
+  fuente trajo videos y cuántas no, y cuántos fallos seguidos lleva.
+- Lo anotan las búsquedas escritas, los ánimos y «Probar fuentes».
+- Al elegir qué fuentes consultar se muestrea con pesos (`pick`): las que funcionan salen más
+  a menudo; con 3 fallos seguidas descansan 6 h (`REST_S`) y vuelven a intentarse después.
+  Una fuente sin historial pesa lo máximo. Nunca se apaga ni se borra nada.
+- El historial se divide a la mitad al pasar de 40 lecturas, para que pese lo reciente.
