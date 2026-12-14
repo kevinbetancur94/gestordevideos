@@ -37,14 +37,14 @@ Orden de resolución: yt-dlp → genérico/sniffer → error con `ErrorCode`.
 ui/theme.py qss.py icons.py anim.py api_client.py state.py shell.py
 ui/widgets/  CommandBar DownloadCard ProgressBar Sparkline QualityChip StatusPill
              CandidateRow ErrorActions EmptyState Toast Sidebar
-ui/views/    downloads capture history settings onboarding analysis_panel
-ui/browser/  vista QtWebEngine, interceptor, cookies de Qt
+ui/views/    downloads history library suggestions stats settings onboarding analysis_panel
 tools/fake_api.py
 assets/fonts  assets/icons  assets/app-icon.svg  assets/app-icon-neutral.svg
 ```
 
-División del sniffer: `ui/browser/` observa peticiones y cookies y envía
-`CandidateIn`; `core/sniffer/` clasifica, sondea y decide.
+El sniffer ya no tiene pantalla: se quitó la pestaña Capturar (y con ella `ui/browser/`, el
+panel de candidatos y la acción «Iniciar sesión en Capturar»). `core/sniffer/` y los
+endpoints `/candidates` siguen en el servidor, sin uso desde la interfaz.
 
 ## 3. Estados
 
@@ -1387,3 +1387,13 @@ Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 
   a menudo; con 3 fallos seguidas descansan 6 h (`REST_S`) y vuelven a intentarse después.
   Una fuente sin historial pesa lo máximo. Nunca se apaga ni se borra nada.
 - El historial se divide a la mitad al pasar de 40 lecturas, para que pese lo reciente.
+
+
+## Pestaña Capturar eliminada
+
+- Se quitaron la vista, su controlador, el panel de candidatos, el navegador integrado
+  (QtWebEngine) y sus pruebas. Las pestañas pasan a ser: Descargas, Historial, Biblioteca,
+  Para ti, Estadísticas y Ajustes (atajos Ctrl+1 a Ctrl+6, y Ctrl+, para Ajustes).
+- Un error de inicio de sesión ahora ofrece solo importar cookies.
+- El servidor conserva `core/sniffer` y `/candidates`; si no se vuelven a usar, se pueden
+  quitar en otra pasada.

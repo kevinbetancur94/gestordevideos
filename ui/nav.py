@@ -2,11 +2,10 @@
 
 import strings
 
-DOWNLOADS, CAPTURE, HISTORY, LIBRARY, SUGGESTIONS, STATS, SETTINGS = range(7)
+DOWNLOADS, HISTORY, LIBRARY, SUGGESTIONS, STATS, SETTINGS = range(6)
 
 ITEMS = (
     ("download", strings.UI_NAV_DOWNLOADS),
-    ("radar", strings.UI_NAV_CAPTURE),
     ("history", strings.UI_NAV_HISTORY),
     ("library", strings.UI_NAV_LIBRARY),
     ("lightbulb", strings.UI_NAV_SUGGESTIONS),

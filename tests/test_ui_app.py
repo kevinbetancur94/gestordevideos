@@ -16,7 +16,7 @@ from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 import strings
 from core.api_schema import Tastes
 from core.contracts import DownloadSpec, JobState
-from ui import fonts, shell
+from ui import fonts, nav, shell
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
 from ui.api_http import spec_body
@@ -260,13 +260,15 @@ def test_several_links_are_queued_and_kept_if_offline(app_: App, qtbot: QtBot) -
 
 def test_ctrl_v_outside_the_field_pastes_and_analyzes(app_: App, qtbot: QtBot) -> None:
     window, _, _ = app_
-    window.sidebar.select(2)
-    window.sidebar.buttons[2].setFocus()
+    window.sidebar.select(nav.HISTORY)
+    window.sidebar.buttons[nav.HISTORY].setFocus()
     QGuiApplication.clipboard().setText("https://fake.test/normal/pegada")
     window.activateWindow()
     qtbot.waitActive(window)
     QTest.keyClick(
-        window.sidebar.buttons[2], Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier
+        window.sidebar.buttons[nav.HISTORY],
+        Qt.Key.Key_V,
+        Qt.KeyboardModifier.ControlModifier,
     )
     assert window.views.currentIndex() == 0
     assert window.downloads.bar.field.text() == ""

@@ -27,7 +27,6 @@ class Action(StrEnum):
     RETRY = "retry"
     DISMISS = "dismiss"
     IMPORT_COOKIES = "import_cookies"
-    LOGIN_IN_CAPTURE = "login_in_capture"
     EDIT_HEADERS = "edit_headers"
     RERESOLVE = "reresolve"
     SHOW_INSTRUCTIONS = "show_instructions"
@@ -41,7 +40,6 @@ LABELS = {
     Action.RETRY: strings.UI_ACTION_RETRY,
     Action.DISMISS: strings.UI_ACTION_DISMISS,
     Action.IMPORT_COOKIES: strings.UI_ACTION_IMPORT_COOKIES,
-    Action.LOGIN_IN_CAPTURE: strings.UI_ACTION_LOGIN_IN_CAPTURE,
     Action.EDIT_HEADERS: strings.UI_ACTION_EDIT_HEADERS,
     Action.RERESOLVE: strings.UI_ACTION_RERESOLVE,
     Action.SHOW_INSTRUCTIONS: strings.UI_ACTION_SHOW_INSTRUCTIONS,
@@ -52,7 +50,7 @@ LABELS = {
 }
 
 _BY_CODE: dict[ErrorCode, tuple[Action, ...]] = {
-    ErrorCode.LOGIN_REQUIRED: (Action.IMPORT_COOKIES, Action.LOGIN_IN_CAPTURE),
+    ErrorCode.LOGIN_REQUIRED: (Action.IMPORT_COOKIES,),
     ErrorCode.FORBIDDEN_REFERER: (Action.EDIT_HEADERS,),
     ErrorCode.TOKEN_EXPIRED: (Action.RERESOLVE,),
     ErrorCode.DRM: (),

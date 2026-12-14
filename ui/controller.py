@@ -279,8 +279,6 @@ class Controller(QObject):
             retry_actions.edit_headers(self, id, download.url)
         elif action is Action.UPDATE_YTDLP:
             ytdlp_actions.update(self, id)
-        elif action is Action.LOGIN_IN_CAPTURE:
-            self.window.sidebar.select(1)
         else:
             self.window.toasts.show(strings.UI_TOAST_PENDING)
 

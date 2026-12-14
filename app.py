@@ -14,7 +14,6 @@ from core.storage.paths import user_paths
 from ui import app_update, fonts, shell, smoke
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
-from ui.capture_controller import CaptureController
 from ui.clipboard_watcher import ClipboardWatcher
 from ui.controller import Controller
 from ui.first_run_controller import FirstRunController
@@ -85,7 +84,6 @@ def main(argv: list[str] | None = None) -> int:
         TastesController(window.suggestions, controller),
         SettingsController(window.settings, controller),
         FirstRunController(controller),
-        CaptureController(window.capture, controller, config),
         ClipboardWatcher(controller),
     ]
     app_update.check_on_start(controller)

@@ -204,7 +204,6 @@ API_LISTENING = "API en http://127.0.0.1:{port} · token en {path}"
 # Interfaz gráfica. El tono ligero va solo en estados vacíos; los errores, serios.
 UI_WINDOW_TITLE = "Descargador"
 UI_NAV_DOWNLOADS = "Descargas"
-UI_NAV_CAPTURE = "Capturar"
 UI_NAV_HISTORY = "Historial"
 UI_NAV_SUGGESTIONS = "Para ti"
 UI_NAV_STATS = "Estadísticas"
@@ -243,8 +242,6 @@ UI_OB_NEXT = "Continuar"
 UI_OB_FINISH = "Empezar"
 UI_EMPTY_DOWNLOADS = "Aquí no hay nada… todavía."
 UI_EMPTY_DOWNLOADS_HINT = "Las descargas aparecerán en esta vista."
-UI_EMPTY_CAPTURE = "Aún no has cazado nada."
-UI_EMPTY_CAPTURE_HINT = "Los videos detectados al navegar aparecerán aquí."
 UI_EMPTY_HISTORY = "Sin pasado, de momento."
 UI_EMPTY_HISTORY_HINT = "Lo que descargues quedará guardado aquí."
 UI_EMPTY_SETTINGS = "Todo a tu gusto, pronto."
@@ -294,7 +291,6 @@ UI_ACTION_PLAY = "Reproducir"
 UI_ACTION_RETRY = "Reintentar"
 UI_ACTION_DISMISS = "Descartar"
 UI_ACTION_IMPORT_COOKIES = "Importar cookies"
-UI_ACTION_LOGIN_IN_CAPTURE = "Iniciar sesión en Capturar"
 UI_ACTION_EDIT_HEADERS = "Reintentar editando headers"
 UI_ACTION_RERESOLVE = "Re-resolver y reintentar"
 UI_ACTION_SHOW_INSTRUCTIONS = "Ver instrucciones"
@@ -591,42 +587,6 @@ UI_TOAST_APP_INSTALLING = "Instalando la versión {v}; la aplicación se reinici
 UI_SET_RESTORE_YTDLP = "Volver a la versión anterior de yt-dlp"
 UI_TOAST_THUMBS_CLEARED = "Caché de miniaturas vaciada."
 UI_PANEL_THUMB = "Miniatura del video"
-
-# --- Capturar (2c)
-UI_CAND_TITLE = "Candidatos"
-UI_CAND_DOWNLOAD = "Descargar esto"
-UI_CAND_COPY = "Copiar URL"
-UI_CAND_BEST = "Capturar el mejor"
-UI_CAND_CLEAR = "Descartar todo"
-UI_CAND_KINDS = {"hls": "HLS", "dash": "DASH", "mp4": "MP4", "webm": "WEBM"}
-UI_CAND_STATES = {
-    "probing": "Sondeando",
-    "valid": "Válido",
-    "forbidden": "403",
-    "drm": "DRM",
-    "expired": "Caducado",
-    "error": "Error",
-}
-UI_CAND_DRM = "Protegido con DRM: no se puede descargar."
-UI_CAND_FORBIDDEN = "El servidor lo rechazó. Inicia sesión y vuelve a capturar."
-UI_CAND_ERROR = "El servidor no respondió bien. Prueba de nuevo en un momento."
-UI_CAND_EXPIRED = "Caducó. Recarga la página para capturarlo otra vez."
-UI_CAND_HEIGHT = "{height}p"
-UI_CAND_RATE = "{mbps:.1f} Mb/s"
-UI_CAND_VARIANTS = "{count} variantes"
-UI_CAND_EXPIRES = "caduca en {time}"
-UI_CAND_NONE_BEST = "Ningún candidato válido todavía."
-UI_CAND_PANEL_NAME = "Candidatos del sniffer"
-UI_CAND_TOGGLE = "Mostrar u ocultar candidatos"
-UI_TOAST_CAND_COPIED = "URL copiada."
-UI_BROWSER_BACK = "Atrás"
-UI_BROWSER_FORWARD = "Adelante"
-UI_BROWSER_RELOAD = "Recargar"
-UI_BROWSER_ADDRESS = "Dirección"
-UI_BROWSER_ADDRESS_HINT = "Escribe o pega una dirección…"
-UI_BROWSER_COOKIES = "Cookies compartidas"
-UI_BROWSER_POPUPS = "Bloqueé {count} ventanas emergentes"
-UI_BROWSER_UNAVAILABLE = "El navegador no está disponible en este equipo."
 
 # --- Sugerencias
 UI_SUGGEST_TITLE = "Para ti"

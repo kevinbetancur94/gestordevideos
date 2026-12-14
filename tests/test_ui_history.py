@@ -14,7 +14,7 @@ from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 import strings
 from core.api_schema import Download
 from core.contracts import ErrorCode, JobState
-from ui import fonts, shell
+from ui import fonts, nav, shell
 from ui.history_controller import HistoryController
 from ui.history_model import COLUMNS
 from ui.views.history import HistoryView
@@ -166,7 +166,7 @@ def test_history_loads_filters_and_deletes(app_: App, qtbot: QtBot) -> None:  # 
     window, controller, dialogs = app_
     history = window.history
     link = HistoryController(history, controller)
-    window.sidebar.select(2)
+    window.sidebar.select(nav.HISTORY)
     qtbot.waitUntil(
         lambda: history.model.total > 0 or history.empty.isVisible(), timeout=5000
     )
@@ -177,7 +177,7 @@ def test_history_loads_filters_and_deletes(app_: App, qtbot: QtBot) -> None:  # 
     window.downloads.panel.accept.click()
     qtbot.waitUntil(lambda: bool(window.model.visible()), timeout=5000)
     window.sidebar.select(0)
-    window.sidebar.select(2)
+    window.sidebar.select(nav.HISTORY)
     qtbot.waitUntil(lambda: history.model.rowCount() > 0, timeout=5000)
     history.search.setText("no-existe-esto")
     qtbot.waitUntil(lambda: history.model.rowCount() == 0, timeout=5000)
@@ -252,7 +252,7 @@ def test_clear_buttons_ask_and_remove_failed_then_all(app_: App, qtbot: QtBot) -
     window, controller, dialogs = app_
     history = window.history
     keep = HistoryController(history, controller)
-    window.sidebar.select(2)
+    window.sidebar.select(nav.HISTORY)
     qtbot.waitUntil(lambda: history.model.rowCount() > 3, timeout=5000)
 
     def failed() -> int:

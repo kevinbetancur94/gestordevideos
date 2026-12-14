@@ -4,7 +4,7 @@ from pytestqt.qtbot import QtBot
 from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
-from ui import first_run
+from ui import first_run, nav
 from ui.first_run_controller import FirstRunController
 
 
@@ -42,6 +42,6 @@ def test_paste_shortcut_ignored_during_onboarding(app_: App) -> None:  # noqa: F
     window, controller, _ = app_
     FirstRunController(controller)
     window.downloads.bar.field.setText("")
-    window.sidebar.select(2)
+    window.sidebar.select(nav.HISTORY)
     window._paste()
-    assert window.views.currentIndex() == 2  # no saltó a Descargas
+    assert window.views.currentIndex() == nav.HISTORY  # no saltó a Descargas

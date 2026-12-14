@@ -26,11 +26,12 @@ from PySide6.QtWidgets import (  # noqa: E402
     QWidget,
 )
 
-from core.api_schema import Candidate, CookieDomain, Download, Settings  # noqa: E402
+from core.api_schema import CookieDomain, Download, Settings  # noqa: E402
 from core.contracts import ErrorCode, JobState, MediaInfo, Variant  # noqa: E402
 from ui import (  # noqa: E402
     analysis,  # noqa: E402
     fonts,
+    nav,
     shell,
 )
 from ui.anim import AnimationClock  # noqa: E402
@@ -42,7 +43,7 @@ from ui.views.onboarding import OnboardingView  # noqa: E402
 from ui.widgets.download_card import DownloadCard  # noqa: E402
 from ui.widgets.quality_chip import QualityChip  # noqa: E402
 
-NAMES = ("descargas", "capturar", "historial", "ajustes")
+NAMES = ("descargas", "historial", "biblioteca", "sugerencias")
 
 
 SPEEDS = [4, 6, 5, 9, 11, 10, 12, 9, 13, 12.4]
@@ -303,7 +304,7 @@ def main() -> int:
             row.thumbnail_url = f"http://muestra.test/h{index}.jpg"
             loader.images[row.thumbnail_url] = sample_image(index)
         history.show_page(rows, 120, first=True)
-        window.sidebar.select(2)
+        window.sidebar.select(nav.HISTORY)
         shot("2d-historial", 1280, 800)
         history.table.selectRow(1)
         shot("2d-historial-detalle-fallo", 1280, 800)
@@ -311,29 +312,6 @@ def main() -> int:
         history.states.setCurrentIndex(2)
         history.show_page([], 0, first=True)
         shot("2d-historial-sin-resultados", 1280, 800)
-        cands = window.capture.panel
-        now = datetime.now(UTC)
-        for n, (status, height) in enumerate(
-            (("valid", 1080), ("valid", 720), ("forbidden", None), ("drm", None))
-        ):
-            cands.show_candidate(
-                Candidate(
-                    id=f"c{n}",
-                    url=f"https://cdn{n}.muestra.test/v/master.m3u8",
-                    page_url="https://sitio.muestra.test/ver",
-                    kind="hls",
-                    status=status,
-                    max_height=height,
-                    bandwidth_bps=4_000_000 if height else None,
-                    variant_count=3 if height else 0,
-                    captured_at=now,
-                    expires_at=now + timedelta(minutes=9) if n == 0 else None,
-                ),
-                announce=False,
-            )
-        window.sidebar.select(1)
-        shot("2c-capturar", 1280, 800)
-        shot("2c-capturar-minimo", 1024, 640)
         settings = window.settings
         settings.fill(
             Settings(download_dir="C:/Videos/Descargas", rate_limit_bps=2_500_000)
@@ -341,7 +319,7 @@ def main() -> int:
         settings.show_cookies(
             [CookieDomain(domain=".fake.test", count=14, expires_at=None)]
         )
-        window.sidebar.select(3)
+        window.sidebar.select(nav.SETTINGS)
         shot("2d-ajustes", 1280, 800)
         shot("2d-ajustes-minimo", 1024, 640)
     qualities(out / "2b-calidades.png")

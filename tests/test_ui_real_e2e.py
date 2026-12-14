@@ -28,7 +28,6 @@ from core.storage.paths import Paths
 from ui import fonts, nav, shell
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
-from ui.capture_controller import CaptureController
 from ui.controller import Controller
 from ui.history_controller import HistoryController
 from ui.settings_controller import SettingsController
@@ -86,7 +85,6 @@ def app(
     controller.helpers = [
         HistoryController(window.history, controller),
         SettingsController(window.settings, controller),
-        CaptureController(window.capture, controller, tmp_path, lambda base: None),
     ]
     window.show()
     controller.start()
@@ -112,7 +110,7 @@ def test_download_completes_and_reaches_history(
         return any(d.state is JobState.COMPLETED for d in window.model.visible())
 
     qtbot.waitUntil(done, timeout=20000)
-    window.sidebar.select(2)
+    window.sidebar.select(nav.HISTORY)
     qtbot.waitUntil(lambda: window.history.model.rowCount() == 1, timeout=8000)
     row = window.history.model.download_at(0)
     assert row is not None and row.state is JobState.COMPLETED and row.path

@@ -70,7 +70,7 @@ def test_geometry(qtbot: QtBot, width: int) -> None:
 
 
 EXPECTED = {
-    ErrorCode.LOGIN_REQUIRED: [Action.IMPORT_COOKIES, Action.LOGIN_IN_CAPTURE],
+    ErrorCode.LOGIN_REQUIRED: [Action.IMPORT_COOKIES],
     ErrorCode.FORBIDDEN_REFERER: [Action.EDIT_HEADERS],
     ErrorCode.TOKEN_EXPIRED: [Action.RERESOLVE],
     ErrorCode.DRM: [],

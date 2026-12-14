@@ -12,12 +12,13 @@ from core.api_schema import (
     Settings,
 )
 from core.contracts import DownloadSpec, DuplicatePolicy, JobState
+from ui import nav
 from ui.controller import Controller
 from ui.views.history import HistoryView
 from ui.widgets.error_actions import Action
 
 PAGE = 200
-HISTORY_VIEW = 2
+HISTORY_VIEW = nav.HISTORY
 DIRECT = (Action.RETRY, Action.RERESOLVE)
 
 

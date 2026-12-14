@@ -26,7 +26,6 @@ from ui.metrics import Metrics
 from ui.nav import ITEMS
 from ui.state import DownloadListModel
 from ui.tray import Tray
-from ui.views.capture import CaptureView
 from ui.views.downloads import DownloadsView
 from ui.views.history import HistoryView
 from ui.views.library import LibraryView
@@ -73,7 +72,6 @@ class Shell(QMainWindow):
         self.sidebar = Sidebar()
         self.views = QStackedWidget()
         self.downloads = DownloadsView(self.model, self.clock)
-        self.capture = CaptureView(self.clock)
         self.history = HistoryView()
         self.library = LibraryView()
         self.suggestions = SuggestionsView()
@@ -81,7 +79,6 @@ class Shell(QMainWindow):
         self.settings = SettingsView()
         for view in (
             self.downloads,
-            self.capture,
             self.history,
             self.library,
             self.suggestions,
