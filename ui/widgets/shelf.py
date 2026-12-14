@@ -54,6 +54,7 @@ class Shelf(QWidget):
         self.entries: list[tuple[str, str]] = []  # (acción, texto) del menú
         self.heading = QLabel(title)
         self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
+        self.heading.setProperty("role", "shelf-title")
         self.list = QListView()
         self.list.setObjectName("shelfList")
         self.list.setAccessibleName(title)

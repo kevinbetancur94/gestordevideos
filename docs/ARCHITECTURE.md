@@ -1397,3 +1397,14 @@ Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 
 - Un error de inicio de sesión ahora ofrece solo importar cookies.
 - El servidor conserva `core/sniffer` y `/candidates`; si no se vuelven a usar, se pueden
   quitar en otra pasada.
+
+## Rediseño de «Para ti»
+
+- **Ánimos con carácter:** cada ánimo tiene su degradado (`theme.MOOD_COLORS`, la única
+  tabla con esos colores) y su icono (`strings.UI_MOOD_ICONS`). El QSS genera una regla por
+  ánimo; los botones llenan el ancho de su fila y se reparten en más o menos columnas.
+- **Portada (`ui/widgets/hero.py`):** una tarjeta grande con miniatura, título, motivo y
+  botones Descargar, Ver en línea y Otra. Sale de la primera sugerencia con miniatura, en el
+  orden búsqueda, enviada, parecida; «Otra» recorre las demás. Sin miniaturas no se muestra.
+  La miniatura respeta el modo discreto igual que las tarjetas.
+- **Estantes:** el título lleva una barra de acento a la izquierda.

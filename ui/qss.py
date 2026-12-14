@@ -1,12 +1,34 @@
 """Hoja de estilos generada desde un tema. Las fuentes se fijan en código."""
 
 from ui.metrics import Metrics
-from ui.theme import Theme
+from ui.theme import MOOD_COLORS, Theme
 
 
 def build(theme: Theme) -> str:
     """Estilos de los widgets estándar."""
     radius = Metrics.RADIUS_CONTROL
+    moods = "".join(
+        f"""
+QPushButton[mood="{key}"] {{
+    border: 2px solid transparent;
+    border-radius: {Metrics.RADIUS_CARD}px;
+    color: {theme.text_primary};
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 {start}, stop:1 {end});
+}}
+QPushButton[mood="{key}"]:hover, QPushButton[mood="{key}"]:focus {{
+    border-color: {theme.text_primary};
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 {end}, stop:1 {start});
+}}
+QPushButton[mood="{key}"]:pressed {{ border-color: {theme.text_secondary}; }}
+QPushButton[mood="{key}"]:disabled {{
+    background: {theme.bg_elevated};
+    color: {theme.text_muted};
+}}
+"""
+        for key, (start, end) in MOOD_COLORS.items()
+    )
     return f"""
 QMainWindow, QStackedWidget {{ background: {theme.bg_base}; }}
 QWidget {{ color: {theme.text_primary}; }}
@@ -17,6 +39,17 @@ QWidget#statusBar {{
     background: {theme.bg_surface};
     border-top: 1px solid {theme.border};
 }}
+QLabel[role="shelf-title"] {{
+    border-left: 4px solid {theme.accent};
+    padding-left: {Metrics.S}px;
+}}
+QFrame#hero {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 {theme.bg_elevated}, stop:1 {theme.bg_surface});
+    border: 1px solid {theme.border_strong};
+    border-radius: {Metrics.RADIUS_DIALOG}px;
+}}
+QLabel[role="kicker"] {{ color: {theme.accent_hover}; }}
 QFrame#downloadCard {{
     background: {theme.bg_surface};
     border: {Metrics.FOCUS_W}px solid {theme.border};
@@ -277,4 +310,5 @@ QToolTip {{
     border-radius: {radius}px;
     padding: {Metrics.XS}px {Metrics.S}px;
 }}
+{moods}
 """

@@ -25,6 +25,7 @@ FROM_THEME = {
     "ACCENTS",
     "DEFAULT_ACCENT",
     "DARK",
+    "MOOD_COLORS",
 }
 
 

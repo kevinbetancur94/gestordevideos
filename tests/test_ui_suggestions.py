@@ -186,3 +186,57 @@ def test_recommended_shelf_has_a_remove_button_that_drops_the_card(
     qtbot.waitUntil(lambda: shelf.ids() == [], timeout=5000)
     assert not window.suggestions.home.teaser_row.isVisibleTo(window.suggestions)
     assert any(t.label.text() == strings.UI_RECO_REMOVED for t in window.toasts.shown)
+
+
+def with_thumb(n: int, kind: SuggestionKind = SuggestionKind.RELATED) -> Suggestion:
+    return tip(n, kind).model_copy(
+        update={"thumbnail_url": f"http://muestra.test/{n}.jpg"}
+    )
+
+
+def test_hero_shows_first_video_with_thumbnail_and_cycles(
+    view: SuggestionsView,
+) -> None:
+    assert view.hero.isHidden()  # sin sugerencias no hay portada
+    items = [
+        tip(0),  # sin miniatura: no sirve para la portada
+        with_thumb(1),
+        with_thumb(2, SuggestionKind.SEARCH),
+        with_thumb(3, SuggestionKind.RECOMMENDED),
+    ]
+    view.show_list(items, "listo")
+    # La búsqueda pesa más que lo enviado y que lo parecido.
+    assert view.hero.card is not None and view.hero.card.id == "search:2"
+    assert view.hero.isVisible()
+    assert "Video 2" in view.hero.title.text()
+    seen = []
+    for _ in range(3):
+        view.hero.next.click()
+        assert view.hero.card is not None
+        seen.append(view.hero.card.id)
+    assert seen == ["recommended:3", "related:1", "search:2"]  # y da la vuelta
+    downloads: list[str] = []
+    opened: list[str] = []
+    view.download.connect(downloads.append)
+    view.open_link.connect(opened.append)
+    view.hero.get.click()
+    view.hero.watch.click()
+    assert downloads == ["search:2"] and opened == ["search:2"]
+    view.show_list([tip(5)], "sin miniaturas")
+    assert view.hero.isHidden()
+
+
+def test_hero_kicker_follows_the_spicy_tone(view: SuggestionsView) -> None:
+    view.show_list([with_thumb(1)], "listo")
+    assert view.hero.kicker.text() == strings.UI_HERO_KICKER
+    view.set_spicy(True)
+    assert view.hero.kicker.text() == strings.UI_HERO_KICKER_SPICY
+
+
+def test_every_mood_has_its_own_colors_and_icon() -> None:
+    from ui import theme
+    from ui.widgets.for_you import MOODS
+
+    keys = [key for key, _ in MOODS]
+    assert set(keys) == set(theme.MOOD_COLORS) == set(strings.UI_MOOD_ICONS)
+    assert len(set(theme.MOOD_COLORS.values())) == len(keys)  # ninguno repetido

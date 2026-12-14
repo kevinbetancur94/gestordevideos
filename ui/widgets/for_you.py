@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -37,6 +38,7 @@ MOODS = (
     ("mature", strings.UI_MOOD_MATURE),
 )
 PER_ROW = 5
+MOOD_H = 52
 
 
 class ForYouPanel(QWidget):
@@ -72,7 +74,11 @@ class ForYouPanel(QWidget):
         self.grid = QGridLayout()
         self.grid.setSpacing(Metrics.S)
         for key, label in MOODS:
-            button = pill(label, primary=True)
+            button = pill(f"{strings.UI_MOOD_ICONS[key]}  {label}", primary=True)
+            button.setProperty("mood", key)
+            button.setFixedHeight(MOOD_H)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            button.setFont(text(Metrics.FONT_STRONG, QFont.Weight.DemiBold))
             button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
             self.moods[key] = button
         self._columns = 0
@@ -136,7 +142,7 @@ class ForYouPanel(QWidget):
         for index, button in enumerate(self.moods.values()):
             self.grid.addWidget(button, index // columns, index % columns)
         for column in range(len(MOODS) + 1):
-            self.grid.setColumnStretch(column, 1 if column == columns else 0)
+            self.grid.setColumnStretch(column, 1 if column < columns else 0)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         """Con menos ancho caben menos botones por fila: baja a más filas."""

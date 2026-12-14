@@ -720,6 +720,26 @@ UI_MOOD_DIRECT = "Directo al grano"
 UI_MOOD_HOMEMADE = "Casero"
 UI_MOOD_GIRLS = "Solo ellas"
 UI_MOOD_MATURE = "Madura experta"
+UI_HERO_KICKER = "Para ti, ahora"
+UI_HERO_KICKER_SPICY = "Esta noche, para ti"
+UI_HERO_NEXT = "Otra"
+UI_HERO_NAME = "Video destacado: {title}"
+UI_MOOD_ICONS = {
+    "soft": "🌙",
+    "intense": "🔥",
+    "new": "✨",
+    "romantic": "💞",
+    "tease": "😈",
+    "couple": "💑",
+    "wild": "🐺",
+    "night": "🌌",
+    "adrenaline": "⚡",
+    "laugh": "😂",
+    "direct": "🎯",
+    "homemade": "🏠",
+    "girls": "🌸",
+    "mature": "🍷",
+}
 UI_MOOD_SURPRISE = "Sorpréndeme"
 UI_HOME_MOOD_STATUS = "Elegido para tu ánimo."
 UI_HOME_MOOD_EMPTY = "Esta vez no encontré nada. Prueba otro ánimo."

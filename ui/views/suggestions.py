@@ -27,6 +27,7 @@ from ui.metrics import Metrics
 from ui.widgets.buttons import pill
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.for_you import ForYouPanel
+from ui.widgets.hero import HeroCard
 from ui.widgets.shelf import Card, Shelf
 
 SHELVES, EMPTY = 0, 1
@@ -95,6 +96,12 @@ class SuggestionsView(QWidget):
         self.reco_note.returnPressed.connect(self._send_reco)
         self.reco_button.clicked.connect(self._send_reco)
 
+        self.hero = HeroCard()
+        self.hero.download.connect(lambda id: self._chosen("download", id))
+        self.hero.open_link.connect(lambda id: self._chosen("open", id))
+        self.hero.another.connect(self._next_hero)
+        self._pool: list[Card] = []
+        self._hero_at = 0
         self.results = Shelf(strings.UI_SHELF_SEARCH)
         self.recommended = Shelf(strings.UI_SHELF_RECOMMENDED)
         self.related = Shelf(strings.UI_SHELF_RELATED)
@@ -173,6 +180,7 @@ class SuggestionsView(QWidget):
         stack.addWidget(self.others)
         stack.addWidget(self.others_hot)
         stack.addWidget(self.status)
+        stack.addWidget(self.hero)
         stack.addWidget(self.body, 1)
         stack.addWidget(privacy)
         self.scroller = QScrollArea()
@@ -244,7 +252,21 @@ class SuggestionsView(QWidget):
         self.recommended.set_cards(groups["recommended"])
         self.related.set_cards(groups["related"])
         self.tips.set_cards(groups["tips"])
+        # La portada sale de lo más personal: búsqueda, lo enviado, lo parecido.
+        self._pool = [
+            c
+            for kind in ("results", "recommended", "related")
+            for c in groups[kind]
+            if c.thumb
+        ]
+        self._hero_at = 0
+        self.hero.set_card(self._pool[0] if self._pool else None)
         self._sync_body()
+
+    def _next_hero(self) -> None:
+        if self._pool:
+            self._hero_at = (self._hero_at + 1) % len(self._pool)
+            self.hero.set_card(self._pool[self._hero_at])
 
     def set_recent(self, items: list[Download]) -> None:
         """Lo último descargado en este PC, con el archivo que haya."""
@@ -292,6 +314,9 @@ class SuggestionsView(QWidget):
         for shelf, title in zip(self.shelves, names, strict=True):
             shelf.set_title(title)
         self.home.set_spicy(spicy)
+        self.hero.set_kicker(
+            strings.UI_HERO_KICKER_SPICY if spicy else strings.UI_HERO_KICKER
+        )
 
     def set_targets(self, names: list[str]) -> None:
         """PCs a los que se puede dirigir una recomendación («todos» va primero)."""

@@ -72,6 +72,25 @@ ACCENTS: dict[str, tuple[str, str, str, str]] = {
 }
 
 
+# ánimo -> (inicio, fin) del degradado de su botón; el texto siempre es claro
+MOOD_COLORS: dict[str, tuple[str, str]] = {
+    "soft": ("#3B4BB5", "#5B7CFA"),
+    "intense": ("#B3261E", "#F2682B"),
+    "new": ("#0E8F7E", "#38C98B"),
+    "romantic": ("#C2185B", "#F06292"),
+    "tease": ("#8E24AA", "#E040A0"),
+    "couple": ("#D81B60", "#FF7A59"),
+    "wild": ("#C62828", "#FF9800"),
+    "night": ("#1A1B4B", "#5B2D8E"),
+    "adrenaline": ("#E65100", "#F5B700"),
+    "laugh": ("#2E7D32", "#C0CA33"),
+    "direct": ("#880E4F", "#FF2D6F"),
+    "homemade": ("#8D5B2A", "#D9954B"),
+    "girls": ("#AD1457", "#BA68C8"),
+    "mature": ("#4A148C", "#B03060"),
+}
+
+
 def set_accent(key: str) -> str:
     """Tema oscuro con ese acento (o el de fábrica si no existe); devuelve la clave."""
     chosen = key if key in ACCENTS else DEFAULT_ACCENT
