@@ -1,8 +1,13 @@
 """Tarjeta de la Biblioteca: miniatura 16:9, título, datos y etiquetas."""
 
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, QSize, Qt
+from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, QSize, Qt, Slot
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QStyle, QStyledItemDelegate, QStyleOptionViewItem
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+)
 
 from ui import icons, theme
 from ui.discreet import discreet, render
@@ -29,6 +34,14 @@ class LibraryDelegate(QStyledItemDelegate):
         super().__init__(parent)  # type: ignore[arg-type]
         self._cache: dict[tuple[str, str, bool], QImage] = {}
         loader.cleared.connect(self._cache.clear)
+        self._view = parent if isinstance(parent, QAbstractItemView) else None
+        loader.ready.connect(self._arrived)
+
+    @Slot(str)
+    def _arrived(self, _url: str) -> None:
+        """Llegó una imagen: se repinta, si no la tarjeta seguía vacía."""
+        if self._view is not None:
+            self._view.viewport().update()
 
     def sizeHint(
         self,

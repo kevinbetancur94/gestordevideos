@@ -1408,3 +1408,15 @@ Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 
   orden búsqueda, enviada, parecida; «Otra» recorre las demás. Sin miniaturas no se muestra.
   La miniatura respeta el modo discreto igual que las tarjetas.
 - **Estantes:** el título lleva una barra de acento a la izquierda.
+
+## Miniaturas más fiables
+
+- **Repintado:** las tarjetas de los estantes y de la Biblioteca no se repintaban cuando llegaba
+  una imagen (solo lo hacían el Historial y la miniatura grande), así que se veían vacías hasta
+  pasar el cursor o desplazar. `LibraryDelegate` ahora repinta su vista con `loader.ready`.
+- **Descarga:** 6 hilos en vez de 2, cabeceras de navegador y `Referer` del propio sitio, hasta 3
+  redirecciones (cada destino pasa por `allowed`, así que no se puede llegar a la red local) y
+  un reintento inmediato.
+- **Reintentos:** una URL que falló se vuelve a pedir pasados 45 s, hasta 3 veces en total, en
+  vez de quedar vacía hasta cambiar de ajuste.
+- Siguen sin guardarse en disco.

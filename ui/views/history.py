@@ -6,7 +6,7 @@ cada acción lo decide quien escuche las señales.
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPoint, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -109,7 +109,7 @@ class HistoryView(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.setItemDelegateForColumn(0, ThumbDelegate(self.table))
         self.table.setMouseTracking(True)
-        loader.ready.connect(lambda _: self.table.viewport().update())
+        loader.ready.connect(self._thumb_arrived)
         loader.cleared.connect(self.table.viewport().update)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
@@ -176,6 +176,11 @@ class HistoryView(QWidget):
         self.table.customContextMenuRequested.connect(self._menu)
         self.errors.triggered.connect(self._error_action)
         self.refresh()
+
+    @Slot(str)
+    def _thumb_arrived(self, _url: str) -> None:
+        """Método y no lambda: se desconecta solo al destruirse la vista."""
+        self.table.viewport().update()
 
     def query(self) -> Query:
         wanted, site = self.states.currentData(), self.sites.currentData()
