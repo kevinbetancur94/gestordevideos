@@ -4,6 +4,7 @@ Solo muestra y avisa: qué hay lo decide la API, y qué hace «Descargar» lo de
 quien escuche `download`.
 """
 
+import random
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -45,6 +46,7 @@ class SuggestionsView(QWidget):
     copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
     remove_reco = Signal(str)  # id de la recomendación que se elimina
     recommend = Signal(str, str, str)  # enlace, nota y PC destino (vacío = todos)
+    hero_hidden = Signal()  # la persona quitó la portada
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -100,6 +102,8 @@ class SuggestionsView(QWidget):
         self.hero.download.connect(lambda id: self._chosen("download", id))
         self.hero.open_link.connect(lambda id: self._chosen("open", id))
         self.hero.another.connect(self._next_hero)
+        self.hero.hide_requested.connect(self._hide_hero)
+        self.hero_enabled = True
         self._pool: list[Card] = []
         self._hero_at = 0
         self.results = Shelf(strings.UI_SHELF_SEARCH)
@@ -259,14 +263,28 @@ class SuggestionsView(QWidget):
             for c in groups[kind]
             if c.thumb
         ]
-        self._hero_at = 0
-        self.hero.set_card(self._pool[0] if self._pool else None)
+        # Empieza en uno al azar: con el orden fijo salía siempre el mismo.
+        self._hero_at = random.randrange(len(self._pool)) if self._pool else 0
+        self._show_hero()
         self._sync_body()
+
+    def _show_hero(self) -> None:
+        shown = self.hero_enabled and bool(self._pool)
+        self.hero.set_card(self._pool[self._hero_at] if shown else None)
+
+    def set_hero_enabled(self, on: bool) -> None:
+        self.hero_enabled = on
+        self._show_hero()
+        self._sync_body()
+
+    def _hide_hero(self) -> None:
+        self.set_hero_enabled(False)
+        self.hero_hidden.emit()
 
     def _next_hero(self) -> None:
         if self._pool:
             self._hero_at = (self._hero_at + 1) % len(self._pool)
-            self.hero.set_card(self._pool[self._hero_at])
+            self._show_hero()
 
     def set_recent(self, items: list[Download]) -> None:
         """Lo último descargado en este PC, con el archivo que haya."""

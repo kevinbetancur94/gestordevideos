@@ -723,6 +723,8 @@ UI_MOOD_MATURE = "Madura experta"
 UI_HERO_KICKER = "Para ti, ahora"
 UI_HERO_KICKER_SPICY = "Esta noche, para ti"
 UI_HERO_NEXT = "Otra"
+UI_HERO_HIDE = "Ocultar portada"
+UI_SET_HERO = "Mostrar una portada destacada en «Para ti»"
 UI_HERO_NAME = "Video destacado: {title}"
 UI_MOOD_ICONS = {
     "soft": "🌙",

@@ -27,6 +27,7 @@ class HeroCard(QFrame):
     download = Signal(str)
     open_link = Signal(str)
     another = Signal()
+    hide_requested = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -49,13 +50,15 @@ class HeroCard(QFrame):
         self.get = pill(strings.UI_ACT_DOWNLOAD, primary=True)
         self.watch = pill(strings.UI_ACT_WATCH)
         self.next = pill(strings.UI_HERO_NEXT)
+        self.dismiss = pill(strings.UI_HERO_HIDE)
         self.get.clicked.connect(self._download)
         self.watch.clicked.connect(self._open)
         self.next.clicked.connect(self.another)
+        self.dismiss.clicked.connect(self.hide_requested)
 
         buttons = QHBoxLayout()
         buttons.setSpacing(Metrics.S)
-        for button in (self.get, self.watch, self.next):
+        for button in (self.get, self.watch, self.next, self.dismiss):
             buttons.addWidget(button)
         buttons.addStretch(1)
         info = QWidget()

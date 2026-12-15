@@ -195,8 +195,9 @@ def with_thumb(n: int, kind: SuggestionKind = SuggestionKind.RELATED) -> Suggest
 
 
 def test_hero_shows_first_video_with_thumbnail_and_cycles(
-    view: SuggestionsView,
+    view: SuggestionsView, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr("ui.views.suggestions.random.randrange", lambda n: 0)
     assert view.hero.isHidden()  # sin sugerencias no hay portada
     items = [
         tip(0),  # sin miniatura: no sirve para la portada
@@ -240,3 +241,31 @@ def test_every_mood_has_its_own_colors_and_icon() -> None:
     keys = [key for key, _ in MOODS]
     assert set(keys) == set(theme.MOOD_COLORS) == set(strings.UI_MOOD_ICONS)
     assert len(set(theme.MOOD_COLORS.values())) == len(keys)  # ninguno repetido
+
+
+def test_hero_does_not_always_start_with_the_same_video(
+    view: SuggestionsView, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    items = [with_thumb(n) for n in range(5)]
+    starts = set()
+    for pick in range(5):
+        monkeypatch.setattr(
+            "ui.views.suggestions.random.randrange", lambda n, pick=pick: pick % n
+        )
+        view.show_list(items, "listo")
+        assert view.hero.card is not None
+        starts.add(view.hero.card.id)
+    assert len(starts) == 5
+
+
+def test_hero_can_be_hidden_and_shown_again(view: SuggestionsView) -> None:
+    view.show_list([with_thumb(1)], "listo")
+    assert view.hero.isVisible()
+    gone: list[bool] = []
+    view.hero_hidden.connect(lambda: gone.append(True))
+    view.hero.dismiss.click()
+    assert view.hero.isHidden() and gone == [True]
+    view.show_list([with_thumb(2)], "otra búsqueda")  # sigue oculta
+    assert view.hero.isHidden()
+    view.set_hero_enabled(True)
+    assert view.hero.isVisible()

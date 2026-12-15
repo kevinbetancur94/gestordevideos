@@ -38,6 +38,7 @@ from ui.widgets.status_bar import StatusBar
 from ui.widgets.toast import Toasts
 
 GEOMETRY = "ventana/geometria"
+HERO_KEY = "paraTi/portada"
 
 
 def apply_theme() -> None:
@@ -124,6 +125,11 @@ class Shell(QMainWindow):
         self.settings.auto_update_changed.connect(
             lambda on: app_update.remember_auto(store, on)
         )
+        hero_on = bool(store.value(HERO_KEY, True, type=bool))
+        self.suggestions.set_hero_enabled(hero_on)
+        self.settings.show_hero(hero_on)
+        self.settings.hero_changed.connect(lambda on: self._hero(store, on))
+        self.suggestions.hero_hidden.connect(lambda: self._hero(store, False))
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, len(ITEMS) + 1)]
         keys.append(("Ctrl+,", nav.SETTINGS))
         for sequence, index in keys:
@@ -137,6 +143,12 @@ class Shell(QMainWindow):
         saved = store.value(GEOMETRY)
         if isinstance(saved, QByteArray):
             self.restoreGeometry(saved)
+
+    def _hero(self, store: QSettings, on: bool) -> None:
+        """Mostrar u ocultar la portada de «Para ti»; se recuerda entre sesiones."""
+        store.setValue(HERO_KEY, on)
+        self.suggestions.set_hero_enabled(on)
+        self.settings.show_hero(on)
 
     def _accent(self, key: str) -> None:
         palettes.remember(self.store, palettes.apply(key))

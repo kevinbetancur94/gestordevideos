@@ -53,6 +53,7 @@ class SettingsView(QWidget):
     update_app = Signal()
     accent_changed = Signal(str)
     auto_update_changed = Signal(bool)
+    hero_changed = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -79,6 +80,8 @@ class SettingsView(QWidget):
         )
         self.auto_update = QCheckBox(strings.UI_SET_AUTO_UPDATE)
         self.auto_update.toggled.connect(self.auto_update_changed)
+        self.hero_toggle = QCheckBox(strings.UI_SET_HERO)
+        self.hero_toggle.toggled.connect(self.hero_changed)
         self.about = QLabel()
         self.about.setFont(mono(Metrics.FONT_CAPTION))
         self.about.setProperty("role", "secondary")
@@ -99,6 +102,7 @@ class SettingsView(QWidget):
             self.about,
             self.legal,
             self.auto_update,
+            self.hero_toggle,
             self.app_button,
             self.update_button,
             self.restore_button,
@@ -188,6 +192,11 @@ class SettingsView(QWidget):
         domain = item.data(Qt.ItemDataRole.UserRole) if item else None
         if domain:
             self.delete_domain.emit(domain)
+
+    def show_hero(self, on: bool) -> None:
+        self.hero_toggle.blockSignals(True)
+        self.hero_toggle.setChecked(on)
+        self.hero_toggle.blockSignals(False)
 
     def show_auto_update(self, on: bool) -> None:
         self.auto_update.blockSignals(True)
