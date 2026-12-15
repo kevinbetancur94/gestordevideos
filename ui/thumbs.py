@@ -1,9 +1,12 @@
 """Descarga y caché de miniaturas, siempre fuera del hilo de la interfaz."""
 
 import ipaddress
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
@@ -14,6 +17,9 @@ MAX_BYTES = 5_000_000
 TIMEOUT_S = 8.0
 KEEP = 300  # miniaturas en memoria; nada se guarda en disco
 THREADS = 6
+PER_HOST = 3  # descargas simultáneas a un mismo servidor
+BACKOFF_S = 0.4
+LOG_MAX = 200_000  # bytes del registro de fallos antes de empezar de nuevo
 ATTEMPTS = 2  # intentos por descarga
 MAX_REDIRECTS = 3
 RETRY_AFTER_S = 45.0  # una URL que falló se vuelve a pedir pasado este tiempo
@@ -41,30 +47,56 @@ def allowed(url: str) -> bool:
     return not (address.is_private or address.is_loopback or address.is_link_local)
 
 
-def _headers(url: str) -> dict[str, str]:
-    """Con un navegador de verdad y desde la propia página: muchos CDN lo exigen."""
+def _headers(url: str, referer: bool = True) -> dict[str, str]:
+    """Como un navegador; con `Referer` del propio sitio salvo que se pida sin él."""
     parts = urlsplit(url)
-    return {
+    headers = {
         "User-Agent": USER_AGENT,
         "Accept": "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8",
-        "Referer": f"{parts.scheme}://{parts.netloc}/",
     }
+    if referer:
+        headers["Referer"] = f"{parts.scheme}://{parts.netloc}/"
+    return headers
+
+
+FAILURES: dict[
+    str, str
+] = {}  # url -> por qué no se pudo; lo lee el cargador para el registro
+_host_slots: dict[str, threading.Semaphore] = {}
+_slots_lock = threading.Lock()
+
+
+def _slot(url: str) -> threading.Semaphore:
+    """Como mucho `PER_HOST` descargas a la vez por servidor: más suele dar 429."""
+    host = (urlsplit(url).hostname or "").lower()
+    with _slots_lock:
+        return _host_slots.setdefault(host, threading.Semaphore(PER_HOST))
 
 
 def download(url: str) -> bytes | None:
-    """Descarga la imagen o `None` si no se puede.
+    """Descarga la imagen o `None` si no se puede (el motivo queda en `FAILURES`).
 
     Sigue hasta `MAX_REDIRECTS` redirecciones, comprobando cada destino con `allowed`
-    (un servidor no puede mandarnos a la red local), y reintenta una vez.
+    (un servidor no puede mandarnos a la red local). Reintenta una vez, y el segundo
+    intento va sin `Referer`: algunos servidores rechazan el de otro sitio.
     """
-    for _ in range(ATTEMPTS):
-        data = _once(url)
-        if data is not None:
-            return data
+    if not allowed(url):
+        FAILURES[url] = "dirección no permitida"
+        return None
+    reason = ""
+    with _slot(url):
+        for attempt in range(ATTEMPTS):
+            if attempt:
+                time.sleep(BACKOFF_S)
+            data, reason = _once(url, referer=attempt == 0)
+            if data is not None:
+                FAILURES.pop(url, None)
+                return data
+    FAILURES[url] = reason
     return None
 
 
-def _once(url: str) -> bytes | None:
+def _once(url: str, referer: bool) -> tuple[bytes | None, str]:
     try:
         with httpx.Client(
             trust_env=False, timeout=TIMEOUT_S, follow_redirects=False
@@ -72,19 +104,40 @@ def _once(url: str) -> bytes | None:
             current = url
             for _ in range(MAX_REDIRECTS + 1):
                 if not allowed(current):
-                    return None
-                response = http.get(current, headers=_headers(current))
+                    return None, "dirección no permitida"
+                response = http.get(current, headers=_headers(current, referer))
                 if response.is_redirect and (where := response.headers.get("location")):
                     current = str(response.url.join(where))
                     continue
                 break
             else:
-                return None
-    except httpx.HTTPError:
-        return None
-    if response.status_code != 200 or len(response.content) > MAX_BYTES:
-        return None
-    return response.content
+                return None, "demasiadas redirecciones"
+    except httpx.HTTPError as error:
+        return None, f"red: {type(error).__name__}"
+    if response.status_code != 200:
+        return None, f"HTTP {response.status_code}"
+    if len(response.content) > MAX_BYTES:
+        return None, "imagen demasiado grande"
+    return response.content, ""
+
+
+def sniff(data: bytes) -> str:
+    """Tipo de archivo según sus primeros bytes, para el registro de fallos."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpeg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if data[:4] == b"GIF8":
+        return "gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    if data[4:8] == b"ftyp":
+        return (
+            "avif/heif" if data[8:12] in (b"avif", b"avis", b"heic", b"mif1") else "mp4"
+        )
+    if data.lstrip()[:1] == b"<":
+        return "html/svg"
+    return "desconocido"
 
 
 class _Job(QRunnable):
@@ -111,6 +164,7 @@ class ThumbLoader(QObject):
         self._asked: dict[str, float] = {}  # url -> cuándo se pidió
         self._failed: set[str] = set()
         self._tries: dict[str, int] = {}
+        self.log_path: Path | None = None  # registro de fallos; lo fija la aplicación
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(THREADS)
         self.fetched.connect(self._store)
@@ -135,6 +189,19 @@ class ThumbLoader(QObject):
             self._pool.start(_Job(self, url))
         return None
 
+    def _log(self, url: str, reason: str) -> None:
+        """Una línea por fallo en `miniaturas-fallos.log`: qué falla y por qué."""
+        if self.log_path is None:
+            return
+        line = f"{datetime.now():%Y-%m-%d %H:%M:%S}  {reason}  {url}\n"
+        try:
+            if self.log_path.exists() and self.log_path.stat().st_size > LOG_MAX:
+                self.log_path.unlink()
+            with self.log_path.open("a", encoding="utf-8") as out:
+                out.write(line)
+        except OSError:
+            pass  # el registro es una ayuda: sin él todo sigue igual
+
     def clear(self) -> None:
         """Olvida todo lo descargado; se volverá a pedir al mostrarlo."""
         self.images.clear()
@@ -148,6 +215,12 @@ class ThumbLoader(QObject):
         image = QImage.fromData(data) if data else QImage()
         if image.isNull():
             self._failed.add(url)  # se reintenta más tarde, no se da por perdida
+            reason = FAILURES.get(url) or (
+                f"no se pudo decodificar ({sniff(data)}, {len(data)} bytes)"
+                if data
+                else "sin datos"
+            )
+            self._log(url, reason)
             return
         self.images[url] = image
         while len(self.images) > KEEP:

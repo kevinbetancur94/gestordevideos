@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from api.security import load_credentials
 from core.storage.paths import user_paths
-from ui import app_update, fonts, shell, smoke
+from ui import app_update, fonts, shell, smoke, thumbs
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
 from ui.clipboard_watcher import ClipboardWatcher
@@ -69,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     token, port = load_credentials(paths.api)
     url = (options.api or f"http://127.0.0.1:{port}").rstrip("/")
     server = ApiProcess(config / "api.log")
+    thumbs.loader.log_path = config / "miniaturas-fallos.log"
     if not options.api and not answers(url, token):
         server.start()
     window = shell.Shell(QSettings(str(config / "ventana.ini"), ini))

@@ -1,5 +1,7 @@
 """Descarga de miniaturas: redirecciones, cabeceras, reintentos y repintado."""
 
+from pathlib import Path
+
 import httpx
 import pytest
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
@@ -8,7 +10,8 @@ from PySide6.QtWidgets import QApplication, QListView
 from pytestqt.qtbot import QtBot
 
 from ui import thumbs
-from ui.widgets.library_delegate import LibraryDelegate
+from ui.widgets.library_delegate import CARD, LibraryDelegate
+from ui.widgets.shelf import Card, Shelf
 
 
 def png() -> bytes:
@@ -125,3 +128,66 @@ def test_card_lists_repaint_when_an_image_arrives(
     monkeypatch.setattr(view.viewport(), "update", lambda: updates.append(1))
     thumbs.loader.ready.emit("http://a.test/x.jpg")
     assert updates == [1]
+
+
+def test_second_attempt_goes_without_referer_and_failure_is_explained(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(thumbs, "BACKOFF_S", 0)
+    seen: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("referer"))
+        return httpx.Response(403)
+
+    serve(monkeypatch, httpx.MockTransport(handler))
+    assert thumbs.download("http://cdn.test/x.jpg") is None
+    assert seen == ["http://cdn.test/", None]
+    assert thumbs.FAILURES["http://cdn.test/x.jpg"] == "HTTP 403"
+
+
+def test_hotlink_protection_is_bypassed_by_the_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(thumbs, "BACKOFF_S", 0)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.headers.get("referer"):
+            return httpx.Response(403)
+        return httpx.Response(200, content=b"imagen")
+
+    serve(monkeypatch, httpx.MockTransport(handler))
+    assert thumbs.download("http://cdn.test/y.jpg") == b"imagen"
+
+
+def test_sniff_names_formats_qt_cannot_read() -> None:
+    assert thumbs.sniff(b"\x00\x00\x00\x1cftypavif....") == "avif/heif"
+    assert thumbs.sniff(b"RIFF\x00\x00\x00\x00WEBPVP8 ") == "webp"
+    assert thumbs.sniff(b"<html>") == "html/svg"
+
+
+def test_failed_decode_is_written_to_the_log(
+    tmp_path: Path, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    loader = thumbs.ThumbLoader()
+    log = tmp_path / "fallos.log"
+    loader.log_path = log
+    monkeypatch.setattr(thumbs, "download", lambda url: b"RIFF\0\0\0\0WEBPVP8 ")
+    loader.get("http://cdn.test/z.webp")
+    qtbot.waitUntil(log.exists, timeout=5000)
+    text = log.read_text(encoding="utf-8")
+    assert "http://cdn.test/z.webp" in text
+    assert "webp" in text
+
+
+def test_shelf_wraps_into_rows_without_scrollbars(qtbot: QtBot) -> None:
+    shelf = Shelf("Título")
+    qtbot.addWidget(shelf)
+    shelf.resize(CARD.width() * 3 + 40, 600)
+    shelf.show()
+    shelf.set_cards([Card(id=str(n), title=f"video {n}") for n in range(7)])
+    qtbot.waitUntil(lambda: shelf.list.height() >= CARD.height() * 3, timeout=3000)
+    scrollbar = shelf.list.horizontalScrollBar()
+    assert not scrollbar.isVisible()
+    shelf.resize(CARD.width() * 7 + 40, 600)
+    qtbot.waitUntil(lambda: shelf.list.height() < CARD.height() * 2, timeout=3000)

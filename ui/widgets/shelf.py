@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
-from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
+from PySide6.QtGui import QFont, QResizeEvent, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
@@ -27,8 +27,6 @@ from ui.widgets.library_delegate import (
     THUMB_URL,
     LibraryDelegate,
 )
-
-SCROLLBAR = 16
 
 
 @dataclass(frozen=True)
@@ -61,8 +59,8 @@ class Shelf(QWidget):
         self.list.setModel(self.model)
         self.list.setViewMode(QListView.ViewMode.IconMode)
         self.list.setFlow(QListView.Flow.LeftToRight)
-        self.list.setWrapping(False)
-        self.list.setResizeMode(QListView.ResizeMode.Fixed)
+        self.list.setWrapping(True)  # las tarjetas bajan de fila en vez de desplazarse
+        self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.list.setMovement(QListView.Movement.Static)
         self.list.setUniformItemSizes(True)
         self.list.setGridSize(CARD)
@@ -72,8 +70,9 @@ class Shelf(QWidget):
         self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.list.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.list.setItemDelegate(LibraryDelegate(self.list))
-        self.list.setFixedHeight(CARD.height() + SCROLLBAR)
         self.list.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setFixedHeight(CARD.height())
         self.list.activated.connect(self._activate)
         self.list.doubleClicked.connect(self._activate)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -101,7 +100,18 @@ class Shelf(QWidget):
         self.list.selectionModel().currentChanged.connect(self._sync_bar)
         self.model.modelReset.connect(self._sync_bar)
         self.model.rowsRemoved.connect(self._sync_bar)
+        self.model.rowsRemoved.connect(self._fit)
         self.setVisible(False)
+
+    def _fit(self, *_: object) -> None:
+        """Alto justo para todas las filas con el ancho actual (sin desplazamiento)."""
+        columns = max(1, self.list.width() // CARD.width())
+        rows = max(1, -(-self.model.rowCount() // columns))
+        self.list.setFixedHeight(rows * CARD.height() + 2)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit()
 
     def set_cards(self, cards: list[Card]) -> None:
         self.model.clear()
@@ -115,6 +125,7 @@ class Shelf(QWidget):
             cell.setToolTip(card.tooltip or card.title)
             self.model.appendRow(cell)
         self.setVisible(bool(cards))
+        self._fit()
 
     def set_badge(self, id: str, label: str) -> None:
         for row in range(self.model.rowCount()):
