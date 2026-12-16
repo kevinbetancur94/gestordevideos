@@ -236,3 +236,43 @@ def test_search_bar_shows_results_in_their_own_shelf(
         "hot",
         "cold",
     ]
+
+
+def test_videos_in_scans_subfolders_and_skips_hidden_and_other_files(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "sub").mkdir()
+    (tmp_path / ".parciales").mkdir()
+    for name in ("a.mp4", "sub/b.MKV", ".parciales/c.mp4", "nota.txt", "sub/.d.mp4"):
+        (tmp_path / name).write_bytes(b"x")
+    found = {p.relative_to(tmp_path).as_posix() for p in home.videos_in(str(tmp_path))}
+    assert found == {"a.mp4", "sub/b.MKV"}
+    assert home.videos_in(str(tmp_path / "no-existe")) == []
+
+
+def test_surprise_plays_videos_found_in_the_current_download_folder(
+    app_: App,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    from core.api_schema import DownloadList
+
+    window, controller, _ = app_
+    suggestions = SuggestionsController(window.suggestions, controller)
+    keep = HomeController(window.suggestions, controller, suggestions)
+    assert controller.settings is not None
+    folder = tmp_path / "nueva"
+    folder.mkdir()
+    monkeypatch.setattr(
+        controller,
+        "settings",
+        controller.settings.model_copy(update={"download_dir": str(folder)}),
+    )
+    opened: list[str] = []
+    monkeypatch.setattr(controller, "_open", lambda path, action: opened.append(path))
+    empty = DownloadList(items=[], total=0)
+    keep.pick(empty)  # carpeta sin videos y sin historial: avisa, no abre
+    assert opened == []
+    (folder / "mio.mp4").write_bytes(b"x")  # un video que no pasó por la app
+    keep.pick(empty)
+    assert opened == [str(folder / "mio.mp4")]

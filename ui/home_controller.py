@@ -163,17 +163,26 @@ class HomeController:
         )
 
     def pick(self, page: DownloadList) -> None:
-        """Un video descargado al azar, distinto del anterior, y lo abre."""
-        options = [
-            d
-            for d in page.items
-            if d.path and Path(d.path).is_file() and d.id != self._last_pick
-        ]
+        """Un video al azar, distinto del anterior, y lo abre.
+
+        Sale del historial y de lo que haya hoy en la carpeta de descargas, así que
+        sigue funcionando si la persona cambió de carpeta o añadió videos a mano.
+        """
+        titles: dict[str, str] = {}  # ruta -> título
+        for d in page.items:
+            if d.path and Path(d.path).is_file():
+                titles[str(Path(d.path))] = d.title or d.url
+        folder = self.main.settings.download_dir if self.main.settings else ""
+        if folder:
+            for found in home.videos_in(folder):
+                titles.setdefault(str(found), found.stem)
+        options = [p for p in titles if p != self._last_pick]
         if not options:
             self.main.window.toasts.show(strings.UI_HOME_SURPRISE_NONE)
             return
-        chosen: Download = random.choice(options)
-        self._last_pick = chosen.id
-        title = chosen.title or chosen.url
-        self.main.window.toasts.show(strings.UI_HOME_SURPRISE_PICK.format(title=title))
-        self.main._open(chosen.path, Action.PLAY)
+        chosen = random.choice(options)
+        self._last_pick = chosen
+        self.main.window.toasts.show(
+            strings.UI_HOME_SURPRISE_PICK.format(title=titles[chosen])
+        )
+        self.main._open(chosen, Action.PLAY)

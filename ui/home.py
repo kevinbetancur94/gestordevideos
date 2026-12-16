@@ -1,5 +1,8 @@
 """Textos del inicio «Para ti» que dependen de la hora o de los datos (sin widgets)."""
 
+import os
+from pathlib import Path
+
 import strings
 from core.api_schema import Source, SourceCheck, WeeklySummary
 from core.suggest.sources import valid
@@ -60,3 +63,28 @@ def format_report(items: list[SourceCheck]) -> str:
         for c in ordered
     ]
     return "\n".join(lines)
+
+
+VIDEO_EXT = frozenset(
+    (".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".ts", ".flv", ".wmv", ".mpg")
+)
+SCAN_MAX = 20_000  # archivos revisados como mucho: una carpeta enorme no cuelga la app
+
+
+def videos_in(folder: str) -> list[Path]:
+    """Los videos de la carpeta de descargas, incluidas sus subcarpetas.
+
+    Salta las carpetas ocultas (`.parciales` guarda lo que aún se descarga) y los
+    archivos de fragmentos; si la carpeta no existe devuelve una lista vacía.
+    """
+    found: list[Path] = []
+    seen = 0
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in files:
+            seen += 1
+            if seen > SCAN_MAX:
+                return found
+            if Path(name).suffix.lower() in VIDEO_EXT and not name.startswith("."):
+                found.append(Path(root) / name)
+    return found
