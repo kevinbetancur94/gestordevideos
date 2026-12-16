@@ -13,7 +13,7 @@ from core.api_schema import (
 )
 from core.contracts import JobState
 from core.sync import share
-from ui import nav
+from ui import home, nav
 from ui.controller import Controller
 from ui.suggestions_controller import can_recommend
 from ui.views.library import LibraryView
@@ -79,6 +79,8 @@ class LibraryController:
                 self.main.settings.device_name if self.main.settings else ""
             )
             mine = [d for d in page.items if d.device in (None, own)]
+            folder = self.main.settings.download_dir if self.main.settings else ""
+            mine = home.relocate(mine, folder)
             self.main.client.tags(lambda tags: got_tags(mine, tags), self.main._failed)
 
         self.main.client.history(

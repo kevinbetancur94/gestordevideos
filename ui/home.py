@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import strings
-from core.api_schema import Source, SourceCheck, WeeklySummary
+from core.api_schema import Download, Source, SourceCheck, WeeklySummary
 from core.suggest.sources import valid
 
 
@@ -88,3 +88,31 @@ def videos_in(folder: str) -> list[Path]:
             if Path(name).suffix.lower() in VIDEO_EXT and not name.startswith("."):
                 found.append(Path(root) / name)
     return found
+
+
+def relocate(items: list[Download], folder: str) -> list[Download]:
+    """Encuentra en la carpeta actual los archivos que ya no están donde se guardaron.
+
+    Pasa al cambiar la carpeta de descargas: las rutas del historial quedan viejas,
+    pero si el archivo se movió con el mismo nombre se enlaza de nuevo. Los que no
+    aparecen se dejan tal cual (se verán como «el archivo ya no está»).
+    """
+    lost = [d for d in items if d.path and not Path(d.path).is_file()]
+    if not lost or not folder:
+        return items
+    names: dict[str, str] = {}
+    seen = 0
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for name in files:
+            seen += 1
+            if seen > SCAN_MAX:
+                break
+            names.setdefault(name.casefold(), str(Path(root) / name))
+    fixed = []
+    for d in items:
+        found = (
+            names.get(Path(d.path).name.casefold()) if d in lost and d.path else None
+        )
+        fixed.append(d.model_copy(update={"path": found}) if found else d)
+    return fixed

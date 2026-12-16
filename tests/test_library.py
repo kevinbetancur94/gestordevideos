@@ -216,3 +216,36 @@ def test_recent_chip_filters_by_date_and_all_resets(qtbot: QtBot) -> None:
     view.chips.all_button.click()
     view.chips.recent_button.click()
     assert view.model.rowCount() == 2
+
+
+def test_relocate_relinks_files_that_moved_to_the_current_folder(
+    tmp_path: Path,
+) -> None:
+    from datetime import UTC, datetime
+
+    from core.api_schema import Download
+    from ui import home
+
+    def done(id: str) -> Download:
+        now = datetime.now(UTC)
+        return Download(
+            id=id, url=f"https://x.test/{id}", title=id, site="x",
+            state=JobState.COMPLETED, paused=False, dismissed=False, is_live=False,
+            path=None, size_bytes=None, duration_s=None, quality=None,
+            thumbnail_url=None, error=None, progress=None,
+            created_at=now, finished_at=now,
+        )  # fmt: skip
+
+    new = tmp_path / "nueva" / "sub"
+    new.mkdir(parents=True)
+    (new / "Clip.MP4").write_bytes(b"x")
+    stay = tmp_path / "queda.mp4"
+    stay.write_bytes(b"x")
+    moved = done("a").model_copy(update={"path": str(tmp_path / "vieja" / "clip.mp4")})
+    kept = done("b").model_copy(update={"path": str(stay)})
+    gone = done("c").model_copy(update={"path": str(tmp_path / "vieja" / "nada.mp4")})
+    result = home.relocate([moved, kept, gone], str(tmp_path / "nueva"))
+    assert result[0].path == str(new / "Clip.MP4")
+    assert result[1].path == str(stay)
+    assert result[2].path == gone.path  # no está en ningún sitio: se queda como falta
+    assert home.relocate([kept], str(tmp_path / "nueva")) == [kept]
