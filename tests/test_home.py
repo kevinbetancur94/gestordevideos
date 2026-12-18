@@ -80,7 +80,7 @@ def test_mood_picks_respect_the_adult_confirmation() -> None:
     soft = moods.pick("soft", chosen, True, [], rng)
     assert set(soft) <= {"erotico", "accion", "terror"}
     intense = moods.pick("intense", chosen, True, [], rng)
-    assert intense == ["porno"]
+    assert set(intense) <= {"erotico", "accion", "terror"}  # nunca lo explícito
     safe = moods.pick("intense", chosen, False, [], rng)
     assert set(safe) <= set(tastes.GENERAL)
     assert set(moods.pick("new", chosen, True, [], rng)).isdisjoint(chosen)
@@ -90,6 +90,13 @@ def test_mood_picks_respect_the_adult_confirmation() -> None:
         general = moods.pick(name, ["terror"], False, [], rng)
         assert general and set(general) <= set(tastes.GENERAL)
         assert set(moods.pick(name, [], True, [], rng)) <= set(tastes.ALL)
+        if name != "forbidden":
+            for _ in range(20):  # aunque haya marcado explícitos, no se usan
+                got = moods.pick(name, list(tastes.ALL), True, ["porno"], rng)
+                assert set(got).isdisjoint(tastes.EXPLICIT), name
+    forbidden = moods.pick("forbidden", ["porno", "accion"], True, [], rng)
+    assert forbidden == ["porno"]
+    assert set(moods.pick("forbidden", [], True, [], rng)) <= set(tastes.EXPLICIT)
 
 
 def test_api_weekly_and_mood(parts: tuple[TestClient, FakeSearch, object]) -> None:  # noqa: F811

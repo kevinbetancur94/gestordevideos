@@ -35,7 +35,6 @@ MOODS = (
     ("direct", strings.UI_MOOD_DIRECT),
     ("homemade", strings.UI_MOOD_HOMEMADE),
     ("girls", strings.UI_MOOD_GIRLS),
-    ("mature", strings.UI_MOOD_MATURE),
     ("forbidden", strings.UI_MOOD_FORBIDDEN),
 )
 PER_ROW = 5

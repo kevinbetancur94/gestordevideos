@@ -723,7 +723,6 @@ UI_MOOD_LAUGH = "Para reír"
 UI_MOOD_DIRECT = "Directo al grano"
 UI_MOOD_HOMEMADE = "Casero"
 UI_MOOD_GIRLS = "Solo ellas"
-UI_MOOD_MATURE = "Madura experta"
 UI_MOOD_FORBIDDEN = "Prohibido"
 UI_HERO_KICKER = "Para ti, ahora"
 UI_HERO_KICKER_SPICY = "Esta noche, para ti"
@@ -751,7 +750,6 @@ UI_MOOD_ICONS = {
     "direct": "🎯",
     "homemade": "🏠",
     "girls": "🌸",
-    "mature": "🍷",
     "forbidden": "🚫",
 }
 UI_MOOD_SURPRISE = "Sorpréndeme"

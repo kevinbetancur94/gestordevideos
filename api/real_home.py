@@ -59,7 +59,6 @@ NAMES = {
     "direct": "directo",
     "homemade": "casero",
     "girls": "solo ellas",
-    "mature": "madura experta",
     "forbidden": "prohibido",
 }
 

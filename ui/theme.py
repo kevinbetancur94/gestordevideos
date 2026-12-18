@@ -87,7 +87,6 @@ MOOD_COLORS: dict[str, tuple[str, str]] = {
     "direct": ("#880E4F", "#FF2D6F"),
     "homemade": ("#8D5B2A", "#D9954B"),
     "girls": ("#AD1457", "#BA68C8"),
-    "mature": ("#4A148C", "#B03060"),
     "forbidden": ("#12000A", "#D50032"),
 }
 

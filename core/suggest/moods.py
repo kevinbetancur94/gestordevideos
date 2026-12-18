@@ -20,31 +20,24 @@ Mood = Literal[
     "direct",
     "homemade",
     "girls",
-    "mature",
     "forbidden",
 ]
 PER_MOOD = 4  # consultas por ánimo
 FALLBACK = ("accion", "suspenso", "aventura")
+# Solo «Prohibido» busca porno. Los demás ánimos se quedan en lo sugerente y lo
+# general, aunque la persona haya marcado etiquetas explícitas en «Mis gustos».
 # Ánimos con etiquetas propias; si la persona marcó alguna de ellas se usan primero.
 POOLS: dict[Mood, tuple[str, ...]] = {
-    "romantic": ("pasional", "sensual", "parejas", "erotico", "drama", "musica"),
-    "tease": ("lenceria", "sensual", "erotico", "solo_adultos", "comedia"),
-    "couple": ("parejas", "pasional", "sensual", "lenceria", "lesbico", "drama"),
-    "wild": ("porno", "amateur", "maduras", "lesbico", "parejas", "accion"),
+    "romantic": ("pasional", "sensual", "erotico", "drama", "musica"),
+    "tease": ("sensual", "erotico", "solo_adultos", "pasional", "comedia"),
+    "couple": ("pasional", "sensual", "erotico", "drama", "comedia"),
+    "wild": ("erotico", "sensual", "pasional", "accion", "aventura", "terror"),
     "night": ("misterio", "suspenso", "terror", "erotico", "pasional", "solo_adultos"),
     "adrenaline": ("accion", "aventura", "ciencia_ficcion", "suspenso", "terror"),
-    "direct": ("porno", "amateur", "pov", "latinas", "rubias", "morenas"),
-    "homemade": ("amateur", "parejas", "pov", "latinas", "maduras"),
-    "girls": ("lesbico", "lenceria", "masajes", "sensual", "rubias", "morenas"),
-    "mature": ("maduras", "lenceria", "pasional", "masajes", "latinas"),
-    "forbidden": (
-        "solo_adultos",
-        "erotico",
-        "lenceria",
-        "amateur",
-        "pasional",
-        "misterio",
-    ),
+    "direct": ("solo_adultos", "erotico", "sensual", "pasional"),
+    "homemade": ("sensual", "pasional", "drama", "comedia", "musica"),
+    "girls": ("sensual", "erotico", "pasional", "drama", "musica"),
+    "forbidden": tastes.EXPLICIT,
     "laugh": ("comedia", "animacion", "musica", "documentales", "aventura"),
 }
 
@@ -58,14 +51,15 @@ def pick(
 ) -> list[str]:
     """Identificadores del catálogo a buscar; sin los +18 si no se confirmó."""
     rng = rng or random.Random()
-    allowed = tastes.ALL if adult else tastes.GENERAL
+    allowed: tuple[str, ...] = tastes.ALL if adult else tastes.GENERAL
+    if mood != "forbidden":  # lo explícito vive solo en «Prohibido»
+        allowed = tuple(t for t in allowed if t not in tastes.EXPLICIT)
     mine = [t for t in chosen if t in allowed]
     if mood == "soft":
         pool = [t for t in mine if t in tastes.SUGGESTIVE or t in tastes.GENERAL]
     elif mood == "intense":
-        pool = [t for t in mine if t in tastes.EXPLICIT] or [
-            t for t in mine if t in tastes.SUGGESTIVE
-        ]
+        wanted = (*tastes.SUGGESTIVE, "accion", "terror", "suspenso")
+        pool = [t for t in mine if t in wanted] or [t for t in wanted if t in allowed]
     elif mood == "same":
         pool = [t for t in week if t in allowed]
     elif mood in POOLS:
