@@ -48,6 +48,7 @@ class StatsView(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         title = QLabel(strings.UI_STATS_TITLE)
+        title.setProperty("role", "page-title")
         title.setFont(text(Metrics.FONT_H2, QFont.Weight.DemiBold))
         self.button = QPushButton(strings.UI_STATS_REFRESH)
         self.button.setProperty("role", "action")

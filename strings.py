@@ -241,7 +241,11 @@ UI_OB_BACK = "Atrás"
 UI_OB_NEXT = "Continuar"
 UI_OB_FINISH = "Empezar"
 UI_EMPTY_DOWNLOADS = "Aquí no hay nada… todavía."
-UI_EMPTY_DOWNLOADS_HINT = "Las descargas aparecerán en esta vista."
+UI_EMPTY_DOWNLOADS_HINT = (
+    "Pega un enlace arriba, o deja que la app te proponga algo para empezar."
+)
+UI_EMPTY_GO_SUGGESTIONS = "✨  Ver qué hay para ti"
+UI_EMPTY_GO_ROULETTE = "🎰  Probar la ruleta"
 UI_EMPTY_HISTORY = "Sin pasado, de momento."
 UI_EMPTY_HISTORY_HINT = "Lo que descargues quedará guardado aquí."
 UI_EMPTY_SETTINGS = "Todo a tu gusto, pronto."
@@ -720,9 +724,16 @@ UI_MOOD_DIRECT = "Directo al grano"
 UI_MOOD_HOMEMADE = "Casero"
 UI_MOOD_GIRLS = "Solo ellas"
 UI_MOOD_MATURE = "Madura experta"
+UI_MOOD_FORBIDDEN = "Prohibido"
 UI_HERO_KICKER = "Para ti, ahora"
 UI_HERO_KICKER_SPICY = "Esta noche, para ti"
 UI_HERO_NEXT = "Otra"
+UI_ROULETTE_BUTTON = "🎰  Ruleta"
+UI_ROULETTE_TITLE = "Ruleta"
+UI_ROULETTE_KICKER = "La ruleta eligió"
+UI_ROULETTE_KICKER_SPICY = "La ruleta dice que esta noche…"
+UI_ROULETTE_SPIN = "Girar otra vez"
+UI_ROULETTE_EMPTY = "Aún no hay sugerencias para girar. Prueba un ánimo o busca algo."
 UI_HERO_HIDE = "Ocultar portada"
 UI_SET_HERO = "Mostrar una portada destacada en «Para ti»"
 UI_HERO_NAME = "Video destacado: {title}"
@@ -741,6 +752,7 @@ UI_MOOD_ICONS = {
     "homemade": "🏠",
     "girls": "🌸",
     "mature": "🍷",
+    "forbidden": "🚫",
 }
 UI_MOOD_SURPRISE = "Sorpréndeme"
 UI_HOME_MOOD_STATUS = "Elegido para tu ánimo."

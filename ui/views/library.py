@@ -62,6 +62,7 @@ class LibraryView(QWidget):
         self.model = QStandardItemModel(self)
 
         title = QLabel(strings.UI_LIB_TITLE)
+        title.setProperty("role", "page-title")
         title.setFont(text(Metrics.FONT_H2, QFont.Weight.DemiBold))
         self.search = QLineEdit()
         self.search.setPlaceholderText(strings.UI_LIB_SEARCH)

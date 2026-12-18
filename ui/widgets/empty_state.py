@@ -2,7 +2,7 @@
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ui import icons, theme
 from ui.fonts import text
@@ -27,9 +27,17 @@ class EmptyState(QWidget):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             label.setWordWrap(True)  # en un panel estrecho el texto baja de línea
             layout.addWidget(label)
+        self.button_row = QHBoxLayout()
+        self.button_row.setSpacing(Metrics.M)
+        self.button_row.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        layout.addLayout(self.button_row)
         layout.addStretch()
         theme.bus.changed.connect(self._paint_icon)
         self._paint_icon()
+
+    def add_action(self, button: QPushButton) -> None:
+        """Un botón bajo el texto: lleva a algo que hacer en vez de dejar un vacío."""
+        self.button_row.addWidget(button)
 
     def _paint_icon(self) -> None:
         self.image.setPixmap(

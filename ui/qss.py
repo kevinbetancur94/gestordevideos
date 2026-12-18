@@ -39,6 +39,10 @@ QWidget#statusBar {{
     background: {theme.bg_surface};
     border-top: 1px solid {theme.border};
 }}
+QLabel[role="page-title"] {{
+    border-left: 5px solid {theme.accent};
+    padding-left: {Metrics.M}px;
+}}
 QLabel[role="shelf-title"] {{
     border-left: 4px solid {theme.accent};
     padding-left: {Metrics.S}px;
@@ -51,11 +55,15 @@ QFrame#hero {{
 }}
 QLabel[role="kicker"] {{ color: {theme.accent_hover}; }}
 QFrame#downloadCard {{
-    background: {theme.bg_surface};
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {theme.bg_elevated}, stop:1 {theme.bg_surface});
     border: {Metrics.FOCUS_W}px solid {theme.border};
     border-radius: {Metrics.RADIUS_CARD}px;
 }}
-QFrame#downloadCard:focus {{ border-color: {theme.accent}; }}
+QFrame#downloadCard:hover, QFrame#downloadCard:focus {{
+    border-color: {theme.accent};
+}}
+QFrame#statCard:hover {{ border-color: {theme.accent}; }}
 QLabel[role="chip"] {{
     background: {theme.bg_elevated};
     color: {theme.text_secondary};

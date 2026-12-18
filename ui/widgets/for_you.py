@@ -36,6 +36,7 @@ MOODS = (
     ("homemade", strings.UI_MOOD_HOMEMADE),
     ("girls", strings.UI_MOOD_GIRLS),
     ("mature", strings.UI_MOOD_MATURE),
+    ("forbidden", strings.UI_MOOD_FORBIDDEN),
 )
 PER_ROW = 5
 MOOD_H = 52
@@ -46,6 +47,7 @@ class ForYouPanel(QWidget):
 
     mood = Signal(str)
     surprise = Signal()
+    roulette = Signal()
     reveal = Signal()
     hide_again = Signal()
     sources = Signal()
@@ -87,6 +89,9 @@ class ForYouPanel(QWidget):
         self.surprise_button = pill(strings.UI_MOOD_SURPRISE)
         self.surprise_button.clicked.connect(self.surprise)
         row.addWidget(self.surprise_button)
+        self.roulette_button = pill(strings.UI_ROULETTE_BUTTON)
+        self.roulette_button.clicked.connect(self.roulette)
+        row.addWidget(self.roulette_button)
         self.sources_button = pill(strings.UI_SRC_BUTTON)
         self.sources_button.clicked.connect(self.sources)
         row.addWidget(self.sources_button)

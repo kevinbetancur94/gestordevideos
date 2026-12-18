@@ -276,3 +276,17 @@ def test_surprise_plays_videos_found_in_the_current_download_folder(
     (folder / "mio.mp4").write_bytes(b"x")  # un video que no pasó por la app
     keep.pick(empty)
     assert opened == [str(folder / "mio.mp4")]
+
+
+def test_empty_downloads_buttons_lead_to_suggestions_and_roulette(
+    app_: App,  # noqa: F811
+    qtbot: QtBot,
+) -> None:
+    window, _, _ = app_
+    window.sidebar.select(nav.DOWNLOADS)
+    window.downloads.open_suggestions.emit()
+    assert window.views.currentIndex() == nav.SUGGESTIONS
+    window.sidebar.select(nav.DOWNLOADS)
+    window.downloads.open_roulette.emit()  # sin sugerencias cargadas: lo dice
+    assert window.views.currentIndex() == nav.SUGGESTIONS
+    assert strings.UI_ROULETTE_EMPTY in window.suggestions.status.text()

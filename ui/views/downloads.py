@@ -24,6 +24,7 @@ from ui.fonts import text
 from ui.metrics import Metrics
 from ui.state import DownloadListModel, Filter
 from ui.views.analysis_panel import AnalysisPanel
+from ui.widgets.buttons import pill
 from ui.widgets.command_bar import CommandBar
 from ui.widgets.download_card import DownloadCard, actions_of
 from ui.widgets.empty_state import EmptyState
@@ -48,6 +49,8 @@ class DownloadsView(QWidget):
     bulk = Signal(list)
     batch = Signal(str)  # valor de `batch_actions.Batch`
     action = Signal(str, str)  # id de la descarga y valor de `Action`
+    open_suggestions = Signal()  # desde el estado vacío
+    open_roulette = Signal()
 
     def __init__(
         self,
@@ -80,6 +83,12 @@ class DownloadsView(QWidget):
         self.empty = EmptyState(
             "download", strings.UI_EMPTY_DOWNLOADS, strings.UI_EMPTY_DOWNLOADS_HINT
         )
+        suggest = pill(strings.UI_EMPTY_GO_SUGGESTIONS, primary=True)
+        spin = pill(strings.UI_EMPTY_GO_ROULETTE)
+        suggest.clicked.connect(self.open_suggestions)
+        spin.clicked.connect(self.open_roulette)
+        self.empty.add_action(suggest)
+        self.empty.add_action(spin)
         self.holder = QWidget()
         self.rows = QVBoxLayout(self.holder)
         self.rows.setContentsMargins(0, 0, Metrics.S, 0)

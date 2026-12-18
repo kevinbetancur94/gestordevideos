@@ -29,6 +29,7 @@ from ui.widgets.buttons import pill
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.for_you import ForYouPanel
 from ui.widgets.hero import HeroCard
+from ui.widgets.roulette import RouletteDialog
 from ui.widgets.shelf import Card, Shelf
 
 SHELVES, EMPTY = 0, 1
@@ -52,6 +53,7 @@ class SuggestionsView(QWidget):
         super().__init__(parent)
 
         title = QLabel(strings.UI_SUGGEST_TITLE)
+        title.setProperty("role", "page-title")
         title.setFont(text(Metrics.FONT_H2, QFont.Weight.DemiBold))
         hint = QLabel(strings.UI_SUGGEST_HINT)
         hint.setProperty("role", "secondary")
@@ -104,6 +106,9 @@ class SuggestionsView(QWidget):
         self.hero.another.connect(self._next_hero)
         self.hero.hide_requested.connect(self._hide_hero)
         self.hero_enabled = True
+        self.spicy = False
+        self._all: list[Card] = []
+        self.home.roulette.connect(self._open_roulette)
         self._pool: list[Card] = []
         self._hero_at = 0
         self.results = Shelf(strings.UI_SHELF_SEARCH)
@@ -264,6 +269,12 @@ class SuggestionsView(QWidget):
             if c.thumb
         ]
         # Empieza en uno al azar: con el orden fijo salía siempre el mismo.
+        self._all = [
+            c
+            for kind in ("results", "recommended", "related", "tips")
+            for c in groups[kind]
+            if c.thumb
+        ]
         self._hero_at = random.randrange(len(self._pool)) if self._pool else 0
         self._show_hero()
         self._sync_body()
@@ -310,8 +321,24 @@ class SuggestionsView(QWidget):
         any_cards = any(not s.isHidden() for s in self.shelves)
         self.body.setCurrentIndex(SHELVES if any_cards else EMPTY)
 
+    def _open_roulette(self) -> None:
+        """Ruleta con todo lo cargado que tiene miniatura; sin nada, lo avisa."""
+        if not self._all:
+            self.status.setText(strings.UI_ROULETTE_EMPTY)
+            return
+        dialog = RouletteDialog(list(self._all), self)
+        dialog.set_spicy(self.spicy)
+        dialog.download.connect(lambda id: self._chosen("download", id))
+        dialog.open_link.connect(lambda id: self._chosen("open", id))
+        dialog.react.connect(self.react)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.roulette = dialog
+        dialog.open()
+        dialog.start()
+
     def set_spicy(self, spicy: bool) -> None:
         """Títulos y saludo con tono provocativo si la persona es mayor de edad."""
+        self.spicy = spicy
         names = (
             (
                 strings.UI_SPICY_SHELF_SEARCH,

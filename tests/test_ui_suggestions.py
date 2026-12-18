@@ -269,3 +269,51 @@ def test_hero_can_be_hidden_and_shown_again(view: SuggestionsView) -> None:
     assert view.hero.isHidden()
     view.set_hero_enabled(True)
     assert view.hero.isVisible()
+
+
+def test_roulette_picks_a_different_video_each_spin_and_acts_on_it(
+    view: SuggestionsView, qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from ui.widgets import roulette
+
+    monkeypatch.setattr(roulette, "SPIN_TICKS", 0)  # sin la animación de giro
+    view.show_list([with_thumb(n) for n in range(4)], "listo")
+    view.home.roulette_button.click()
+    dialog = view.roulette
+    assert dialog.card is not None
+    first = dialog.card.id
+    got: dict[str, list[str]] = {"download": [], "open": [], "react": []}
+    dialog.download.connect(got["download"].append)
+    dialog.open_link.connect(got["open"].append)
+    dialog.react.connect(lambda id, value: got["react"].append(f"{id}:{value}"))
+    for _ in range(6):
+        dialog.spin.click()
+        assert dialog.card is not None and dialog.card.id != first
+        first = dialog.card.id
+    dialog.get.click()
+    dialog.watch.click()
+    dialog.hot.click()
+    assert got["download"] == got["open"] == [first]
+    assert got["react"] == [f"{first}:hot"]
+    dialog.cold.click()  # lo frío sale de la ruleta y gira a otro
+    assert first not in [c.id for c in dialog.cards]
+    assert dialog.card is not None and dialog.card.id != first
+    dialog.close()
+
+
+def test_roulette_without_suggestions_only_says_so(view: SuggestionsView) -> None:
+    view.show_list([tip(0)], "listo")  # sin miniatura: no sirve
+    view.home.roulette_button.click()
+    assert strings.UI_ROULETTE_EMPTY in view.status.text()
+
+
+def test_forbidden_mood_is_adult_only_and_stays_general_otherwise() -> None:
+    import random
+
+    from core.suggest import moods
+
+    rng = random.Random(3)
+    adult = moods.pick("forbidden", ["erotico", "amateur"], True, [], rng)
+    assert set(adult) <= set(moods.POOLS["forbidden"]) and adult
+    general = moods.pick("forbidden", ["erotico", "amateur"], False, [], rng)
+    assert set(general) <= {"misterio"} | set(moods.FALLBACK)
