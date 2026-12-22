@@ -86,3 +86,14 @@ def test_download_verifies_sha256_and_discards_bad_files(
 def test_launch_only_on_windows(tmp_path: Path) -> None:
     with pytest.raises(UpdateError, match="Windows"):
         app.launch(tmp_path / "x.exe", platform="linux")
+
+
+def test_installer_waits_for_the_app_processes_and_leaves_a_log(
+    tmp_path: Path,
+) -> None:
+    args = app.install_args(tmp_path / "Descargador-Setup.exe", (4321, 1234, 0))
+    assert args[0].endswith("Descargador-Setup.exe")
+    assert {"/SILENT", "/CLOSEAPPLICATIONS", "/RELAUNCH=1"} <= set(args)
+    assert "/WAITPID=4321,1234" in args  # el 0 (sin padre) no se pasa
+    log = [a for a in args if a.startswith("/LOG=")]
+    assert log == [f"/LOG={tmp_path / 'instalacion.log'}"]

@@ -69,6 +69,27 @@ jobs:
           if (-not (Test-Path "$dir\descargador.exe")) { throw "falta el ejecutable instalado" }
           python -c "import sys; from pathlib import Path; from empaquetado import smoke; p = smoke.check(Path(sys.argv[1])); print(p); sys.exit(1 if p else 0)" $dir
           if ($LASTEXITCODE -ne 0) { throw "la prueba de humo del instalado falló" }
+      - name: Probar la actualización (espera a la app y la reabre)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "instalado"
+          $log = Join-Path $env:RUNNER_TEMP "instalacion.log"
+          # Un proceso que dura 8 s hace de «la app que aún se está cerrando».
+          $busy = Start-Process powershell -ArgumentList "-NoProfile","-Command","Start-Sleep 8" -PassThru
+          $t = Get-Date
+          Start-Process dist\Descargador-Setup.exe -Wait -ArgumentList "/SILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS","/RELAUNCH=1","/DIR=$dir","/WAITPID=$($busy.Id)","/LOG=$log"
+          $secs = ((Get-Date) - $t).TotalSeconds
+          Write-Host "El instalador tardó $secs s (esperaba al proceso de 8 s)"
+          $seen = $false
+          for ($i = 0; $i -lt 40 -and -not $seen; $i++) {
+            if (Get-Process descargador -ErrorAction SilentlyContinue) { $seen = $true } else { Start-Sleep 1 }
+          }
+          Get-Process descargador -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (Test-Path $log) { Get-Content $log -Tail 25 }
+          if ($secs -lt 6) { throw "el instalador no esperó al proceso de la app ($secs s)" }
+          if (-not $seen) { throw "el instalador no reabrió la app" }
       - uses: actions/upload-artifact@v4
         with:
           name: descargador-${{ runner.os }}

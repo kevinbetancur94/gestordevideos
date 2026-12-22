@@ -11,6 +11,7 @@ mismo origen: detecta descargas corruptas, no un origen comprometido.
 
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -125,6 +126,19 @@ def download(
     return target
 
 
+def install_args(installer: Path, pids: tuple[int, ...]) -> list[str]:
+    """Argumentos del instalador: silencioso, esperando a que la app termine del todo.
+
+    Se espera a este proceso (la API) y a su padre (la ventana): el instalable tiene
+    los dos, y la API puede tardar en apagarse guardando parciales. Si el instalador
+    copiara archivos antes, algunos seguirían en uso y la instalación quedaría a medias.
+    El registro queda junto al instalador, por si hay que ver qué pasó.
+    """
+    log = installer.parent / "instalacion.log"
+    waits = ",".join(str(pid) for pid in pids if pid > 0)
+    return [str(installer), *SILENT, f"/WAITPID={waits}", f"/LOG={log}"]
+
+
 def launch(installer: Path, platform: str = sys.platform) -> None:
     """Ejecuta el instalador en silencio, separado de este proceso."""
     if platform != "win32":
@@ -133,7 +147,7 @@ def launch(installer: Path, platform: str = sys.platform) -> None:
         subprocess, "CREATE_NEW_PROCESS_GROUP", 0
     )
     subprocess.Popen(  # noqa: S603
-        [str(installer), *SILENT],
+        install_args(installer, (os.getpid(), os.getppid())),
         creationflags=flags,
         close_fds=True,
         stdin=subprocess.DEVNULL,
