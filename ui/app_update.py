@@ -14,13 +14,23 @@ AUTO_KEY = "app/actualizar_sola"
 QUIT_DELAY_MS = 1500  # deja leer el aviso antes de que el instalador cierre la app
 
 
+def is_source_build(version: str) -> bool:
+    """«dev»: se ejecuta desde el código fuente, no desde el instalador."""
+    return not all(part.isdigit() for part in version.split("."))
+
+
 def check(main: "Controller", silent: bool) -> None:
     """Pregunta si hay versión nueva; `silent` no avisa de errores ni de «al día»."""
 
     def got(status: AppUpdate) -> None:
         if not status.available:
             if not silent:
-                main.window.toasts.show(strings.UI_TOAST_APP_CURRENT)
+                line = (
+                    strings.UI_TOAST_APP_DEV
+                    if is_source_build(status.current)
+                    else strings.UI_TOAST_APP_CURRENT
+                )
+                main.window.toasts.show(line)
             return
         busy = main.model.busy_count()
         if main.dialogs.confirm_update(

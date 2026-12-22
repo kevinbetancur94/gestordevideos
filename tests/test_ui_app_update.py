@@ -81,3 +81,8 @@ def test_auto_update_can_be_turned_off(app_: App, qtbot: QtBot) -> None:  # noqa
     assert not app_update.auto_enabled(window.store)
     window.settings.auto_update.setChecked(True)
     assert app_update.auto_enabled(window.store)
+
+
+def test_source_builds_are_told_they_do_not_self_update() -> None:
+    assert app_update.is_source_build("dev")
+    assert not app_update.is_source_build("2026.12.22.78")

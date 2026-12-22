@@ -586,6 +586,10 @@ UI_SET_AUTO_UPDATE = (
 UI_UPDATE_YES = "Actualizar ahora"
 UI_UPDATE_LATER = "Más tarde"
 UI_TOAST_APP_CURRENT = "Ya tienes la última versión."
+UI_TOAST_APP_DEV = (
+    "Esta copia se ejecuta desde el código fuente («dev») y no se actualiza sola. "
+    "Haz «git pull» o instala el instalador de la última versión."
+)
 UI_TOAST_APP_DOWNLOADING = "Descargando la actualización…"
 UI_TOAST_APP_INSTALLING = "Instalando la versión {v}; la aplicación se reiniciará."
 UI_SET_RESTORE_YTDLP = "Volver a la versión anterior de yt-dlp"
