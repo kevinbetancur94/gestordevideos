@@ -72,6 +72,7 @@ jobs:
       - name: Probar la actualización (espera a la app y la reabre)
         if: runner.os == 'Windows'
         continue-on-error: true
+        timeout-minutes: 5
         shell: pwsh
         run: |
           $dir = Join-Path $env:RUNNER_TEMP "instalado"
@@ -79,7 +80,9 @@ jobs:
           # Un proceso que dura 8 s hace de «la app que aún se está cerrando».
           $busy = Start-Process powershell -ArgumentList "-NoProfile","-Command","Start-Sleep 8" -PassThru
           $t = Get-Date
-          Start-Process dist\Descargador-Setup.exe -Wait -ArgumentList "/SILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS","/RELAUNCH=1","/DIR=$dir","/WAITPID=$($busy.Id)","/LOG=$log"
+          # Sin -Wait: esperaría también a la app que el instalador vuelve a abrir.
+          $setup = Start-Process dist\Descargador-Setup.exe -PassThru -ArgumentList "/SILENT","/SUPPRESSMSGBOXES","/NORESTART","/CLOSEAPPLICATIONS","/RELAUNCH=1","/DIR=$dir","/WAITPID=$($busy.Id)","/LOG=$log"
+          if (-not $setup.WaitForExit(120000)) { throw "el instalador no terminó en 2 minutos" }
           $secs = ((Get-Date) - $t).TotalSeconds
           Write-Host "El instalador tardó $secs s (esperaba al proceso de 8 s)"
           $seen = $false
