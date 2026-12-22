@@ -317,3 +317,23 @@ def test_forbidden_mood_is_adult_only_and_stays_general_otherwise() -> None:
     assert set(adult) <= set(moods.POOLS["forbidden"]) and adult
     general = moods.pick("forbidden", ["erotico", "amateur"], False, [], rng)
     assert set(general) <= {"misterio"} | set(moods.FALLBACK)
+
+
+def test_adult_search_toggle_is_only_for_adults_and_travels_with_the_search(
+    view: SuggestionsView,
+) -> None:
+    sent: list[tuple[str, bool]] = []
+    view.home.search.connect(lambda text, adult: sent.append((text, adult)))
+    view.show()
+    assert not view.home.adult_toggle.isVisible()  # sin mayoría de edad confirmada
+    view.set_spicy(True)
+    assert view.home.adult_toggle.isVisible()
+    assert not view.home.adult_toggle.isChecked()  # apagado de fábrica
+    view.home.search_field.setText("algo")
+    view.home.search_button.click()
+    view.home.adult_toggle.click()
+    view.home.search_button.click()
+    assert sent == [("algo", False), ("algo", True)]
+    view.set_spicy(False)  # al perder la confirmación vuelve a apagarse y se oculta
+    assert not view.home.adult_toggle.isVisible()
+    assert not view.home.adult_toggle.isChecked()

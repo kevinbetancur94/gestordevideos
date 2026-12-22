@@ -237,7 +237,7 @@ class FakeBackend(Simulation, FakeConfig):
         )
         return SuggestionList(items=[item], refreshed_at=None)
 
-    def search(self, q: str) -> SuggestionList:
+    def search(self, q: str, adult: bool = False) -> SuggestionList:
         item = Suggestion(
             id=f"mood:search:{q}",
             kind=SuggestionKind.SEARCH,

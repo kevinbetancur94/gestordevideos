@@ -32,6 +32,34 @@ USER_AGENT = (
 _CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b")
 _VIDEOISH = re.compile(r"video|watch|/v/|/out/n/|viewkey|\d{4,}", re.IGNORECASE)
 _SPACES = re.compile(r"\s+")
+# Trozos del dominio que delatan un sitio +18. Solo sirven para marcar de más: una
+# fuente marcada por error se salta en los ánimos generales, nunca al revés.
+ADULT_HOSTS = (
+    "porn",
+    "xxx",
+    "xvideos",
+    "xnxx",
+    "xhamster",
+    "redtube",
+    "youporn",
+    "tube8",
+    "eporner",
+    "tnaflix",
+    "spankbang",
+    "txxx",
+    "hclips",
+    "drtuber",
+    "beeg",
+    "nuvid",
+    "empflix",
+    "sunporno",
+    "fuqer",
+    "perfectgirls",
+    "motherless",
+    "sexvid",
+    "letsjerk",
+    "fpo.",
+)
 
 
 def valid(template: str) -> bool:
@@ -39,6 +67,12 @@ def valid(template: str) -> bool:
     return (
         parts.scheme in ("http", "https") and bool(parts.hostname) and "{q}" in template
     )
+
+
+def looks_adult(template: str) -> bool:
+    """Si el dominio de la plantilla es de un sitio +18 conocido."""
+    host = (urlsplit(template).hostname or "").lower()
+    return any(word in host for word in ADULT_HOSTS)
 
 
 def search_url(template: str, query: str) -> str:
@@ -63,6 +97,8 @@ class SourceStore:
                 source = Source.model_validate(entry)
             except ValidationError:
                 continue
+            if isinstance(entry, dict) and "adult" not in entry:
+                source.adult = looks_adult(source.template)  # archivo anterior
             if valid(source.template):
                 found.append(source)
         return found[:MAX_SOURCES]
@@ -73,6 +109,7 @@ class SourceStore:
                 name=s.name.strip() or urlsplit(s.template).hostname or "?",
                 template=s.template.strip(),
                 enabled=s.enabled,
+                adult=s.adult or looks_adult(s.template.strip()),
             )
             for s in items
             if valid(s.template.strip())

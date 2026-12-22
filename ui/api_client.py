@@ -297,7 +297,13 @@ class ApiClient(Transport):
             timeout=SLOW_TIMEOUT_S * 3,
         )
 
-    def search(self, q: str, on_ok: OnOk, on_error: OnError | None = None) -> None:
+    def search(
+        self,
+        q: str,
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+        adult: bool = False,
+    ) -> None:
         """`SuggestionList` con lo que se encontró para el texto escrito."""
         self._send(
             "GET",
@@ -305,7 +311,7 @@ class ApiClient(Transport):
             _SUGGESTIONS,
             on_ok,
             on_error,
-            params={"q": q},
+            params={"q": q, "adult": adult},
             timeout=SLOW_TIMEOUT_S * 3,
         )
 

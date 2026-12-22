@@ -91,7 +91,7 @@ class HomeController:
 
         self.main.client.mood(name, got, failed)
 
-    def search(self, text: str) -> None:
+    def search(self, text: str, adult: bool = False) -> None:
         self._ticket += 1
         ticket = self._ticket
         self.view.home.set_busy(True)
@@ -113,7 +113,7 @@ class HomeController:
                 self.view.home.set_busy(False)
                 self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
-        self.main.client.search(text, got, failed)
+        self.main.client.search(text, got, failed, adult)
 
     def edit_sources(self) -> None:
         self.main.client.sources(self._ask_sources, self.main._failed)

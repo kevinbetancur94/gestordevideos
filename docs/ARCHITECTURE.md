@@ -1230,8 +1230,9 @@ OneDrive…) ni en dos PCs; capturas de Ajustes e Historial sin regenerar (las r
 
 ## Fuentes de búsqueda (las configura la persona)
 
-- Botón «Fuentes» en «Para ti»: una por línea, `Nombre | dirección con {q}`; `#` delante la
-  desactiva. Se guardan solo en este PC (`fuentes.json`), máximo 40; cada búsqueda consulta 6 al azar entre las activas, con 3 etiquetas cada una, y devuelve hasta 24 (`GET/PUT /v1/sources`).
+- Botón «Fuentes» en «Para ti»: una por línea, `Nombre | dirección con {q} [| +18]`; `#` delante la
+  desactiva. `+18` (o `Source.adult`) marca un sitio de adultos; la app marca sola los dominios
+  +18 que conoce (`sources.ADULT_HOSTS`) y los archivos viejos sin la clave `adult`. Se guardan solo en este PC (`fuentes.json`), máximo 40; cada búsqueda consulta 6 al azar entre las activas, con 3 etiquetas cada una, y devuelve hasta 24 (`GET/PUT /v1/sources`).
 - Un ánimo pide la página de resultados de hasta 3 fuentes activas, con 1–2 etiquetas
   cada una, en paralelo (`RealBackend.fetch_page`: mismas protecciones de red y cookies
   del usuario). `core/suggest/sources.py::extract` toma los enlaces con imagen del mismo
@@ -1371,11 +1372,14 @@ Contrato nuevo: `DELETE /v1/recommendations/{id}` → `RecommendationList` (404 
 - Contrato nuevo: `GET /v1/search?q=` (1 a 100 caracteres) devuelve una `SuggestionList` con
   `kind = search`. La interfaz los muestra en su propio estante, «Resultados de tu búsqueda»,
   con los mismos botones y menú que los demás (descargar, ver en línea, copiar, 🔥, ❄️).
-- Siempre busca el texto en YouTube (`PER_SEARCH_YT` resultados). Solo con la mayoría de edad
-  confirmada en «Mis gustos» consulta además hasta `SEARCH_SOURCES` fuentes activas al azar,
-  con la `{q}` sustituida por el texto escrito, con el respaldo de yt-dlp de `listing`.
-- La lista de fuentes no distingue sitios generales de sitios para adultos, así que sin esa
-  confirmación no se consulta ninguna fuente propia, solo YouTube.
+- Parámetro `adult` (falso de fábrica; el botón «+18» junto a «Buscar», visible solo con la
+  mayoría de edad confirmada). Sin él busca el texto en YouTube (`PER_SEARCH_YT` resultados)
+  y en hasta `SEARCH_SOURCES` fuentes generales al azar, con la `{q}` sustituida y el respaldo
+  de yt-dlp de `listing`. Con él (y la confirmación) busca solo en las fuentes +18 y no
+  consulta YouTube.
+- Las fuentes +18 y las generales nunca se mezclan: solo el ánimo «Prohibido» y la búsqueda
+  con «+18» consultan las +18, y solo a ellas; el resto de ánimos y de búsquedas, solo las
+  generales. Sin fuentes +18 activas lo dicen en vez de buscar en otro sitio.
 - Excluye lo ya descargado y lo marcado «No me prendió». Máximo `MAX_SEARCH` resultados.
 
 ## Memoria de fuentes

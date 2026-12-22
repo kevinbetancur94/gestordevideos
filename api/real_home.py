@@ -217,12 +217,15 @@ class HomeEndpoints(ReactionEndpoints):
         reason: str,
         *,
         typed: str | None = None,
+        adult: bool = False,
     ) -> tuple[list[Suggestion], int]:
         """Resultados de las fuentes activas y cuántas lecturas fallaron.
 
         Con `typed` se busca esa frase en más fuentes; si no, las palabras de `tags`.
+        Las fuentes +18 y las generales nunca se mezclan: con `adult` solo se
+        consultan las +18, y sin él solo las generales.
         """
-        enabled = [s for s in self.sources().items if s.enabled]
+        enabled = [s for s in self.sources().items if s.enabled and s.adult == adult]
         kind = SuggestionKind.RELATED
         if typed is None:
             active = self._health().pick(enabled, SOURCES_PER_MOOD)
@@ -276,14 +279,22 @@ class HomeEndpoints(ReactionEndpoints):
         picked = moods.pick(name, [*mine.tags, *liked], mine.adult, week)
         seeds = [Seed(strings.UI_TASTE_LABELS[tag].lower(), "") for tag in picked]
         known = {normalize(d.url) for d in self._all()} | self.cold_urls()
+        # Solo «Prohibido» (y solo con la mayoría de edad confirmada) busca en las
+        # fuentes +18, y solo en ellas; el resto de ánimos usa las generales.
+        explicit = name == "forbidden" and mine.adult
         error = None
         found: list[Found] = []
         try:
-            found = self.searcher(self.worker.settings).search(seeds, known, PER_QUERY)
+            if not explicit:
+                found = self.searcher(self.worker.settings).search(
+                    seeds, known, PER_QUERY
+                )
         except RuntimeError as failure:
             error = str(failure) or "la búsqueda no respondió"
         reason = f"Para tu ánimo: {NAMES[name]}"
-        extra, failed = self._from_sources(picked, known, reason)
+        if explicit and not any(s.enabled and s.adult for s in self.sources().items):
+            error = strings.UI_SEARCH_NO_ADULT_SOURCES
+        extra, failed = self._from_sources(picked, known, reason, adult=explicit)
         if failed and not extra and not found and error is None:
             error = "no se pudieron leer las fuentes"
         items = [*extra, *(_suggestion(f, reason) for f in found)]
@@ -294,28 +305,34 @@ class HomeEndpoints(ReactionEndpoints):
             related_error=error,
         )
 
-    def search(self, q: str) -> SuggestionList:
-        """Busca lo escrito en YouTube y, si es adulto confirmado, en las fuentes.
+    def search(self, q: str, adult: bool = False) -> SuggestionList:
+        """Busca lo escrito en YouTube y en las fuentes generales.
 
-        Sin esa confirmación no se consulta ninguna fuente propia: la lista de
-        fuentes no distingue sitios generales de adultos, así que solo YouTube.
+        Con `adult` (y la mayoría de edad confirmada) busca solo en las fuentes +18,
+        así lo explícito sale únicamente cuando la persona lo pide.
         """
         word = " ".join(q.split())[:100]
         mine = self._read_tastes()
         known = {normalize(d.url) for d in self._all()} | self.cold_urls()
+        explicit = adult and mine.adult
         error = None
         found: list[Found] = []
         try:
-            found = self.searcher(self.worker.settings).search(
-                [Seed(word, "")], known, PER_SEARCH_YT
-            )
+            if not explicit:
+                found = self.searcher(self.worker.settings).search(
+                    [Seed(word, "")], known, PER_SEARCH_YT
+                )
         except RuntimeError as failure:
             error = str(failure) or "la búsqueda no respondió"
         reason = f"Tu búsqueda: {word}"
         extra: list[Suggestion] = []
         failed = 0
-        if mine.adult and word:
-            extra, failed = self._from_sources([], known, reason, typed=word)
+        if explicit and not any(s.enabled and s.adult for s in self.sources().items):
+            error = strings.UI_SEARCH_NO_ADULT_SOURCES
+        if word:
+            extra, failed = self._from_sources(
+                [], known, reason, typed=word, adult=explicit
+            )
         if failed and not extra and not found and error is None:
             error = "no se pudieron leer las fuentes"
         items = [

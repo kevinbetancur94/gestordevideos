@@ -280,6 +280,7 @@ class Source(Model):
     name: str
     template: str
     enabled: bool = True
+    adult: bool = False  # sitio +18: solo lo usan «Prohibido» y la búsqueda con +18
 
 
 class SourceList(Model):

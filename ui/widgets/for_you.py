@@ -51,7 +51,7 @@ class ForYouPanel(QWidget):
     hide_again = Signal()
     sources = Signal()
     check_sources = Signal()
-    search = Signal(str)  # texto escrito en el buscador
+    search = Signal(str, bool)  # texto escrito y si es solo en las fuentes +18
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -66,10 +66,15 @@ class ForYouPanel(QWidget):
         self.search_field.setMaxLength(100)
         self.search_field.setClearButtonEnabled(True)
         self.search_button = pill(strings.UI_SEARCH_BUTTON, primary=True)
+        self.adult_toggle = pill(strings.UI_SEARCH_ADULT)
+        self.adult_toggle.setCheckable(True)
+        self.adult_toggle.setToolTip(strings.UI_SEARCH_ADULT_TIP)
+        self.adult_toggle.setVisible(False)  # solo con la mayoría de edad confirmada
         self.search_field.returnPressed.connect(self._search)
         self.search_button.clicked.connect(self._search)
         search_row = QHBoxLayout()
         search_row.addWidget(self.search_field, 1)
+        search_row.addWidget(self.adult_toggle)
         search_row.addWidget(self.search_button)
         self.moods: dict[str, QPushButton] = {}
         self.grid = QGridLayout()
@@ -178,6 +183,9 @@ class ForYouPanel(QWidget):
     def set_spicy(self, spicy: bool) -> None:
         """Tono provocativo (solo con la mayoría de edad confirmada)."""
         self.spicy = spicy
+        self.adult_toggle.setVisible(spicy)
+        if not spicy:
+            self.adult_toggle.setChecked(False)
         self.reveal_button.setText(
             strings.UI_SPICY_REVEAL if spicy else strings.UI_HOME_REVEAL
         )
@@ -190,7 +198,7 @@ class ForYouPanel(QWidget):
     def _search(self) -> None:
         text = " ".join(self.search_field.text().split())
         if text:
-            self.search.emit(text)
+            self.search.emit(text, self.adult_toggle.isChecked())
 
     def set_busy(self, busy: bool) -> None:
         for button in (
@@ -198,5 +206,6 @@ class ForYouPanel(QWidget):
             self.more,
             self.surprise_button,
             self.search_button,
+            self.adult_toggle,
         ):
             button.setEnabled(not busy)

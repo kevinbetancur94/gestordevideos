@@ -12,6 +12,7 @@ from test_suggest import FakeSearch, finish_one, parts  # noqa: F401  (fixture)
 from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
+import strings
 from api.real import RealBackend
 from core.api_schema import (
     Source,
@@ -423,13 +424,26 @@ def test_mood_and_check_fall_back_to_ytdlp_when_html_is_not_enough(
     assert answer.related_error is None
 
 
-def test_search_uses_typed_text_in_sources_only_for_confirmed_adults(
+def test_search_keeps_adult_and_general_sources_apart(
     parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     client, search, _ = parts
     finish_one(client)
-    put_sources(client, [{"name": "Viva", "template": "https://sitio.test/b?q={q}"}])
+    put_sources(
+        client,
+        [
+            {"name": "Peli", "template": "https://cine.test/b?q={q}"},
+            {"name": "Hot", "template": "https://hot.test/b?q={q}", "adult": True},
+            # sin marcar, pero el dominio lo delata: se marca solo
+            {"name": "XV", "template": "https://www.xvideos.com/?k={q}"},
+        ],
+    )
+    assert [s["adult"] for s in client.get(f"{V1}/sources").json()["items"]] == [
+        False,
+        True,
+        True,
+    ]
     asked: list[str] = []
 
     def fake_fetch(self: RealBackend, url: str) -> str:
@@ -437,19 +451,106 @@ def test_search_uses_typed_text_in_sources_only_for_confirmed_adults(
         return PAGE
 
     monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+
+    def ask(adult: bool) -> SuggestionList:
+        asked.clear()
+        reply = client.get(f"{V1}/search", params={"q": "una  frase", "adult": adult})
+        return SuggestionList.model_validate(reply.json())
+
     client.put(f"{V1}/tastes", json={"tags": [], "adult": False})
-    plain = SuggestionList.model_validate(
-        client.get(f"{V1}/search", params={"q": "una frase"}).json()
-    )
-    assert asked == []  # sin mayoría de edad confirmada no se pide ninguna fuente
+    plain = ask(False)  # sin mayoría de edad: solo las generales y YouTube
+    assert asked == ["https://cine.test/b?q=una+frase"]
     assert all(i.kind is SuggestionKind.SEARCH for i in plain.items)
     assert search.calls and search.calls[-1] == ["una frase"]
+    calls = len(search.calls)
+    ask(True)  # pedir +18 sin tenerlo confirmado no cambia nada
+    assert asked == ["https://cine.test/b?q=una+frase"]
+    assert len(search.calls) == calls + 1
 
     client.put(f"{V1}/tastes", json={"tags": [], "adult": True})
-    adult = SuggestionList.model_validate(
-        client.get(f"{V1}/search", params={"q": "una  frase"}).json()
+    assert ask(False).items  # sin pedir +18: nunca toca un sitio de adultos
+    assert asked == ["https://cine.test/b?q=una+frase"]
+    calls = len(search.calls)
+    explicit = ask(True)  # con +18: solo esas fuentes, y YouTube no se consulta
+    assert sorted(asked) == [
+        "https://hot.test/b?q=una+frase",
+        "https://www.xvideos.com/?k=una+frase",
+    ]
+    assert len(search.calls) == calls
+    assert explicit.items and explicit.items[0].reason.startswith(
+        "Tu búsqueda: una frase"
     )
-    assert asked == ["https://sitio.test/b?q=una+frase"]
-    assert adult.items and all(i.kind is SuggestionKind.SEARCH for i in adult.items)
-    assert adult.items[0].reason.startswith("Tu búsqueda: una frase")
+    put_sources(client, [{"name": "Peli", "template": "https://cine.test/b?q={q}"}])
+    nothing = ask(True)
+    assert nothing.related_error == strings.UI_SEARCH_NO_ADULT_SOURCES
+    assert asked == []
     assert client.get(f"{V1}/search", params={"q": ""}).status_code == 422
+
+
+def test_only_forbidden_mood_asks_adult_sources_and_only_them(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, search, _ = parts
+    finish_one(client)
+    put_sources(
+        client,
+        [
+            {"name": "Peli", "template": "https://cine.test/b?q={q}"},
+            {"name": "Hot", "template": "https://hot.test/b?q={q}", "adult": True},
+        ],
+    )
+    asked: list[str] = []
+
+    def fake_fetch(self: RealBackend, url: str) -> str:
+        asked.append(url)
+        return PAGE
+
+    monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+    client.put(f"{V1}/tastes", json={"tags": ["porno", "comedia"], "adult": True})
+    for name in ("soft", "intense", "wild", "direct", "laugh", "new", "night"):
+        asked.clear()
+        client.get(f"{V1}/moods/{name}")
+        assert asked and all("cine.test" in u for u in asked), name
+    asked.clear()
+    calls = len(search.calls)
+    explicit = SuggestionList.model_validate(client.get(f"{V1}/moods/forbidden").json())
+    assert asked and all("hot.test" in u for u in asked)
+    assert len(search.calls) == calls  # y YouTube no se consulta con lo explícito
+    assert explicit.items and explicit.related_error is None
+    client.put(f"{V1}/tastes", json={"tags": ["porno"], "adult": False})
+    asked.clear()
+    client.get(f"{V1}/moods/forbidden")  # sin mayoría de edad: nada +18
+    assert asked and all("cine.test" in u for u in asked)
+    client.put(f"{V1}/tastes", json={"tags": ["porno"], "adult": True})
+    put_sources(client, [{"name": "Peli", "template": "https://cine.test/b?q={q}"}])
+    empty = SuggestionList.model_validate(client.get(f"{V1}/moods/forbidden").json())
+    assert empty.related_error == strings.UI_SEARCH_NO_ADULT_SOURCES
+
+
+def test_adult_flag_round_trips_in_the_sources_text_and_old_files_are_marked(
+    tmp_path: Path,
+) -> None:
+    text = (
+        "Cine | https://cine.test/{q}\nHot | https://hot.test/{q} | +18\n"
+        "# Apagada | https://off.test/{q} | 18+\nhttps://www.pornhub.com/s?q={q}\n"
+    )
+    items = home.parse_sources(text)
+    assert [s.adult for s in items] == [False, True, True, False]
+    assert home.format_sources(items).splitlines()[1].endswith(" | +18")
+    assert home.parse_sources(home.format_sources(items)) == items
+    store = feeds.SourceStore(tmp_path / feeds.FILE)
+    saved = store.write(items)
+    assert [s.adult for s in saved] == [False, True, True, True]  # pornhub: por dominio
+    (tmp_path / feeds.FILE).write_text(  # archivo de antes: sin la clave «adult»
+        json.dumps(
+            {
+                "items": [
+                    {"name": "XV", "template": "https://www.xvideos.com/?k={q}"},
+                    {"name": "Cine", "template": "https://cine.test/{q}"},
+                ]
+            }
+        )
+    )
+    assert [s.adult for s in store.read()] == [True, False]
+    assert not feeds.looks_adult("https://essex.example/{q}")

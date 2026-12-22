@@ -780,6 +780,14 @@ UI_HOME_SURPRISE_PICK = "Esta es para ti: {title}"
 UI_HOME_SURPRISE_NONE = "Aún no tienes videos para sorprenderte. Prueba un ánimo."
 UI_SEARCH_PLACEHOLDER = "Busca lo que quieras"
 UI_SEARCH_BUTTON = "Buscar"
+UI_SEARCH_ADULT = "🔞 +18"
+UI_SEARCH_ADULT_TIP = (
+    "Apagado: busca en YouTube y en tus fuentes generales. "
+    "Encendido: busca solo en tus fuentes +18."
+)
+UI_SEARCH_NO_ADULT_SOURCES = (
+    "No tienes fuentes +18 activas. Márcalas en «Fuentes» con «| +18» al final."
+)
 UI_SEARCH_BUSY = "Buscando «{q}»…"
 UI_SEARCH_STATUS = "Resultados de «{q}»."
 UI_SEARCH_EMPTY = "No encontré nada para «{q}». Prueba otras palabras."
@@ -789,7 +797,9 @@ UI_SRC_BUTTON = "Fuentes"
 UI_SRC_TITLE = "Fuentes de búsqueda"
 UI_SRC_PROMPT = (
     "Una por línea: Nombre | dirección de búsqueda con {q} donde va la palabra.\n"
-    "Ejemplo: Mi sitio | https://sitio.example/buscar?q={q}"
+    "Ejemplo: Mi sitio | https://sitio.example/buscar?q={q}\n"
+    "Los sitios para adultos llevan «| +18» al final (la app marca solos los que "
+    "conoce); solo «Prohibido» y la búsqueda con +18 los consultan."
 )
 UI_SRC_SAVED = "Fuentes guardadas ({count})."
 UI_SRC_CHECK_BUTTON = "Probar fuentes"
@@ -803,6 +813,7 @@ UI_SRC_DISABLE_ASK = (
     "reactivarlas quitando el # en «Fuentes»."
 )
 UI_SRC_DISABLED = "Fuentes desactivadas ({count})."
+UI_SRC_ADULT_FLAG = "+18"
 UI_SRC_HINT_EMPTY = (
     "la página abrió ({size} KB, «{title}»: {links} enlaces, {images} con imagen) "
     "pero no se reconoció ningún video; puede cargarlos con JavaScript"

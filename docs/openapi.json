@@ -1672,6 +1672,11 @@
         "additionalProperties": false,
         "description": "Una fuente de b\u00fasqueda: direcci\u00f3n con `{q}` donde va la palabra.",
         "properties": {
+          "adult": {
+            "default": false,
+            "title": "Adult",
+            "type": "boolean"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -5052,6 +5057,16 @@
               "minLength": 1,
               "title": "Q",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "adult",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Adult",
+              "type": "boolean"
             }
           }
         ],

@@ -83,6 +83,11 @@ QPushButton[role="chip-button"]:checked {{
     border-color: {theme.accent};
     color: {theme.on_accent};
 }}
+QPushButton[role="action"]:checked {{
+    background: {theme.accent};
+    border-color: {theme.accent};
+    color: {theme.on_accent};
+}}
 QToolButton[role="action"], QPushButton[role="action"] {{
     background: {theme.bg_elevated};
     border: {Metrics.FOCUS_W}px solid {theme.bg_elevated};

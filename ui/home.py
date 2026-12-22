@@ -33,23 +33,26 @@ def week_line(summary: WeeklySummary) -> str | None:
 def format_sources(items: list[Source]) -> str:
     """Una fuente por línea; las desactivadas llevan `#` delante."""
     return "\n".join(
-        f"{'' if s.enabled else '# '}{s.name} | {s.template}" for s in items
+        f"{'' if s.enabled else '# '}{s.name} | {s.template}"
+        f"{' | ' + strings.UI_SRC_ADULT_FLAG if s.adult else ''}"
+        for s in items
     )
 
 
 def parse_sources(text: str) -> list[Source]:
-    """Líneas `Nombre | dirección` (o solo la dirección); lo inválido se ignora."""
+    """Líneas `Nombre | dirección [| +18]` (o solo la dirección); lo inválido, no."""
     found: list[Source] = []
     for raw in text.splitlines():
         line = raw.strip()
         enabled = not line.startswith("#")
         line = line.lstrip("#").strip()
-        name, sep, template = line.partition("|")
-        if not sep:
-            name, template = "", name
-        template = template.strip()
+        parts = [part.strip() for part in line.split("|")]
+        name, template = ("", parts[0]) if len(parts) == 1 else (parts[0], parts[1])
+        adult = any(flag.replace(" ", "") in ADULT_FLAGS for flag in parts[2:])
         if valid(template):
-            found.append(Source(name=name.strip(), template=template, enabled=enabled))
+            found.append(
+                Source(name=name, template=template, enabled=enabled, adult=adult)
+            )
     return found
 
 
@@ -65,6 +68,7 @@ def format_report(items: list[SourceCheck]) -> str:
     return "\n".join(lines)
 
 
+ADULT_FLAGS = frozenset(("+18", "18+", "adulto", "adultos"))
 VIDEO_EXT = frozenset(
     (".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".ts", ".flv", ".wmv", ".mpg")
 )
