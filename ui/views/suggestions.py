@@ -118,7 +118,6 @@ class SuggestionsView(QWidget):
             "related": [],
             "tips": [],
         }
-        self.home.roulette.connect(self._open_roulette)
         self._pool: list[Card] = []
         self._hero_at = 0
         self.results = Shelf(strings.UI_SHELF_SEARCH)

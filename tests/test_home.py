@@ -137,9 +137,13 @@ def test_panel_buttons_emit(qtbot: QtBot) -> None:
     got: list[str] = []
     panel.mood.connect(got.append)
     panel.moods["intense"].click()
-    panel.set_week("algo")
-    panel.more.click()
-    assert got == ["intense", "same"] and panel.week_row.isVisible()
+    assert got == ["intense"]
+    panel.set_spicy(True)
+    panel.moods["forbidden"].click()
+    assert panel.is_adult_selected()
+    assert panel.search_field.placeholderText() == strings.UI_SEARCH_PLACEHOLDER_ADULT
+    panel.moods["adrenaline"].click()
+    assert not panel.is_adult_selected()
     panel.set_teaser(2)
     assert panel.teaser_row.isVisible() and "2" in panel.teaser.text()
     panel.set_teaser(0)
@@ -156,7 +160,7 @@ def test_home_flow_mood_veiled_recommendations_and_surprise(
     suggestions = SuggestionsController(window.suggestions, controller)
     keep = HomeController(window.suggestions, controller, suggestions)
     window.sidebar.select(nav.SUGGESTIONS)
-    qtbot.waitUntil(lambda: window.suggestions.home.week_row.isVisible(), timeout=5000)
+    qtbot.waitUntil(lambda: not suggestions._busy, timeout=5000)
     window.suggestions.home.moods["soft"].click()
     qtbot.waitUntil(
         lambda: strings.UI_HOME_MOOD_STATUS in window.suggestions.status.text(),
@@ -205,8 +209,6 @@ def test_home_flow_mood_veiled_recommendations_and_surprise(
     keep.pick(page)
     keep.pick(page)
     assert len(opened) == 2 and opened[0] != opened[1]
-    window.suggestions.home.surprise_button.click()  # camino real con la API falsa
-    qtbot.wait(500)
 
 
 def test_search_bar_shows_results_in_their_own_shelf(
@@ -218,8 +220,8 @@ def test_search_bar_shows_results_in_their_own_shelf(
     keep = HomeController(window.suggestions, controller, suggestions)
     assert keep.view is window.suggestions
     window.sidebar.select(nav.SUGGESTIONS)
+    qtbot.waitUntil(lambda: not suggestions._busy, timeout=5000)
     home_panel = window.suggestions.home
-    qtbot.waitUntil(lambda: home_panel.week_row.isVisible(), timeout=5000)
     home_panel.search_field.setText("   ")
     home_panel.search_button.click()  # vacío: no pide nada
     assert not window.suggestions.results.isVisibleTo(window.suggestions)
@@ -287,7 +289,7 @@ def test_surprise_plays_videos_found_in_the_current_download_folder(
     assert opened == [str(folder / "mio.mp4")]
 
 
-def test_empty_downloads_buttons_lead_to_suggestions_and_roulette(
+def test_empty_downloads_button_leads_to_suggestions(
     app_: App,  # noqa: F811
     qtbot: QtBot,
 ) -> None:
@@ -295,10 +297,6 @@ def test_empty_downloads_buttons_lead_to_suggestions_and_roulette(
     window.sidebar.select(nav.DOWNLOADS)
     window.downloads.open_suggestions.emit()
     assert window.views.currentIndex() == nav.SUGGESTIONS
-    window.sidebar.select(nav.DOWNLOADS)
-    window.downloads.open_roulette.emit()  # sin sugerencias cargadas: lo dice
-    assert window.views.currentIndex() == nav.SUGGESTIONS
-    assert strings.UI_ROULETTE_EMPTY in window.suggestions.status.text()
 
 
 def test_sources_extract_skips_categories_gifs_and_placeholders() -> None:

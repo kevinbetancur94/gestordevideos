@@ -10,7 +10,6 @@ from core.api_schema import (
     SourceCheckList,
     SourceList,
     SuggestionList,
-    WeeklySummary,
 )
 from core.contracts import JobState
 from ui import home, nav
@@ -36,9 +35,8 @@ class HomeController:
         self._ticket = 0
         view.home.mood.connect(self.mood)
         view.home.search.connect(self.search)
-        view.home.surprise.connect(self.surprise)
-        view.home.sources.connect(self.edit_sources)
-        view.home.check_sources.connect(self.check_sources)
+        main.window.settings.edit_sources.connect(self.edit_sources)
+        main.window.settings.check_sources.connect(self.check_sources)
         view.similar.connect(self.similar)
         view.play.connect(self.play)
         self._recent: list[Download] = []
@@ -47,7 +45,6 @@ class HomeController:
     def _entered(self, index: int) -> None:
         if index == nav.SUGGESTIONS and self.main.online:
             self.view.home.refresh_greeting()
-            self.main.client.weekly_summary(self._week, self.main._failed)
             self.main.client.sources(self._got_sources, self.main._failed)
             self.main.client.history(
                 self._got_recent,
@@ -70,9 +67,6 @@ class HomeController:
         item = next((d for d in self._recent if d.id == id), None)
         if item is not None:
             self.main._open(item.path, Action.PLAY)
-
-    def _week(self, summary: WeeklySummary) -> None:
-        self.view.home.set_week(home.week_line(summary))
 
     def mood(self, name: str) -> None:
         self._ticket += 1

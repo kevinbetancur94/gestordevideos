@@ -45,7 +45,6 @@ def _fill_suggestions(window: Shell) -> None:
     view = window.suggestions
     view.home.set_spicy(True)
     view.home.set_teaser(3, shown=True)
-    view.home.set_week("Esta semana tu onda fue: " + " · ".join(["porno"] * 8))
     view.reco_bar.setVisible(True)
     long_line = ", ".join(["Erótico", "Sensual", "Pasional", "Solo adultos"] * 6)
     for label in (view.others, view.others_hot):

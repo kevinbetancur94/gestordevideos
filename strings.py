@@ -781,6 +781,7 @@ UI_SPICY_SHELF_RECENT = "Tu colección privada"
 UI_HOME_SURPRISE_PICK = "Esta es para ti: {title}"
 UI_HOME_SURPRISE_NONE = "Aún no tienes videos para sorprenderte. Prueba un ánimo."
 UI_SEARCH_PLACEHOLDER = "Busca lo que quieras"
+UI_SEARCH_PLACEHOLDER_ADULT = "Buscar en sitios +18 por palabra clave…"
 UI_SEARCH_BUTTON = "Buscar"
 UI_SEARCH_ADULT = "🔞 +18"
 UI_SEARCH_ADULT_TIP = (

@@ -42,12 +42,8 @@ class ForYouPanel(QWidget):
     """Solo muestra y avisa; qué hace cada botón lo decide `HomeController`."""
 
     mood = Signal(str)
-    surprise = Signal()
-    roulette = Signal()
     reveal = Signal()
     hide_again = Signal()
-    sources = Signal()
-    check_sources = Signal()
     search = Signal(str, bool)  # texto escrito y si es solo en las fuentes +18
     favorites_changed = Signal(bool, list)  # (adult, lista de búsquedas guardadas)
 
@@ -72,7 +68,7 @@ class ForYouPanel(QWidget):
         self.source_picker.setAccessibleName(strings.UI_SEARCH_SOURCE_ALL)
         self._sources: list[tuple[str, bool]] = []
         self._favorites: dict[bool, list[str]] = {False: [], True: []}
-        self.source_picker.currentIndexChanged.connect(self._refresh_favorites)
+        self.source_picker.currentIndexChanged.connect(self._on_source_changed)
         self._refresh_sources()
         self.search_field.returnPressed.connect(self._search)
         self.search_button.clicked.connect(self._search)
@@ -95,36 +91,10 @@ class ForYouPanel(QWidget):
             button.setFixedHeight(MOOD_H)
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             button.setFont(text(Metrics.FONT_BODY, QFont.Weight.DemiBold))
-            button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
+            button.clicked.connect(lambda _=False, k=key: self._on_mood(k))
             self.moods[key] = button
         self._columns = 0
         self._place(PER_ROW)
-        row = QHBoxLayout()
-        self.surprise_button = pill(strings.UI_MOOD_SURPRISE)
-        self.surprise_button.clicked.connect(self.surprise)
-        row.addWidget(self.surprise_button)
-        self.roulette_button = pill(strings.UI_ROULETTE_BUTTON)
-        self.roulette_button.clicked.connect(self.roulette)
-        row.addWidget(self.roulette_button)
-        self.sources_button = pill(strings.UI_SRC_BUTTON)
-        self.sources_button.clicked.connect(self.sources)
-        row.addWidget(self.sources_button)
-        self.check_button = pill(strings.UI_SRC_CHECK_BUTTON)
-        self.check_button.clicked.connect(self.check_sources)
-        row.addWidget(self.check_button)
-        row.addStretch(1)
-
-        self.week = QLabel()
-        self.week.setProperty("role", "secondary")
-        self.more = pill(strings.UI_HOME_WEEK_MORE)
-        self.more.clicked.connect(lambda: self.mood.emit("same"))
-        self.week_row = QWidget()
-        week = QHBoxLayout(self.week_row)
-        week.setContentsMargins(0, 0, 0, 0)
-        week.addWidget(self.week)
-        week.addWidget(self.more)
-        week.addStretch(1)
-        self.week_row.setVisible(False)
 
         self.teaser = QLabel()
         self.reveal_button = pill(strings.UI_HOME_REVEAL, primary=True)
@@ -148,9 +118,7 @@ class ForYouPanel(QWidget):
         layout.addLayout(search_row)
         layout.addWidget(self.favs_bar)
         layout.addLayout(self.grid)
-        layout.addLayout(row)
         layout.addWidget(self.teaser_row)
-        layout.addWidget(self.week_row)
 
     def _place(self, columns: int) -> None:
         """Reparte los ánimos en `columns` columnas; la última queda libre."""
@@ -171,13 +139,27 @@ class ForYouPanel(QWidget):
         step = widest + Metrics.S
         self._place(max(2, min(len(MOODS), (event.size().width() + Metrics.S) // step)))
 
+    def _on_mood(self, key: str) -> None:
+        """«Tentación» pasa el buscador a +18; otras categorías, a general."""
+        if key == "forbidden" and self.spicy:
+            idx = self.source_picker.findData("a:")
+            if idx >= 0 and not self.is_adult_selected():
+                self.source_picker.setCurrentIndex(idx)
+        elif key != "forbidden" and self.is_adult_selected():
+            self.source_picker.setCurrentIndex(0)
+        self.mood.emit(key)
+
+    def _on_source_changed(self, *_: object) -> None:
+        self.search_field.setPlaceholderText(
+            strings.UI_SEARCH_PLACEHOLDER_ADULT
+            if self.is_adult_selected()
+            else strings.UI_SEARCH_PLACEHOLDER
+        )
+        self._refresh_favorites()
+
     def refresh_greeting(self, hour: int | None = None) -> None:
         now = datetime.now().hour if hour is None else hour
         self.greeting.setText(home.greeting(now, self.spicy))
-
-    def set_week(self, line: str | None) -> None:
-        self.week.setText(line or "")
-        self.week_row.setVisible(bool(line))
 
     def set_teaser(self, count: int, shown: bool = False) -> None:
         """Con sorpresas veladas pide «Descubrir»; ya a la vista, ofrece taparlas."""
@@ -195,7 +177,7 @@ class ForYouPanel(QWidget):
         """Tono provocativo (solo con la mayoría de edad confirmada)."""
         self.spicy = spicy
         self._refresh_sources()
-        self._refresh_favorites()
+        self._on_source_changed()
         self.reveal_button.setText(
             strings.UI_SPICY_REVEAL if spicy else strings.UI_HOME_REVEAL
         )
@@ -311,8 +293,6 @@ class ForYouPanel(QWidget):
     def set_busy(self, busy: bool) -> None:
         for button in (
             *self.moods.values(),
-            self.more,
-            self.surprise_button,
             self.search_button,
             self.pin_button,
             self.source_picker,

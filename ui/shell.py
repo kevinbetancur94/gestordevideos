@@ -129,7 +129,6 @@ class Shell(QMainWindow):
             lambda on: app_update.remember_auto(store, on)
         )
         self.downloads.open_suggestions.connect(self._go_suggestions)
-        self.downloads.open_roulette.connect(self._go_roulette)
         hero_on = bool(store.value(HERO_KEY, True, type=bool))
         self.suggestions.set_hero_enabled(hero_on)
         self.settings.show_hero(hero_on)
@@ -175,10 +174,6 @@ class Shell(QMainWindow):
 
     def _go_suggestions(self) -> None:
         self.sidebar.select(nav.SUGGESTIONS)
-
-    def _go_roulette(self) -> None:
-        self.sidebar.select(nav.SUGGESTIONS)
-        self.suggestions.home.roulette_button.click()
 
     def _hero(self, store: QSettings, on: bool) -> None:
         """Mostrar u ocultar la portada de «Para ti»; se recuerda entre sesiones."""

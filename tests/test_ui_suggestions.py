@@ -282,7 +282,7 @@ def test_roulette_picks_a_different_video_each_spin_and_acts_on_it(
 
     monkeypatch.setattr(roulette, "SPIN_TICKS", 0)  # sin la animación de giro
     view.show_list([with_thumb(n) for n in range(4)], "listo")
-    view.home.roulette_button.click()
+    view._open_roulette()
     dialog = view.roulette
     assert dialog.card is not None
     first = dialog.card.id
@@ -307,7 +307,7 @@ def test_roulette_picks_a_different_video_each_spin_and_acts_on_it(
 
 def test_roulette_without_suggestions_only_says_so(view: SuggestionsView) -> None:
     view.show_list([tip(0)], "listo")  # sin miniatura: no sirve
-    view.home.roulette_button.click()
+    view._open_roulette()
     assert strings.UI_ROULETTE_EMPTY in view.status.text()
 
 

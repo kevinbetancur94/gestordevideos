@@ -180,13 +180,13 @@ def test_sources_dialog_flow_saves_what_was_typed(app_: App, qtbot: QtBot) -> No
     suggestions = SuggestionsController(window.suggestions, controller)
     keep = HomeController(window.suggestions, controller, suggestions)
     dialogs.sources_answer = "Mi sitio | https://a.test/s?q={q}\nbasura"
-    window.suggestions.home.sources_button.click()
+    window.settings.sources_button.click()
     qtbot.waitUntil(lambda: len(dialogs.sources_asked) == 1, timeout=5000)
     assert dialogs.sources_asked[0] == ""
     qtbot.waitUntil(  # el guardado responde con un aviso
         lambda: any("1" in t.label.text() for t in window.toasts.shown), timeout=5000
     )
-    window.suggestions.home.sources_button.click()
+    window.settings.sources_button.click()
     qtbot.waitUntil(lambda: len(dialogs.sources_asked) == 2, timeout=5000)
     assert "Mi sitio | https://a.test/s?q={q}" in dialogs.sources_asked[1]
     dialogs.sources_answer = None  # cancelar no cambia nada
@@ -277,12 +277,12 @@ def test_check_button_reports_and_can_disable_the_ones_that_failed(
     suggestions = SuggestionsController(window.suggestions, controller)
     keep = HomeController(window.suggestions, controller, suggestions)
     dialogs.sources_answer = "Una | https://a.test/s?q={q}"
-    window.suggestions.home.sources_button.click()
+    window.settings.sources_button.click()
     qtbot.waitUntil(lambda: len(dialogs.sources_asked) == 1, timeout=5000)
     qtbot.waitUntil(
         lambda: any("1" in t.label.text() for t in window.toasts.shown), timeout=5000
     )
-    window.suggestions.home.check_button.click()
+    window.settings.check_sources_button.click()
     qtbot.waitUntil(lambda: len(dialogs.reports) == 1, timeout=5000)
     assert dialogs.reports[0].startswith("✔ Una")
     assert dialogs.disable_asked == []  # todo sirvió: no se pregunta

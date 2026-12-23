@@ -56,6 +56,8 @@ class SettingsView(QWidget):
     hero_changed = Signal(bool)
     related_changed = Signal(bool)
     tips_changed = Signal(bool)
+    edit_sources = Signal()
+    check_sources = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -96,6 +98,10 @@ class SettingsView(QWidget):
         self.legal.setProperty("role", "secondary")
         self.clear_button = _button(strings.UI_SET_CLEAR_THUMBS)
         self.clear_button.setMinimumWidth(2 * BUTTON_W)
+        self.sources_button = _button(strings.UI_SRC_BUTTON)
+        self.sources_button.setMinimumWidth(2 * BUTTON_W)
+        self.check_sources_button = _button(strings.UI_SRC_CHECK_BUTTON)
+        self.check_sources_button.setMinimumWidth(2 * BUTTON_W)
         self.update_button = _button(strings.UI_SET_UPDATE_YTDLP)
         self.update_button.setMinimumWidth(2 * BUTTON_W)
         self.restore_button = _button(strings.UI_SET_RESTORE_YTDLP)
@@ -103,6 +109,11 @@ class SettingsView(QWidget):
         self.app_button.setMinimumWidth(2 * BUTTON_W)
         self.restore_button.setMinimumWidth(2 * BUTTON_W)
         self.form.append(strings.UI_SET_APPEARANCE, self.accent)
+        self.form.append(
+            strings.UI_SRC_BUTTON,
+            self.sources_button,
+            self.check_sources_button,
+        )
         self.form.append(
             strings.UI_SET_ABOUT,
             self.about,
@@ -156,6 +167,8 @@ class SettingsView(QWidget):
         self.delete_button.clicked.connect(self._delete)
         self.form.pick_folder.connect(self.pick_folder)
         self.clear_button.clicked.connect(self.clear_thumbnails)
+        self.sources_button.clicked.connect(self.edit_sources)
+        self.check_sources_button.clicked.connect(self.check_sources)
         self.app_button.clicked.connect(self.update_app)
         self.update_button.clicked.connect(self.update_ytdlp)
         self.restore_button.clicked.connect(self.restore_ytdlp)

@@ -52,7 +52,6 @@ class DownloadsView(QWidget):
     clear_failed = Signal()
     action = Signal(str, str)  # id de la descarga y valor de `Action`
     open_suggestions = Signal()  # desde el estado vacío
-    open_roulette = Signal()
 
     def __init__(
         self,
@@ -87,11 +86,8 @@ class DownloadsView(QWidget):
             "download", strings.UI_EMPTY_DOWNLOADS, strings.UI_EMPTY_DOWNLOADS_HINT
         )
         suggest = pill(strings.UI_EMPTY_GO_SUGGESTIONS, primary=True)
-        spin = pill(strings.UI_EMPTY_GO_ROULETTE)
         suggest.clicked.connect(self.open_suggestions)
-        spin.clicked.connect(self.open_roulette)
         self.empty.add_action(suggest)
-        self.empty.add_action(spin)
         self.holder = QWidget()
         self.rows = QVBoxLayout(self.holder)
         self.rows.setContentsMargins(0, 0, Metrics.S, 0)
