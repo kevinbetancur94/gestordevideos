@@ -49,10 +49,14 @@ QLabel[role="shelf-title"] {{
 }}
 QFrame#hero {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
-        stop:0 {theme.bg_elevated}, stop:1 {theme.bg_surface});
+        stop:0 {theme.bg_elevated},
+        stop:0.65 {theme.bg_surface},
+        stop:1 {theme.bg_elevated});
     border: 1px solid {theme.border_strong};
+    border-top: 2px solid {theme.accent};
     border-radius: {Metrics.RADIUS_DIALOG}px;
 }}
+QFrame#hero:hover {{ border-color: {theme.accent}; }}
 QLabel[role="kicker"] {{ color: {theme.accent_hover}; }}
 QFrame#downloadCard {{
     background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
@@ -107,7 +111,11 @@ QLineEdit {{
     padding: 0 {Metrics.M}px;
     selection-background-color: {theme.accent_pressed};
 }}
-QLineEdit:focus {{ border-color: {theme.accent}; }}
+QLineEdit:hover {{ border-color: {theme.border_strong}; }}
+QLineEdit:focus {{
+    background: {theme.bg_elevated};
+    border-color: {theme.accent};
+}}
 QLineEdit[invalid="true"] {{ border-color: {theme.warning}; }}
 QLabel[tone="warning"] {{ color: {theme.warning}; }}
 QPushButton[role="primary"] {{
@@ -142,7 +150,7 @@ QPushButton[pill="true"][role="action"]:hover {{ border-color: {theme.accent}; }
 QPushButton[pill="true"][role="action"]:checked {{
     background: {theme.accent};
     border-color: {theme.accent};
-    color: {theme.text_primary};
+    color: {theme.on_accent};
 }}
 QPushButton[pill="true"][role="action"]:checked:hover {{
     background: {theme.accent_hover};
@@ -173,8 +181,10 @@ QScrollArea {{ background: transparent; border: none; }}
 QWidget#cardList, QWidget#settingsBody, QWidget#shelvesBody,
 QWidget#chipBody {{ background: transparent; }}
 QFrame#statCard {{
-    background: {theme.bg_surface};
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 {theme.bg_elevated}, stop:1 {theme.bg_surface});
     border: 1px solid {theme.border};
+    border-top: 3px solid {theme.accent};
     border-radius: {Metrics.RADIUS_CARD}px;
 }}
 QFrame#statCard QLabel[role="stat"] {{
@@ -226,11 +236,14 @@ QComboBox {{
     border-radius: {radius}px;
     padding: {Metrics.XS}px {Metrics.M}px;
 }}
+QComboBox:hover {{ border-color: {theme.border_strong}; }}
 QComboBox:focus {{ border-color: {theme.accent}; }}
 QComboBox QAbstractItemView {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};
     border: 1px solid {theme.border_strong};
+    border-radius: {radius}px;
+    padding: {Metrics.XS}px;
     selection-background-color: {theme.accent_pressed};
 }}
 QCheckBox {{ spacing: {Metrics.S}px; }}
@@ -270,6 +283,7 @@ QMenu {{
     background: {theme.bg_elevated};
     color: {theme.text_primary};
     border: 1px solid {theme.border_strong};
+    border-radius: {Metrics.RADIUS_CARD}px;
     padding: {Metrics.XS}px;
 }}
 QMenu::item {{ padding: {Metrics.XS}px {Metrics.L}px; border-radius: {Metrics.XS}px; }}
@@ -296,13 +310,17 @@ QLabel[role="badge"] {{
     border-radius: {Metrics.XS}px;
     padding: 0 {Metrics.XS}px;
 }}
-QDialog {{ background: {theme.bg_surface}; }}
+QDialog {{
+    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+        stop:0 {theme.bg_surface}, stop:1 {theme.bg_base});
+}}
 QDialog QPushButton {{
     background: {theme.bg_elevated};
-    border: {Metrics.FOCUS_W}px solid {theme.border};
+    border: {Metrics.FOCUS_W}px solid {theme.border_strong};
     border-radius: {radius}px;
     padding: {Metrics.XS}px {Metrics.M}px;
 }}
+QDialog QPushButton:hover {{ border-color: {theme.accent}; }}
 QDialog QPushButton:focus {{ border-color: {theme.accent}; }}
 QDialog QPushButton[role="primary"] {{
     border: {Metrics.FOCUS_W}px solid {theme.accent};

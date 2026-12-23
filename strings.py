@@ -833,12 +833,13 @@ UI_SRC_HINT_TINY = (
 )
 UI_SRC_HINT_ERROR = "no se pudo abrir: {why}"
 UI_SET_APPEARANCE = "Apariencia"
-UI_SET_ACCENT = "Color de la aplicación"
+UI_SET_ACCENT = "Atmósfera y color"
 UI_ACCENT_NAMES = {
-    "rosa": "Rosa",
-    "vino": "Vino",
-    "violeta": "Violeta",
-    "dorado": "Dorado",
+    "rosa": "Terciopelo (Rosa)",
+    "vino": "Vino Nocturno",
+    "violeta": "Medianoche (Índigo)",
+    "dorado": "Oro & Obsidiana",
+    "esmeralda": "Esmeralda Nocturna",
 }
 UI_LIB_RECENT = "Recientes"
 UI_LIB_TAGS_BAR = "Filtrar por etiqueta"

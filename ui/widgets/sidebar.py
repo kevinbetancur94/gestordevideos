@@ -55,7 +55,13 @@ class NavButton(QAbstractButton):
             painter.setBrush(QColor(colors.bg_elevated))
             painter.drawRoundedRect(box, Metrics.RADIUS_CONTROL, Metrics.RADIUS_CONTROL)
         if self.isChecked():
-            painter.fillRect(0, 12, 3, self.height() - 24, QColor(colors.accent))
+            tint = QColor(colors.accent)
+            tint.setAlpha(42)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(tint)
+            painter.drawRoundedRect(box, Metrics.RADIUS_CONTROL, Metrics.RADIUS_CONTROL)
+            painter.setBrush(QColor(colors.accent))
+            painter.drawRoundedRect(QRectF(0, 12, 4, self.height() - 24), 2, 2)
         color = colors.accent if self.isChecked() else colors.text_secondary
         ratio = self.devicePixelRatioF()
         image = icons.pixmap(self.icon_name, color, Metrics.ICON, ratio)

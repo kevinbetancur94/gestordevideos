@@ -22,12 +22,18 @@ def _restore_theme() -> object:
 
 
 def test_every_accent_applies_and_unknown_falls_back() -> None:
-    for key, (accent, hover, pressed, violet) in palettes.ACCENTS.items():
+    from test_ui import contrast
+
+    for key, expected in theme.THEMES.items():
         assert palettes.apply(key) == key
         active = theme.active
-        assert (active.accent, active.accent_hover) == (accent, hover)
-        assert (active.accent_pressed, active.violet) == (pressed, violet)
-        assert active.bg_base == theme.DARK.bg_base  # el fondo no cambia
+        assert active == expected
+        for background in (active.bg_base, active.bg_surface, active.bg_elevated):
+            assert contrast(active.text_primary, background) >= 4.5
+            assert contrast(active.text_secondary, background) >= 4.5
+            assert contrast(active.text_muted, background) >= 3.0
+        assert contrast(active.accent, active.bg_surface) >= 4.5
+        assert contrast(active.on_accent, active.accent) >= 3.0
     assert palettes.apply("no-existe") == palettes.DEFAULT
     assert set(palettes.ACCENTS) == set(strings.UI_ACCENT_NAMES)
 
