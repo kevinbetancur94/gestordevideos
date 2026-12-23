@@ -446,7 +446,7 @@ class RealBackend(
 
     def dismiss(self, job_id: str) -> Download:
         """Sigue en el historial, marcada."""
-        self._require(job_id, JobState.FAILED)
+        self._require(job_id, JobState.FAILED, JobState.COMPLETED)
         self.db.update(job_id, dismissed=True)
         return self._get(job_id)
 

@@ -363,7 +363,7 @@ class FakeBackend(Simulation, FakeConfig):
 
     def dismiss(self, job_id: str) -> Download:
         with self._lock:
-            job = self._job(job_id, JobState.FAILED)
+            job = self._job(job_id, JobState.FAILED, JobState.COMPLETED)
             self._set(job, dismissed=True)
             return job.download
 

@@ -48,6 +48,7 @@ class DownloadsView(QWidget):
     analyze = Signal(str)
     bulk = Signal(list)
     batch = Signal(str)  # valor de `batch_actions.Batch`
+    clear_completed = Signal()
     clear_failed = Signal()
     action = Signal(str, str)  # id de la descarga y valor de `Action`
     open_suggestions = Signal()  # desde el estado vacío
@@ -124,7 +125,7 @@ class DownloadsView(QWidget):
         self.bar.analyze.connect(self.analyze)
         self.bar.bulk.connect(self.bulk)
         self.chips.selected.connect(self._select)
-        self.clear.clicked.connect(model.clear_completed)
+        self.clear.clicked.connect(self._clear_completed)
         self.clear_failed_btn.clicked.connect(self.clear_failed)
         self.more.clicked.connect(self._show_more)
         model.listed.connect(self.sync)
@@ -179,6 +180,10 @@ class DownloadsView(QWidget):
         self.clear.setVisible(counts[Filter.COMPLETED] > 0)
         self.clear_failed_btn.setVisible(counts[Filter.FAILED] > 0)
         self.batch_button.setVisible(bool(self.model.busy()))
+
+    def _clear_completed(self) -> None:
+        self.clear_completed.emit()
+        self.model.clear_completed()
 
     def _select(self, _wanted: object) -> None:
         self.limit = Metrics.LIST_PAGE

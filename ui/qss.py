@@ -310,10 +310,7 @@ QLabel[role="badge"] {{
     border-radius: {Metrics.XS}px;
     padding: 0 {Metrics.XS}px;
 }}
-QDialog {{
-    background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-        stop:0 {theme.bg_surface}, stop:1 {theme.bg_base});
-}}
+QDialog {{ background: {theme.bg_surface}; }}
 QDialog QPushButton {{
     background: {theme.bg_elevated};
     border: {Metrics.FOCUS_W}px solid {theme.border_strong};
