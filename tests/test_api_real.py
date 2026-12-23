@@ -254,6 +254,21 @@ def test_removing_one_history_entry_keeps_the_video_in_the_library(
     assert [d["id"] for d in library["items"]] == [job]
 
 
+def test_dismiss_all_clears_completed_from_downloads_but_keeps_history(
+    client: TestClient,
+) -> None:
+    first = add(client, "https://example.com/limpiar-1").created[0].id
+    second = add(client, "https://example.com/limpiar-2").created[0].id
+    wait(lambda: state(client, first).state is JobState.COMPLETED)
+    wait(lambda: state(client, second).state is JobState.COMPLETED)
+    reply = client.post(f"{V1}/downloads/dismiss", params={"state": "completed"})
+    assert reply.status_code == 200 and reply.json() == {"removed": 2}
+    assert client.get(f"{V1}/downloads").json()["items"] == []
+    assert client.get(f"{V1}/history").json()["total"] == 2
+    bad = client.post(f"{V1}/downloads/dismiss", params={"state": "queued"})
+    assert bad.status_code == 422
+
+
 def test_tool_versions_that_failed_at_startup_are_retried(
     paths: Paths,
     clip: Path,  # noqa: F811

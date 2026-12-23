@@ -450,6 +450,17 @@ class RealBackend(
         self.db.update(job_id, dismissed=True)
         return self._get(job_id)
 
+    def dismiss_all(self, state: JobState) -> ClearResult:
+        """Descarta todas las completadas o fallidas de la vista Descargas."""
+        if state not in (JobState.FAILED, JobState.COMPLETED):
+            raise ApiProblem(422, "solo se descartan completadas o fallidas")
+        removed = 0
+        for job in self.db.search(state=state, limit=-1)[0]:
+            if not job.dismissed:
+                self.db.update(job.id, dismissed=True)
+                removed += 1
+        return ClearResult(removed=removed)
+
     def stop(self, job_id: str) -> Download:
         """Termina un directo en grabación y conserva lo grabado."""
         self.db.get(job_id)

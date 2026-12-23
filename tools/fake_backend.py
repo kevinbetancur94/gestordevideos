@@ -367,6 +367,17 @@ class FakeBackend(Simulation, FakeConfig):
             self._set(job, dismissed=True)
             return job.download
 
+    def dismiss_all(self, state: JobState) -> ClearResult:
+        if state not in (JobState.FAILED, JobState.COMPLETED):
+            raise ApiProblem(422, "solo se descartan completadas o fallidas")
+        removed = 0
+        with self._lock:
+            for job in list(self.jobs.values()):
+                if job.download.state is state and not job.download.dismissed:
+                    self._set(job, dismissed=True)
+                    removed += 1
+        return ClearResult(removed=removed)
+
     def stop(self, job_id: str) -> Download:
         with self._lock:
             job = self._job(job_id, JobState.DOWNLOADING)

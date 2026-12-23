@@ -182,8 +182,24 @@ class ApiClient(Transport):
     def dismiss(
         self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None
     ) -> None:
-        """Descarta una fallida: deja de mostrarse en Descargas."""
+        """Descarta una fallida o completada: deja de mostrarse en Descargas."""
         self._act(id, "dismiss", on_ok, on_error)
+
+    def dismiss_all(
+        self,
+        state: JobState,
+        on_ok: OnOk | None = None,
+        on_error: OnError | None = None,
+    ) -> None:
+        """`ClearResult`: descarta todas las completadas o fallidas de Descargas."""
+        self._send(
+            "POST",
+            "/downloads/dismiss",
+            _CLEARED,
+            on_ok,
+            on_error,
+            params={"state": state.value},
+        )
 
     def stop(
         self, id: str, on_ok: OnOk | None = None, on_error: OnError | None = None

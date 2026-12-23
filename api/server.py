@@ -104,6 +104,10 @@ def _routes(backend: Backend) -> APIRouter:
     def retry(id: str, changes: RetryChanges | None = None) -> Download:
         return backend.retry(id, changes)
 
+    @api.post("/downloads/dismiss")
+    def dismiss_all(state: JobState) -> ClearResult:
+        return backend.dismiss_all(state)
+
     @api.post("/downloads/{id}/dismiss")
     def dismiss(id: str) -> Download:
         return backend.dismiss(id)
