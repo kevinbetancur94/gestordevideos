@@ -329,18 +329,19 @@ def test_adult_search_toggle_is_only_for_adults_and_travels_with_the_search(
     sent: list[tuple[str, bool]] = []
     view.home.search.connect(lambda text, adult: sent.append((text, adult)))
     view.show()
-    assert not view.home.adult_toggle.isVisible()  # sin mayoría de edad confirmada
+    picker = view.home.source_picker
+    assert picker.findData("a:") == -1  # sin mayoría de edad confirmada
     view.set_spicy(True)
-    assert view.home.adult_toggle.isVisible()
-    assert not view.home.adult_toggle.isChecked()  # apagado de fábrica
+    adult_idx = picker.findData("a:")
+    assert adult_idx >= 0 and not view.home.is_adult_selected()  # general de fábrica
     view.home.search_field.setText("algo")
     view.home.search_button.click()
-    view.home.adult_toggle.click()
+    picker.setCurrentIndex(adult_idx)
     view.home.search_button.click()
     assert sent == [("algo", False), ("algo", True)]
-    view.set_spicy(False)  # al perder la confirmación vuelve a apagarse y se oculta
-    assert not view.home.adult_toggle.isVisible()
-    assert not view.home.adult_toggle.isChecked()
+    view.set_spicy(False)  # al perder la confirmación desaparece y vuelve a general
+    assert picker.findData("a:") == -1
+    assert not view.home.is_adult_selected()
 
 
 def test_related_and_tips_shelves_can_be_hidden_and_restored(
@@ -365,20 +366,16 @@ def test_related_and_tips_shelves_can_be_hidden_and_restored(
 
 def test_source_picker_and_instant_result_filters(view: SuggestionsView) -> None:
     view.home.set_sources([("JKAnime", False), ("Eporner", True)])
+    picker = view.home.source_picker
+    assert picker.findData("a:Eporner") == -1
     view.set_spicy(True)
     assert view.home.selected_source() is None
-    general_labels = [
-        view.home.source_picker.itemText(i)
-        for i in range(view.home.source_picker.count())
-    ]
-    assert "Solo YouTube" in general_labels and "JKAnime" in general_labels
-    assert "Eporner" not in general_labels
-    view.home.adult_toggle.click()
-    adult_labels = [
-        view.home.source_picker.itemText(i)
-        for i in range(view.home.source_picker.count())
-    ]
-    assert "Eporner" in adult_labels and "Solo YouTube" not in adult_labels
+    assert picker.findData("g:youtube") >= 0
+    assert picker.findData("g:JKAnime") >= 0
+    eporner_idx = picker.findData("a:Eporner")
+    assert eporner_idx >= 0
+    picker.setCurrentIndex(eporner_idx)
+    assert view.home.is_adult_selected() and view.home.selected_source() == "Eporner"
     items = [
         Suggestion(
             id="s1",
@@ -435,7 +432,8 @@ def test_quality_similar_actions_and_favorite_searches(view: SuggestionsView) ->
     view.home.search_field.setText("anime 2026")
     view.home.pin_button.click()
     assert saved == [(False, ["anime 2026"])] and not view.home.favs_bar.isHidden()
-    view.home.adult_toggle.click()  # en +18 las generales se ocultan
+    picker = view.home.source_picker
+    picker.setCurrentIndex(picker.findData("a:"))
     assert view.home.favs_bar.isHidden()
     view.home.search_field.setText("favorita18")
     view.home.pin_button.click()

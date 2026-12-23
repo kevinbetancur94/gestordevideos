@@ -107,8 +107,7 @@ class HomeController:
         if not query:
             return
         self.view.home.search_field.setText(query)
-        adult = self.view.home.adult_toggle.isChecked() and self.view.home.spicy
-        self.search(query, adult)
+        self.search(query, self.view.home.is_adult_selected())
 
     def search(self, text: str, adult: bool = False) -> None:
         self._ticket += 1

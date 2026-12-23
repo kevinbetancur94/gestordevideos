@@ -77,19 +77,13 @@ class ForYouPanel(QWidget):
         self.source_picker.setAccessibleName(strings.UI_SEARCH_SOURCE_ALL)
         self._sources: list[tuple[str, bool]] = []
         self._favorites: dict[bool, list[str]] = {False: [], True: []}
-        self.adult_toggle = pill(strings.UI_SEARCH_ADULT)
-        self.adult_toggle.setCheckable(True)
-        self.adult_toggle.setToolTip(strings.UI_SEARCH_ADULT_TIP)
-        self.adult_toggle.setVisible(False)  # solo con la mayoría de edad confirmada
-        self.adult_toggle.toggled.connect(self._refresh_sources)
-        self.adult_toggle.toggled.connect(self._refresh_favorites)
+        self.source_picker.currentIndexChanged.connect(self._refresh_favorites)
         self._refresh_sources()
         self.search_field.returnPressed.connect(self._search)
         self.search_button.clicked.connect(self._search)
         search_row = QHBoxLayout()
         search_row.addWidget(self.search_field, 1)
         search_row.addWidget(self.source_picker)
-        search_row.addWidget(self.adult_toggle)
         search_row.addWidget(self.search_button)
         search_row.addWidget(self.pin_button)
         self.favs_bar = QWidget()
@@ -205,9 +199,8 @@ class ForYouPanel(QWidget):
     def set_spicy(self, spicy: bool) -> None:
         """Tono provocativo (solo con la mayoría de edad confirmada)."""
         self.spicy = spicy
-        self.adult_toggle.setVisible(spicy)
-        if not spicy:
-            self.adult_toggle.setChecked(False)
+        self._refresh_sources()
+        self._refresh_favorites()
         self.reveal_button.setText(
             strings.UI_SPICY_REVEAL if spicy else strings.UI_HOME_REVEAL
         )
@@ -218,29 +211,41 @@ class ForYouPanel(QWidget):
         self.set_teaser(self._count, self._shown)
 
     def set_sources(self, items: list[tuple[str, bool]]) -> None:
-        """Fuentes activas (nombre, +18) para el selector rápido del buscador."""
+        """Fuentes activas (nombre, +18) para el selector único del buscador."""
         self._sources = list(items)
         self._refresh_sources()
 
     def _refresh_sources(self, *_: object) -> None:
-        adult = self.adult_toggle.isChecked()
-        current = str(self.source_picker.currentData() or "")
+        current = str(self.source_picker.currentData() or "g:")
         self.source_picker.blockSignals(True)
         self.source_picker.clear()
-        self.source_picker.addItem(strings.UI_SEARCH_SOURCE_ALL, "")
-        if not adult:
-            self.source_picker.addItem(strings.UI_SEARCH_SOURCE_YT, "youtube")
+        self.source_picker.addItem(strings.UI_SEARCH_SOURCE_ALL, "g:")
+        self.source_picker.addItem(strings.UI_SEARCH_SOURCE_YT, "g:youtube")
         for name, is_adult in self._sources:
-            if is_adult == adult:
-                self.source_picker.addItem(name, name)
+            if not is_adult:
+                self.source_picker.addItem(name, f"g:{name}")
+        if self.spicy:
+            self.source_picker.addItem(strings.UI_SEARCH_SOURCE_ADULT_ALL, "a:")
+            for name, is_adult in self._sources:
+                if is_adult:
+                    self.source_picker.addItem(
+                        strings.UI_SEARCH_SOURCE_ADULT_ITEM.format(name=name),
+                        f"a:{name}",
+                    )
         index = self.source_picker.findData(current)
         self.source_picker.setCurrentIndex(max(index, 0))
         self.source_picker.blockSignals(False)
 
+    def is_adult_selected(self) -> bool:
+        """Si la opción elegida en el desplegable busca en sitios +18."""
+        data = str(self.source_picker.currentData() or "")
+        return bool(self.spicy and data.startswith("a:"))
+
     def selected_source(self) -> str | None:
         """`"youtube"`, nombre de una fuente o `None` si busca en todas."""
-        value = str(self.source_picker.currentData() or "")
-        return value or None
+        data = str(self.source_picker.currentData() or "")
+        _, _, name = data.partition(":")
+        return name or None
 
     def set_favorites(self, adult: bool, items: list[str]) -> None:
         """Búsquedas rápidas guardadas para el modo general o +18."""
@@ -251,7 +256,7 @@ class ForYouPanel(QWidget):
         query = " ".join(self.search_field.text().split())[:100]
         if not query:
             return
-        adult = self.adult_toggle.isChecked() and self.spicy
+        adult = self.is_adult_selected()
         current = [
             q for q in self._favorites[adult] if q.casefold() != query.casefold()
         ]
@@ -278,7 +283,7 @@ class ForYouPanel(QWidget):
         menu.exec(button.mapToGlobal(pos))
 
     def _refresh_favorites(self, *_: object) -> None:
-        adult = self.adult_toggle.isChecked() and self.spicy
+        adult = self.is_adult_selected()
         items = self._favorites[adult]
         while self.favs_row.count():
             slot = self.favs_row.takeAt(0)
@@ -306,7 +311,7 @@ class ForYouPanel(QWidget):
     def _search(self) -> None:
         text = " ".join(self.search_field.text().split())
         if text:
-            self.search.emit(text, self.adult_toggle.isChecked())
+            self.search.emit(text, self.is_adult_selected())
 
     def set_busy(self, busy: bool) -> None:
         for button in (
@@ -316,6 +321,5 @@ class ForYouPanel(QWidget):
             self.search_button,
             self.pin_button,
             self.source_picker,
-            self.adult_toggle,
         ):
             button.setEnabled(not busy)
