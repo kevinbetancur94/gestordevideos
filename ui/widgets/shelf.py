@@ -21,6 +21,7 @@ from ui.widgets.buttons import pill
 from ui.widgets.library_delegate import (
     BADGE,
     CARD,
+    DURATION,
     ID,
     META,
     MISSING,
@@ -36,6 +37,7 @@ class Card:
     meta: str = ""
     thumb: str | None = None
     badge: str = ""
+    duration: str = ""
     tooltip: str = ""
     missing: bool = False
 
@@ -136,6 +138,7 @@ class Shelf(QWidget):
             cell.setData(card.meta, META)
             cell.setData(card.missing, MISSING)
             cell.setData(card.badge, BADGE)
+            cell.setData(card.duration, DURATION)
             cell.setToolTip(card.tooltip or card.title)
             self.model.appendRow(cell)
         self.setVisible(self._allowed and bool(cards))

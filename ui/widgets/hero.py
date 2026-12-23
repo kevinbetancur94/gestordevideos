@@ -18,7 +18,7 @@ from ui.widgets.buttons import pill
 from ui.widgets.shelf import Card
 from ui.widgets.thumbnail import Thumbnail
 
-THUMB_MAX_W = 400
+THUMB_MAX_W = 440
 
 
 class HeroCard(QFrame):
@@ -40,7 +40,7 @@ class HeroCard(QFrame):
         self.kicker.setFont(text(Metrics.FONT_CAPTION, QFont.Weight.Bold))
         self.title = QLabel()
         self.title.setWordWrap(True)
-        self.title.setFont(text(Metrics.FONT_H2, QFont.Weight.DemiBold))
+        self.title.setFont(text(Metrics.FONT_H1, QFont.Weight.Bold))
         self.title.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum
         )
@@ -71,8 +71,8 @@ class HeroCard(QFrame):
         column.addStretch(1)
         column.addLayout(buttons)
         self.row = QHBoxLayout(self)
-        self.row.setContentsMargins(Metrics.M, Metrics.M, Metrics.M, Metrics.M)
-        self.row.setSpacing(Metrics.L)
+        self.row.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.L)
+        self.row.setSpacing(Metrics.XL)
         self.row.addWidget(self.thumb, 0, Qt.AlignmentFlag.AlignTop)
         self.row.addWidget(info, 1)
         self.setVisible(False)

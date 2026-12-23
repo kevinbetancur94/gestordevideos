@@ -14,9 +14,9 @@ class Metrics:
     XS, S, M, L, XL, XXL = 4, 8, 12, 16, 24, 32
     FONT_CAPTION, FONT_BODY, FONT_STRONG = 12, 13, 14
     FONT_TITLE, FONT_H2, FONT_H1 = 16, 20, 28
-    SIDEBAR_W = 72
-    NAV_H = 64
-    ICON = 24
+    SIDEBAR_W = 176
+    NAV_H = 46
+    ICON = 20
     ICON_EMPTY = 56
     STATUS_H = 28
     FOCUS_W = 2

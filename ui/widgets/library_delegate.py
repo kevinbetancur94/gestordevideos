@@ -11,19 +11,19 @@ from PySide6.QtWidgets import (
 
 from ui import icons, theme
 from ui.discreet import discreet, render
-from ui.fonts import text
+from ui.fonts import mono, text
 from ui.metrics import Metrics
 from ui.thumbs import loader
 
-THUMB = QSize(208, 117)
-PAD = 8
+THUMB = QSize(232, 130)
+PAD = 10
 TEXT_H = 84
 CARD = QSize(THUMB.width() + 2 * PAD, THUMB.height() + TEXT_H + 2 * PAD)
-ICON = 24
+ICON = 28
 
 # Roles del modelo de la vista.
-ID, THUMB_URL, META, TAGS, MISSING, BADGE = (
-    Qt.ItemDataRole.UserRole + n for n in range(1, 7)
+ID, THUMB_URL, META, TAGS, MISSING, BADGE, DURATION = (
+    Qt.ItemDataRole.UserRole + n for n in range(1, 8)
 )
 
 
@@ -69,10 +69,14 @@ class LibraryDelegate(QStyledItemDelegate):
             glow.setAlpha(70)
             painter.setPen(QPen(glow, 4))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRoundedRect(card.adjusted(-1, -1, 1, 1), Metrics.S, Metrics.S)
+            painter.drawRoundedRect(
+                card.adjusted(-1, -1, 1, 1),
+                Metrics.RADIUS_CARD,
+                Metrics.RADIUS_CARD,
+            )
         painter.setPen(QColor(palette.accent if selected or hover else palette.border))
         painter.setBrush(QColor(palette.bg_surface))
-        painter.drawRoundedRect(card, Metrics.S, Metrics.S)
+        painter.drawRoundedRect(card, Metrics.RADIUS_CARD, Metrics.RADIUS_CARD)
         if missing:
             painter.setOpacity(0.45)
 
@@ -83,7 +87,7 @@ class LibraryDelegate(QStyledItemDelegate):
         image = loader.get(url) if url else None
         made = self._made(url, image, selected or hover)
         shape = QPainterPath()
-        shape.addRoundedRect(target, Metrics.XS, Metrics.XS)
+        shape.addRoundedRect(target, Metrics.RADIUS_CONTROL, Metrics.RADIUS_CONTROL)
         painter.save()
         if made is not None:
             painter.setClipPath(shape)
@@ -101,6 +105,9 @@ class LibraryDelegate(QStyledItemDelegate):
         badge = index.data(BADGE)
         if badge:
             self._badge(painter, target, str(badge))
+        duration = index.data(DURATION)
+        if duration:
+            self._duration_pill(painter, target, str(duration))
 
         left, width = target.left(), target.width()
         top = target.bottom() + 6
@@ -147,6 +154,25 @@ class LibraryDelegate(QStyledItemDelegate):
         painter.drawRoundedRect(box, Metrics.XS, Metrics.XS)
         painter.setPen(QColor(theme.active.on_accent))
         painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), label)
+        painter.restore()
+
+    @staticmethod
+    def _duration_pill(painter: QPainter, target: QRectF, clock: str) -> None:
+        """Insignia flotante de duración en la esquina inferior derecha."""
+        painter.save()
+        painter.setFont(mono(11))
+        width = painter.fontMetrics().horizontalAdvance(clock) + 2 * Metrics.S
+        height = 20
+        box = QRectF(
+            target.right() - width - 6, target.bottom() - height - 6, width, height
+        )
+        bg = QColor(theme.active.bg_base)
+        bg.setAlpha(210)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(bg)
+        painter.drawRoundedRect(box, Metrics.XS, Metrics.XS)
+        painter.setPen(QColor(theme.active.text_primary))
+        painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), clock)
         painter.restore()
 
     def _made(

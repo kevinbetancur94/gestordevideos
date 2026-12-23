@@ -39,8 +39,8 @@ MOODS = (
     ("girls", strings.UI_MOOD_GIRLS),
     ("forbidden", strings.UI_MOOD_FORBIDDEN),
 )
-PER_ROW = 5
-MOOD_H = 52
+PER_ROW = 7
+MOOD_H = 38
 
 
 class ForYouPanel(QWidget):
@@ -99,7 +99,7 @@ class ForYouPanel(QWidget):
             button.setProperty("mood", key)
             button.setFixedHeight(MOOD_H)
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            button.setFont(text(Metrics.FONT_STRONG, QFont.Weight.DemiBold))
+            button.setFont(text(Metrics.FONT_BODY, QFont.Weight.DemiBold))
             button.clicked.connect(lambda _=False, k=key: self.mood.emit(k))
             self.moods[key] = button
         self._columns = 0

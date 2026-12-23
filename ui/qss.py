@@ -11,7 +11,8 @@ def build(theme: Theme) -> str:
         f"""
 QPushButton[mood="{key}"] {{
     border: 2px solid transparent;
-    border-radius: {Metrics.RADIUS_CARD}px;
+    border-radius: 19px;
+    padding: 0 {Metrics.M}px;
     color: {theme.text_primary};
     background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
         stop:0 {start}, stop:1 {end});

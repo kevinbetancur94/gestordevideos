@@ -298,9 +298,10 @@ class SuggestionsView(QWidget):
         }
         raw_results: list[tuple[Card, float | None, str]] = []
         for item in items:
+            clock = formatting.clock(item.duration_s) if item.duration_s else ""
             second = item.reason
-            if item.duration_s:
-                second = f"{second} · {formatting.clock(item.duration_s)}"
+            if clock:
+                second = f"{second} · {clock}"
             sent = item.kind is SuggestionKind.RECOMMENDED
             card = Card(
                 id=item.id,
@@ -308,6 +309,7 @@ class SuggestionsView(QWidget):
                 meta=second,
                 thumb=item.thumbnail_url,
                 badge=strings.UI_SHELF_BADGE_RECOMMENDED if sent else "",
+                duration=clock,
                 tooltip=item.url,
             )
             if sent:
@@ -379,15 +381,17 @@ class SuggestionsView(QWidget):
         """Lo último descargado en este PC, con el archivo que haya."""
         cards = []
         for d in items[:RECENT_MAX]:
+            clock = formatting.clock(d.duration_s) if d.duration_s else ""
             meta = d.site or ""
-            if d.duration_s:
-                meta = f"{meta} · {formatting.clock(d.duration_s)}".strip(" ·")
+            if clock:
+                meta = f"{meta} · {clock}".strip(" ·")
             cards.append(
                 Card(
                     id=d.id,
                     title=d.title or d.url,
                     meta=meta,
                     thumb=d.thumbnail_url,
+                    duration=clock,
                     missing=not (d.path and Path(d.path).is_file()),
                     tooltip=d.title or d.url,
                 )
