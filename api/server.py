@@ -185,8 +185,9 @@ def _routes(backend: Backend) -> APIRouter:
     def search(
         q: Annotated[str, Query(min_length=1, max_length=100)],
         adult: bool = False,
+        source: str | None = None,
     ) -> SuggestionList:
-        return backend.search(q, adult)
+        return backend.search(q, adult, source)
 
     @api.get("/tastes")
     def get_tastes() -> Tastes:

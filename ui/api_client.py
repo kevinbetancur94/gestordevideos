@@ -306,15 +306,19 @@ class ApiClient(Transport):
         on_ok: OnOk,
         on_error: OnError | None = None,
         adult: bool = False,
+        source: str | None = None,
     ) -> None:
         """`SuggestionList` con lo que se encontró para el texto escrito."""
+        params: dict[str, object] = {"q": q, "adult": adult}
+        if source:
+            params["source"] = source
         self._send(
             "GET",
             "/search",
             _SUGGESTIONS,
             on_ok,
             on_error,
-            params={"q": q, "adult": adult},
+            params=params,
             timeout=SLOW_TIMEOUT_S * 3,
         )
 

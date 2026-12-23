@@ -582,3 +582,55 @@ def test_extract_reads_background_thumbnails_and_check_word_varies() -> None:
     assert listing.walled(OSError("HTTP 410"))
     parsed = home.parse_sources("Uno | https://a.test/{q} | Adulto")
     assert parsed and parsed[0].adult is True
+
+
+def test_search_can_target_single_source_or_youtube_and_respects_budget(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import time
+
+    client, search, _ = parts
+    finish_one(client)
+    put_sources(
+        client,
+        [
+            {"name": "Cine", "template": "https://cine.test/b?q={q}"},
+            {"name": "HotA", "template": "https://hota.test/b?q={q}", "adult": True},
+            {"name": "HotB", "template": "https://hotb.test/b?q={q}", "adult": True},
+        ],
+    )
+    client.put(f"{V1}/tastes", json={"tags": ["accion"], "adult": True})
+    asked: list[str] = []
+
+    def fake_fetch(self: RealBackend, url: str) -> str:
+        asked.append(url)
+        if "hotb.test" in url:
+            time.sleep(1.5)
+        return '<a href="/video/1" title="Clip"><img src="/1.jpg"><span>Clip</span></a>'
+
+    monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+    monkeypatch.setattr("api.real_home.SOURCE_BUDGET_S", 0.3)
+
+    # Solo YouTube: no toca ninguna fuente HTML
+    asked.clear()
+    yt = SuggestionList.model_validate(
+        client.get(f"{V1}/search?q=matrix&source=youtube").json()
+    )
+    assert not asked and yt.items
+
+    # Una fuente +18 concreta: solo consulta HotA
+    asked.clear()
+    one = SuggestionList.model_validate(
+        client.get(f"{V1}/search?q=algo&adult=true&source=HotA").json()
+    )
+    assert len(asked) == 1 and "hota.test" in asked[0] and one.items
+
+    # Presupuesto global: HotB tarda 1.5s, pero HotA responde y no bloquea
+    asked.clear()
+    started = time.monotonic()
+    fast = SuggestionList.model_validate(
+        client.get(f"{V1}/search?q=algo&adult=true").json()
+    )
+    assert time.monotonic() - started < 1.2
+    assert any("hota.test" in i.url for i in fast.items)

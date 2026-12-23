@@ -152,10 +152,56 @@ class SuggestionsView(QWidget):
         self.recommended.set_menu([*self.recommended.entries, extra])
         self.recommended.set_actions([*self.recommended.action_list, extra])
         self.recent.activated.connect(self.play)
+        self._raw_results: list[tuple[Card, float | None, str]] = []
+        self.results_filter = QWidget()
+        self.filter_duration = QComboBox()
+        self.filter_duration.setAccessibleName(strings.UI_FILTER_DURATION)
+        for label, key in (
+            (strings.UI_FILTER_DUR_ANY, ""),
+            (strings.UI_FILTER_DUR_SHORT, "short"),
+            (strings.UI_FILTER_DUR_MID, "mid"),
+            (strings.UI_FILTER_DUR_LONG, "long"),
+        ):
+            self.filter_duration.addItem(label, key)
+        self.filter_site_label = QLabel(strings.UI_FILTER_SITE)
+        self.filter_site_label.setProperty("role", "secondary")
+        self.filter_site = QComboBox()
+        self.filter_site.setAccessibleName(strings.UI_FILTER_SITE)
+        self.filter_sort = QComboBox()
+        self.filter_sort.setAccessibleName(strings.UI_FILTER_SORT)
+        for label, key in (
+            (strings.UI_FILTER_SORT_DEFAULT, ""),
+            (strings.UI_FILTER_SORT_LONG, "long"),
+            (strings.UI_FILTER_SORT_SHORT, "short"),
+        ):
+            self.filter_sort.addItem(label, key)
+        self.filter_empty = QLabel(strings.UI_FILTER_EMPTY)
+        self.filter_empty.setProperty("role", "secondary")
+        self.filter_empty.setVisible(False)
+        dur_label = QLabel(strings.UI_FILTER_DURATION)
+        dur_label.setProperty("role", "secondary")
+        sort_label = QLabel(strings.UI_FILTER_SORT)
+        sort_label.setProperty("role", "secondary")
+        frow = QHBoxLayout(self.results_filter)
+        frow.setContentsMargins(0, 0, 0, 0)
+        frow.setSpacing(Metrics.S)
+        frow.addWidget(dur_label)
+        frow.addWidget(self.filter_duration)
+        frow.addWidget(self.filter_site_label)
+        frow.addWidget(self.filter_site)
+        frow.addWidget(sort_label)
+        frow.addWidget(self.filter_sort)
+        frow.addStretch(1)
+        self.results_filter.setVisible(False)
+        for box in (self.filter_duration, self.filter_site, self.filter_sort):
+            box.currentIndexChanged.connect(self._apply_results_filter)
+
         column = self.shelves_body = QWidget()
         rows = QVBoxLayout(column)
         rows.setContentsMargins(0, 0, 0, 0)
         rows.setSpacing(Metrics.L)
+        rows.addWidget(self.results_filter)
+        rows.addWidget(self.filter_empty)
         for shelf in self.shelves:
             rows.addWidget(shelf)
         shelf_hint = QLabel(strings.UI_SHELF_HINT)
@@ -240,6 +286,7 @@ class SuggestionsView(QWidget):
             "related": [],
             "tips": [],
         }
+        raw_results: list[tuple[Card, float | None, str]] = []
         for item in items:
             second = item.reason
             if item.duration_s:
@@ -257,11 +304,12 @@ class SuggestionsView(QWidget):
                 groups["recommended"].append(card)
             elif item.kind is SuggestionKind.SEARCH:
                 groups["results"].append(card)
+                raw_results.append((card, item.duration_s, item.site or ""))
             elif item.kind is SuggestionKind.RELATED:
                 groups["related"].append(card)
             else:
                 groups["tips"].append(card)
-        self.results.set_cards(groups["results"])
+        self._set_results(raw_results)
         self.recommended.set_cards(groups["recommended"])
         self.related.set_cards(groups["related"])
         self.tips.set_cards(groups["tips"])
@@ -337,8 +385,55 @@ class SuggestionsView(QWidget):
         self.recent.set_cards(cards)
         self._sync_body()
 
+    def _set_results(self, raw: list[tuple[Card, float | None, str]]) -> None:
+        self._raw_results = raw
+        sites = sorted({site for _, _, site in raw if site})
+        for box in (self.filter_duration, self.filter_site, self.filter_sort):
+            box.blockSignals(True)
+        self.filter_duration.setCurrentIndex(0)
+        self.filter_sort.setCurrentIndex(0)
+        self.filter_site.clear()
+        self.filter_site.addItem(strings.UI_FILTER_SITE_ALL, "")
+        for site in sites:
+            self.filter_site.addItem(site, site)
+        for box in (self.filter_duration, self.filter_site, self.filter_sort):
+            box.blockSignals(False)
+        multi = len(sites) > 1
+        self.filter_site_label.setVisible(multi)
+        self.filter_site.setVisible(multi)
+        self.results_filter.setVisible(bool(raw))
+        self._apply_results_filter()
+
+    def _apply_results_filter(self, *_: object) -> None:
+        dur = str(self.filter_duration.currentData() or "")
+        site = str(self.filter_site.currentData() or "")
+        order = str(self.filter_sort.currentData() or "")
+        picked = []
+        for card, seconds, host in self._raw_results:
+            if site and host != site:
+                continue
+            if dur == "short" and not (seconds is not None and seconds < 300):
+                continue
+            if dur == "mid" and not (seconds is not None and 300 <= seconds <= 1200):
+                continue
+            if dur == "long" and not (seconds is not None and seconds > 1200):
+                continue
+            picked.append((card, seconds))
+        if order == "long":
+            picked.sort(key=lambda pair: pair[1] or -1.0, reverse=True)
+        elif order == "short":
+            picked.sort(
+                key=lambda pair: pair[1] if pair[1] is not None else float("inf")
+            )
+        cards = [card for card, _ in picked]
+        self.results.set_cards(cards)
+        self.filter_empty.setVisible(bool(self._raw_results) and not cards)
+        self._sync_body()
+
     def _sync_body(self) -> None:
-        any_cards = any(not s.isHidden() for s in self.shelves)
+        any_cards = any(not s.isHidden() for s in self.shelves) or bool(
+            self._raw_results
+        )
         self.body.setCurrentIndex(SHELVES if any_cards else EMPTY)
 
     def _open_roulette(self) -> None:

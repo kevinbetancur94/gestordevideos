@@ -357,3 +357,52 @@ def test_related_and_tips_shelves_can_be_hidden_and_restored(
     view.set_related_enabled(True)
     view.set_tips_enabled(True)
     assert not view.related.isHidden() and not view.tips.isHidden()
+
+
+def test_source_picker_and_instant_result_filters(view: SuggestionsView) -> None:
+    view.home.set_sources([("JKAnime", False), ("Eporner", True)])
+    view.set_spicy(True)
+    assert view.home.selected_source() is None
+    general_labels = [
+        view.home.source_picker.itemText(i)
+        for i in range(view.home.source_picker.count())
+    ]
+    assert "Solo YouTube" in general_labels and "JKAnime" in general_labels
+    assert "Eporner" not in general_labels
+    view.home.adult_toggle.click()
+    adult_labels = [
+        view.home.source_picker.itemText(i)
+        for i in range(view.home.source_picker.count())
+    ]
+    assert "Eporner" in adult_labels and "Solo YouTube" not in adult_labels
+    items = [
+        Suggestion(
+            id="s1",
+            kind=SuggestionKind.SEARCH,
+            title="Corto",
+            url="https://a.test/1",
+            site="a.test",
+            thumbnail_url=None,
+            duration_s=120.0,
+            reason="r",
+        ),
+        Suggestion(
+            id="s2",
+            kind=SuggestionKind.SEARCH,
+            title="Largo",
+            url="https://b.test/2",
+            site="b.test",
+            thumbnail_url=None,
+            duration_s=1800.0,
+            reason="r",
+        ),
+    ]
+    view.show_list(items, "listo")
+    assert not view.results_filter.isHidden() and not view.filter_site.isHidden()
+    assert view.results.ids() == ["s1", "s2"]
+    view.filter_sort.setCurrentIndex(view.filter_sort.findData("long"))
+    assert view.results.ids() == ["s2", "s1"]
+    view.filter_duration.setCurrentIndex(view.filter_duration.findData("short"))
+    assert view.results.ids() == ["s1"]
+    view.filter_site.setCurrentIndex(view.filter_site.findData("b.test"))
+    assert view.results.ids() == [] and not view.filter_empty.isHidden()

@@ -47,6 +47,7 @@ class HomeController:
         if index == nav.SUGGESTIONS and self.main.online:
             self.view.home.refresh_greeting()
             self.main.client.weekly_summary(self._week, self.main._failed)
+            self.main.client.sources(self._got_sources, self.main._failed)
             self.main.client.history(
                 self._got_recent,
                 self.main._failed,
@@ -54,6 +55,11 @@ class HomeController:
                 sort="-created_at",
                 limit=RECENT,
             )
+
+    def _got_sources(self, result: SourceList) -> None:
+        self.view.home.set_sources(
+            [(s.name, s.adult) for s in result.items if s.enabled]
+        )
 
     def _got_recent(self, page: DownloadList) -> None:
         self._recent = [d for d in page.items if not d.device]
@@ -113,7 +119,8 @@ class HomeController:
                 self.view.home.set_busy(False)
                 self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
-        self.main.client.search(text, got, failed, adult)
+        source = self.view.home.selected_source()
+        self.main.client.search(text, got, failed, adult, source)
 
     def edit_sources(self) -> None:
         self.main.client.sources(self._ask_sources, self.main._failed)
@@ -124,6 +131,7 @@ class HomeController:
             return
 
         def saved(result: SourceList) -> None:
+            self._got_sources(result)
             count = len(result.items)
             self.main.window.toasts.show(strings.UI_SRC_SAVED.format(count=count))
 
@@ -152,7 +160,8 @@ class HomeController:
             for s in current.items
         ]
 
-        def saved(_: SourceList) -> None:
+        def saved(result: SourceList) -> None:
+            self._got_sources(result)
             self.main.window.toasts.show(strings.UI_SRC_DISABLED.format(count=len(bad)))
 
         self.main.client.set_sources(items, saved, self.main._failed)

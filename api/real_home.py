@@ -3,7 +3,7 @@
 import re
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime
 from urllib.parse import urlsplit
 
@@ -44,6 +44,7 @@ MAX_SEARCH = 36
 PER_SEARCH_YT = 8
 SOURCES_PER_MOOD = 6  # fuentes consultadas por búsqueda (al azar entre las activas)
 TAGS_PER_SOURCE = 3
+SOURCE_BUDGET_S = 8.0  # tope global: una fuente lenta no frena a las demás
 PAGE_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,"
     "image/avif,image/webp,*/*;q=0.8",
@@ -232,6 +233,7 @@ class HomeEndpoints(ReactionEndpoints):
         *,
         typed: str | None = None,
         adult: bool = False,
+        only_source: str | None = None,
     ) -> tuple[list[Suggestion], int]:
         """Resultados de las fuentes activas y cuántas lecturas fallaron.
 
@@ -240,6 +242,8 @@ class HomeEndpoints(ReactionEndpoints):
         consultan las +18, y sin él solo las generales.
         """
         enabled = [s for s in self.sources().items if s.enabled and s.adult == adult]
+        if only_source:
+            enabled = [s for s in enabled if s.name == only_source]
         kind = SuggestionKind.RELATED
         if typed is None:
             active = self._health().pick(enabled, SOURCES_PER_MOOD)
@@ -265,8 +269,13 @@ class HomeEndpoints(ReactionEndpoints):
 
         results: list[list[Found] | None] = []
         if jobs:
-            with ThreadPoolExecutor(max_workers=6) as pool:
-                results = list(pool.map(run, jobs))
+            pool = ThreadPoolExecutor(max_workers=6)
+            futures: list[Future[list[Found] | None]] = [
+                pool.submit(run, job) for job in jobs
+            ]
+            done, _ = wait(futures, timeout=SOURCE_BUDGET_S)
+            pool.shutdown(wait=False, cancel_futures=True)
+            results = [f.result() if f in done else None for f in futures]
         outcome: dict[str, bool] = {}
         for (source, _), batch in zip(jobs, results, strict=True):
             outcome[source.name] = outcome.get(source.name, False) or bool(batch)
@@ -319,20 +328,25 @@ class HomeEndpoints(ReactionEndpoints):
             related_error=error,
         )
 
-    def search(self, q: str, adult: bool = False) -> SuggestionList:
+    def search(
+        self, q: str, adult: bool = False, source: str | None = None
+    ) -> SuggestionList:
         """Busca lo escrito en YouTube y en las fuentes generales.
 
         Con `adult` (y la mayoría de edad confirmada) busca solo en las fuentes +18,
-        así lo explícito sale únicamente cuando la persona lo pide.
+        así lo explícito sale únicamente cuando la persona lo pide. `source` permite
+        limitar la búsqueda a `"youtube"` o al nombre de una fuente concreta.
         """
         word = " ".join(q.split())[:100]
         mine = self._read_tastes()
         known = {normalize(d.url) for d in self._all()} | self.cold_urls()
         explicit = adult and mine.adult
+        only_yt = source == "youtube" and not explicit
+        only_feed = source if source and source != "youtube" else None
         error = None
         found: list[Found] = []
         try:
-            if not explicit:
+            if not explicit and not only_feed:
                 found = self.searcher(self.worker.settings).search(
                     [Seed(word, "")], known, PER_SEARCH_YT
                 )
@@ -343,9 +357,9 @@ class HomeEndpoints(ReactionEndpoints):
         failed = 0
         if explicit and not any(s.enabled and s.adult for s in self.sources().items):
             error = strings.UI_SEARCH_NO_ADULT_SOURCES
-        if word:
+        if word and not only_yt:
             extra, failed = self._from_sources(
-                [], known, reason, typed=word, adult=explicit
+                [], known, reason, typed=word, adult=explicit, only_source=only_feed
             )
         if failed and not extra and not found and error is None:
             error = "no se pudieron leer las fuentes"

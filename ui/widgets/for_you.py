@@ -5,6 +5,7 @@ from datetime import datetime
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QFont, QResizeEvent
 from PySide6.QtWidgets import (
+    QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -66,14 +67,21 @@ class ForYouPanel(QWidget):
         self.search_field.setMaxLength(100)
         self.search_field.setClearButtonEnabled(True)
         self.search_button = pill(strings.UI_SEARCH_BUTTON, primary=True)
+        self.source_picker = QComboBox()
+        self.source_picker.setToolTip(strings.UI_SEARCH_SOURCE_TIP)
+        self.source_picker.setAccessibleName(strings.UI_SEARCH_SOURCE_ALL)
+        self._sources: list[tuple[str, bool]] = []
         self.adult_toggle = pill(strings.UI_SEARCH_ADULT)
         self.adult_toggle.setCheckable(True)
         self.adult_toggle.setToolTip(strings.UI_SEARCH_ADULT_TIP)
         self.adult_toggle.setVisible(False)  # solo con la mayoría de edad confirmada
+        self.adult_toggle.toggled.connect(self._refresh_sources)
+        self._refresh_sources()
         self.search_field.returnPressed.connect(self._search)
         self.search_button.clicked.connect(self._search)
         search_row = QHBoxLayout()
         search_row.addWidget(self.search_field, 1)
+        search_row.addWidget(self.source_picker)
         search_row.addWidget(self.adult_toggle)
         search_row.addWidget(self.search_button)
         self.moods: dict[str, QPushButton] = {}
@@ -195,6 +203,31 @@ class ForYouPanel(QWidget):
         self.refresh_greeting()
         self.set_teaser(self._count, self._shown)
 
+    def set_sources(self, items: list[tuple[str, bool]]) -> None:
+        """Fuentes activas (nombre, +18) para el selector rápido del buscador."""
+        self._sources = list(items)
+        self._refresh_sources()
+
+    def _refresh_sources(self, *_: object) -> None:
+        adult = self.adult_toggle.isChecked()
+        current = str(self.source_picker.currentData() or "")
+        self.source_picker.blockSignals(True)
+        self.source_picker.clear()
+        self.source_picker.addItem(strings.UI_SEARCH_SOURCE_ALL, "")
+        if not adult:
+            self.source_picker.addItem(strings.UI_SEARCH_SOURCE_YT, "youtube")
+        for name, is_adult in self._sources:
+            if is_adult == adult:
+                self.source_picker.addItem(name, name)
+        index = self.source_picker.findData(current)
+        self.source_picker.setCurrentIndex(max(index, 0))
+        self.source_picker.blockSignals(False)
+
+    def selected_source(self) -> str | None:
+        """`"youtube"`, nombre de una fuente o `None` si busca en todas."""
+        value = str(self.source_picker.currentData() or "")
+        return value or None
+
     def _search(self) -> None:
         text = " ".join(self.search_field.text().split())
         if text:
@@ -206,6 +239,7 @@ class ForYouPanel(QWidget):
             self.more,
             self.surprise_button,
             self.search_button,
+            self.source_picker,
             self.adult_toggle,
         ):
             button.setEnabled(not busy)
