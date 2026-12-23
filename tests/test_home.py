@@ -299,3 +299,18 @@ def test_empty_downloads_buttons_lead_to_suggestions_and_roulette(
     window.downloads.open_roulette.emit()  # sin sugerencias cargadas: lo dice
     assert window.views.currentIndex() == nav.SUGGESTIONS
     assert strings.UI_ROULETTE_EMPTY in window.suggestions.status.text()
+
+
+def test_sources_extract_skips_categories_gifs_and_placeholders() -> None:
+    from core.suggest import sources
+
+    html = (
+        '<a href="/video?c=27" title="Categoría"><img src="https://c.test/cat.jpg"></a>'
+        '<a href="/gif/12345" title="Gif"><img src="https://c.test/g.jpg"></a>'
+        '<a href="/view_video.php?viewkey=abc123" title="Video Real">'
+        '<img src="https://c.test/blank.gif" data-image="https://c.test/real.jpg"></a>'
+    )
+    found = sources.extract(html, "https://www.pornhub.com/video/search?search=x", "r")
+    assert len(found) == 1
+    assert found[0].title == "Video Real"
+    assert found[0].thumbnail == "https://c.test/real.jpg"

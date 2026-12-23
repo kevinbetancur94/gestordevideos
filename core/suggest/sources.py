@@ -32,6 +32,11 @@ USER_AGENT = (
 )
 _CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b")
 _VIDEOISH = re.compile(r"video|watch|/v/|/out/n/|viewkey|\d{4,}", re.IGNORECASE)
+_NOT_VIDEO = re.compile(
+    r"/categor(?:y|ies)/|/video\?c=|/tags?/|/channels?/|/pornstars?/|/gif/",
+    re.IGNORECASE,
+)
+_PLACEHOLDER = re.compile(r"blank\.|spacer\.|pixel\.|transparent|1x1", re.IGNORECASE)
 _SPACES = re.compile(r"\s+")
 _BG_URL = re.compile(
     r"background-image\s*:\s*url\(\s*['\"]?([^'\"\)\s]+)['\"]?\s*\)", re.IGNORECASE
@@ -161,13 +166,24 @@ class _Links(HTMLParser):
             self._href, self._label = a["href"], a.get("title", "")
             self._text, self._thumb, self._alt = [], "", ""
         elif tag == "img" and self._href is not None:
-            src = a.get("data-src") or a.get("data-original") or a.get("src", "")
-            if src and not src.startswith("data:"):
+            candidates = (
+                a.get("data-src", ""),
+                a.get("data-original", ""),
+                a.get("data-mediumthumb", ""),
+                a.get("data-thumb", ""),
+                a.get("data-image", ""),
+                a.get("src", ""),
+            )
+            src = next(
+                (
+                    c
+                    for c in candidates
+                    if c and not c.startswith("data:") and not _PLACEHOLDER.search(c)
+                ),
+                "",
+            )
+            if src:
                 self._thumb = urljoin(self.base, src)
-            elif a.get("data-mediumthumb") or a.get("data-thumb"):
-                self._thumb = urljoin(
-                    self.base, a.get("data-mediumthumb") or a["data-thumb"]
-                )
             elif a.get("data-srcset") or a.get("srcset"):
                 first = (a.get("data-srcset") or a["srcset"]).split(",")[0].split()[0]
                 if first and not first.startswith("data:"):
@@ -329,7 +345,9 @@ def extract(
     likely = [
         c
         for c in cards
-        if _VIDEOISH.search(urlsplit(c[0]).path + "?" + urlsplit(c[0]).query)
+        if (tail := urlsplit(c[0]).path + "?" + urlsplit(c[0]).query)
+        and _VIDEOISH.search(tail)
+        and not _NOT_VIDEO.search(tail)
     ]
     chosen = likely or cards
     found: list[Found] = []

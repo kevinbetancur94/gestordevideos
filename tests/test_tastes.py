@@ -126,4 +126,5 @@ def test_main_pc_sees_the_shared_tastes_in_suggestions(app_: App, qtbot: QtBot) 
     qtbot.waitUntil(
         lambda: "Portátil" in window.suggestions.others.text(), timeout=5000
     )
+    assert not window.suggestions.others.isVisibleTo(window.suggestions)
     assert "Erótico" in window.suggestions.others.text() and keep.settings is main

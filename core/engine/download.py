@@ -6,6 +6,7 @@ Prueba manual: `python -m core.engine.download URL [ID_DE_CALIDAD]`.
 import hashlib
 import os
 import queue
+import re
 import signal
 import subprocess
 import sys
@@ -31,6 +32,49 @@ from core.engine.ytdlp import YtDlpAnalyzer, context_args
 from core.tools import locate
 
 _PARTIAL = (".part", ".ytdl", ".temp")
+_MANIFEST_LIMIT = 65_536
+_STREAM_RES = re.compile(r"RESOLUTION=\d+x(\d+)", re.IGNORECASE)
+_STREAM_BW = re.compile(r"BANDWIDTH=(\d+)", re.IGNORECASE)
+
+
+def hls_redirect_url(files: list[Path], preset: Preset) -> str | None:
+    """Si yt-dlp bajó un .m3u8 maestro disfrazado de .mp4, saca la URL del flujo.
+
+    Sitios como perfectgirls.xxx o pornhat.com sirven un `<source src="...mp4/">`
+    cuya respuesta real es una lista `#EXTM3U` con URLs `https://...m3u8`.
+    """
+    if len(files) != 1:
+        return None
+    try:
+        if files[0].stat().st_size > _MANIFEST_LIMIT:
+            return None
+        raw = files[0].read_bytes()
+    except OSError:
+        return None
+    if not raw.lstrip().startswith(b"#EXTM3U"):
+        return None
+    text = raw.decode("utf-8", "replace")
+    variants: list[tuple[int, int, str]] = []
+    pending_res, pending_bw = 0, 0
+    for line in (ln.strip() for ln in text.splitlines()):
+        if not line:
+            continue
+        if line.startswith("#EXT-X-STREAM-INF:"):
+            m_res = _STREAM_RES.search(line)
+            m_bw = _STREAM_BW.search(line)
+            pending_res = int(m_res.group(1)) if m_res else 0
+            pending_bw = int(m_bw.group(1)) if m_bw else 0
+        elif not line.startswith("#") and line.startswith(("http://", "https://")):
+            variants.append((pending_res, pending_bw, line))
+            pending_res, pending_bw = 0, 0
+    if not variants:
+        return None
+    cap = {Preset.P720: 720, Preset.P1080: 1080}.get(preset)
+    if cap is not None:
+        fitting = [v for v in variants if v[0] and v[0] <= cap]
+        if fitting:
+            return max(fitting, key=lambda v: (v[0], v[1]))[2]
+    return max(variants, key=lambda v: (v[0], v[1]))[2]
 
 
 class DownloadCanceled(Exception):
@@ -162,7 +206,15 @@ class YtDlpEngine(YtDlpAnalyzer):
                 spec.url,
             ]
             self._attempt(args, spec, work_dir, on_progress, cancel)
-        files = result_files(work_dir)
+            files = result_files(work_dir)
+            if redirect := hls_redirect_url(files, spec.preset):
+                files[0].unlink(missing_ok=True)
+                retry_args = without_thumbnails(args[:-1])
+                if not spec.context.referer:
+                    retry_args += ["--add-headers", f"Referer:{spec.url}"]
+                retry_args.append(redirect)
+                self._attempt(retry_args, spec, work_dir, on_progress, cancel)
+                files = result_files(work_dir)
         if not files:
             raise EngineError(ErrorCode.UNKNOWN, "yt-dlp no generó ningún archivo")
         return files

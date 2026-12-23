@@ -22,7 +22,7 @@ class TastesController:
     def _settings(self, settings: Settings) -> None:
         first = self.settings is None
         self.settings = settings
-        self.view.others.setVisible(can_recommend(settings))
+        self.view.others.setVisible(False)
         if first and not self._asked:
             self._asked = True
             self.main.client.tastes(self._first, self.main._failed)

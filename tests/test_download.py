@@ -153,3 +153,23 @@ def test_requires_ffmpeg(tmp_path: Path) -> None:
     with pytest.raises(EngineError) as error:
         motor.download(spec(), tmp_path, lambda p: None, threading.Event())
     assert error.value.code is ErrorCode.FFMPEG_MISSING
+
+
+def test_hls_redirect_url_picks_best_stream_for_preset(tmp_path: Path) -> None:
+    from core.engine.download import hls_redirect_url
+
+    fake = tmp_path / "media.mp4"
+    fake.write_text(
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=500000,RESOLUTION=640x360\n"
+        "https://cdn.test/360.m3u8\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=1280x720\n"
+        "https://cdn.test/720.m3u8\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=2400000,RESOLUTION=1920x1080\n"
+        "https://cdn.test/1080.m3u8\n",
+        encoding="utf-8",
+    )
+    assert hls_redirect_url([fake], Preset.BEST) == "https://cdn.test/1080.m3u8"
+    assert hls_redirect_url([fake], Preset.P720) == "https://cdn.test/720.m3u8"
+    fake.write_bytes(b"\x00\x00\x00\x18ftypmp42")
+    assert hls_redirect_url([fake], Preset.BEST) is None

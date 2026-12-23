@@ -2,6 +2,8 @@
 
 import re
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime
@@ -221,9 +223,55 @@ class HomeEndpoints(ReactionEndpoints):
         )
         try:
             body, _ = fetcher.get(url, Never(), limit=feeds.MAX_PAGE_BYTES)
+        except Exception as error:
+            if listing.walled(error):
+                fallback = self._urllib_page(url, header, settings.proxy)
+                if fallback is not None:
+                    return fallback
+            raise
         finally:
             fetcher.close()
         return body.decode("utf-8", "replace")
+
+    def _urllib_page(
+        self, url: str, cookie: str | None, proxy: str | None
+    ) -> str | None:
+        """Respaldo con urllib si httpx recibe 403/410 (p. ej. Pornhub)."""
+        parts = urlsplit(url)
+        host = (parts.hostname or "").lower()
+        if parts.scheme not in ("http", "https") or not host:
+            return None
+        if not self.worker.settings.allow_private_networks:
+            try:
+                self.resolver(host)
+            except Exception:
+                return None
+        extra_cookie = cookie or ""
+        if (
+            host.endswith("pornhub.com")
+            and "accessAgeDisclaimerPH=" not in extra_cookie
+        ):
+            extra_cookie = f"{extra_cookie}; accessAgeDisclaimerPH=1".lstrip("; ")
+        headers = {
+            "User-Agent": feeds.USER_AGENT,
+            "Accept-Language": PAGE_HEADERS["Accept-Language"],
+        }
+        if extra_cookie:
+            headers["Cookie"] = extra_cookie
+        req = urllib.request.Request(url, headers=headers)
+        opener = (
+            urllib.request.build_opener(
+                urllib.request.ProxyHandler({"http": proxy, "https": proxy})
+            )
+            if proxy
+            else urllib.request.build_opener()
+        )
+        try:
+            with opener.open(req, timeout=10) as resp:
+                raw: bytes = resp.read(feeds.MAX_PAGE_BYTES)
+            return raw.decode("utf-8", "replace")
+        except (urllib.error.URLError, OSError, TimeoutError):
+            return None
 
     def _from_sources(
         self,
