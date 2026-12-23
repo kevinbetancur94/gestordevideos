@@ -25,13 +25,30 @@ _ERRORS: tuple[tuple[ErrorCode, tuple[str, ...]], ...] = (
     (ErrorCode.TOKEN_EXPIRED, ("http error 410",)),
     (ErrorCode.TIMEOUT, ("timed out",)),
     (ErrorCode.EXTRACTOR_OUTDATED, ("unable to extract",)),
-    (ErrorCode.NETWORK, ("unable to download", "getaddrinfo", "connection")),
+    (
+        ErrorCode.NETWORK,
+        (
+            "unable to download",
+            "getaddrinfo",
+            "connection",
+            "more expected",
+            "giving up after",
+            "incomplete read",
+            "remote end closed",
+            "broken pipe",
+            "reset by peer",
+        ),
+    ),
 )
 
 
 def classify_error(stderr: str) -> ErrorCode:
     """Código accionable a partir de las líneas `ERROR:` de yt-dlp."""
-    errors = [line for line in stderr.splitlines() if line.startswith("ERROR:")]
+    errors = [
+        line
+        for line in stderr.splitlines()
+        if line.startswith("ERROR:") and line.removeprefix("ERROR:").strip()
+    ]
     text = "\n".join(errors or stderr.splitlines()).lower()
     for code, marks in _ERRORS:
         if any(mark in text for mark in marks):
@@ -51,7 +68,12 @@ def _integer(value: Any) -> int | None:
 
 def is_manifest_file(item: dict[str, Any]) -> bool:
     """Un .mpd o .m3u8 ofrecido como archivo directo: bajaría solo el texto."""
-    return item.get("ext") in _MANIFESTS and item.get("protocol") in _DIRECT
+    if item.get("protocol") not in _DIRECT:
+        return False
+    if item.get("ext") in _MANIFESTS:
+        return True
+    path = str(item.get("url") or "").split("?", 1)[0].lower()
+    return path.endswith((".m3u8", ".mpd"))
 
 
 def parse_variant(item: dict[str, Any]) -> Variant | None:

@@ -65,6 +65,7 @@ class Controller(QObject):
         self.panel.closed.connect(self._forget_analysis)
         window.downloads.bulk.connect(self.bulk)
         window.downloads.action.connect(self.act)
+        window.downloads.clear_failed.connect(self.clear_failed)
         window.downloads.batch.connect(lambda value: batch_actions.run(self, value))
         self.model.changed.connect(self._status)
         self.model.listed.connect(self._status)
@@ -157,6 +158,11 @@ class Controller(QObject):
         ):
             if not item.paused:
                 self.client.pause(item.id, on_error=self._failed)
+
+    def clear_failed(self) -> None:
+        """Descarta todas las fallidas de la vista Descargas (siguen en Historial)."""
+        for item in self.model.visible(Filter.FAILED):
+            self.client.dismiss(item.id, on_error=self._failed)
 
     def _failed(self, failure: ApiFailure) -> None:
         if failure.offline:

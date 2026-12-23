@@ -143,6 +143,11 @@ def test_paged_list_and_show_more(qtbot: QtBot) -> None:
 def test_clear_completed_hides_them_but_keeps_other_cards(qtbot: QtBot) -> None:
     view, model = make(qtbot)
     model.load(sample())
+    assert view.clear_failed_btn.isVisible()
+    cleared: list[bool] = []
+    view.clear_failed.connect(lambda: cleared.append(True))
+    view.clear_failed_btn.click()
+    assert cleared == [True]
     view.clear.click()
     assert "done" not in view.cards and "run" in view.cards
     assert not view.clear.isVisible()

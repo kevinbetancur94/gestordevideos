@@ -122,3 +122,20 @@ def test_missing_binary(tmp_path: Path) -> None:
     with pytest.raises(EngineError) as error:
         YtDlpAnalyzer([str(tmp_path / "no-existe")]).analyze("https://e.test/")
     assert error.value.code is ErrorCode.YTDLP_MISSING
+
+
+def test_truncated_download_retries_are_network_and_m3u8_url_is_manifest() -> None:
+    from core.engine.parse import classify_error, is_manifest_file
+
+    stderr = (
+        "ERROR:\n"
+        "[download] Got error: 173444 bytes read, 2096938506 more expected. "
+        "Giving up after 10 retries\n"
+    )
+    assert classify_error(stderr) is ErrorCode.NETWORK
+    assert is_manifest_file(
+        {"ext": "mp4", "protocol": "https", "url": "https://cdn.test/v.m3u8?tok=1"}
+    )
+    assert not is_manifest_file(
+        {"ext": "mp4", "protocol": "m3u8_native", "url": "https://cdn.test/v.m3u8"}
+    )
