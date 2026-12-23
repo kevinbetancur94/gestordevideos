@@ -139,6 +139,15 @@ QPushButton[pill="true"][role="action"] {{
     color: {theme.text_primary};
 }}
 QPushButton[pill="true"][role="action"]:hover {{ border-color: {theme.accent}; }}
+QPushButton[pill="true"][role="action"]:checked {{
+    background: {theme.accent};
+    border-color: {theme.accent};
+    color: {theme.text_primary};
+}}
+QPushButton[pill="true"][role="action"]:checked:hover {{
+    background: {theme.accent_hover};
+    border-color: {theme.accent_hover};
+}}
 QPushButton[pill="true"][role="action"]:disabled {{ color: {theme.text_muted}; }}
 QListView, QListWidget {{
     background: {theme.bg_surface};
