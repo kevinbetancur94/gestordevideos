@@ -22,7 +22,6 @@ from ui.home_controller import HomeController
 from ui.launcher import SERVE_FLAG, ApiProcess, answers
 from ui.library_controller import LibraryController
 from ui.settings_controller import SettingsController
-from ui.stats_controller import StatsController
 from ui.suggestions_controller import SuggestionsController
 from ui.tastes_controller import TastesController
 
@@ -81,7 +80,6 @@ def main(argv: list[str] | None = None) -> int:
         LibraryController(window.library, controller),
         suggestions,
         HomeController(window.suggestions, controller, suggestions),
-        StatsController(window.stats, controller),
         TastesController(window.suggestions, controller),
         SettingsController(window.settings, controller),
         FirstRunController(controller),

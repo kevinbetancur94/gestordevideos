@@ -3,16 +3,13 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from pytestqt.qtbot import QtBot
 from test_suggest import download
 from test_ui_api import config  # noqa: F401  (fixture: API falsa en un hilo)
 from test_ui_app import App, app_  # noqa: F401  (fixture: ventana)
 
-import strings
 from core import stats
 from core.contracts import JobState
 from ui import nav
-from ui.stats_controller import StatsController
 
 TODAY = date(2026, 12, 9)  # miércoles; su semana empieza el lunes 7
 
@@ -60,21 +57,6 @@ def test_compute_empty() -> None:
     result = stats.compute([], TODAY)
     assert result.completed == 0 and result.sites == [] and result.free_bytes is None
     assert all(w.count == 0 for w in result.weeks)
-
-
-def test_stats_tab_loads_on_enter(app_: App, qtbot: QtBot) -> None:  # noqa: F811
-    window, controller, _ = app_
-    keep = StatsController(window.stats, controller)  # sin referencia se descarta
-    window.sidebar.select(nav.STATS)
-    qtbot.waitUntil(
-        lambda: window.stats.cards["completed"].value.text() != strings.UI_STATS_NONE,
-        timeout=5000,
-    )
-    assert len(window.stats.weeks.bars) == stats.WEEKS
-    assert window.stats.cards["free"].value.text() != strings.UI_STATS_NONE
-    window.stats.button.click()  # recargar no rompe
-    qtbot.wait(100)
-    assert keep.view is window.stats
 
 
 @pytest.mark.parametrize("index", range(len(nav.ITEMS)))

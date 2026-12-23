@@ -33,7 +33,6 @@ from ui.views.history import HistoryView
 from ui.views.library import LibraryView
 from ui.views.onboarding import OnboardingView
 from ui.views.settings import SettingsView
-from ui.views.stats import StatsView
 from ui.views.suggestions import SuggestionsView
 from ui.widgets.sidebar import Sidebar
 from ui.widgets.status_bar import StatusBar
@@ -82,14 +81,12 @@ class Shell(QMainWindow):
         self.history = HistoryView()
         self.library = LibraryView()
         self.suggestions = SuggestionsView()
-        self.stats = StatsView()
         self.settings = SettingsView()
         for view in (
             self.downloads,
             self.history,
             self.library,
             self.suggestions,
-            self.stats,
             self.settings,
         ):
             self.views.addWidget(view)
