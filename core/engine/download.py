@@ -26,9 +26,9 @@ from core.contracts import (
     Progress,
     ProgressCallback,
 )
-from core.engine.options import download_args, parse_progress
+from core.engine.options import _is_youtube, download_args, parse_progress
 from core.engine.parse import classify_error
-from core.engine.ytdlp import YtDlpAnalyzer, context_args
+from core.engine.ytdlp import YtDlpAnalyzer, context_args, needs_impersonate
 from core.tools import locate
 
 _PARTIAL = (".part", ".ytdl", ".temp")
@@ -145,6 +145,26 @@ def thumbnail_refused(args: list[str], error: EngineError) -> bool:
     )
 
 
+_ARIA2_ARGS = (
+    "aria2c:-x 8 -s 8 -k 1M --file-allocation=none --max-tries=5 --retry-wait=2"
+)
+
+
+def without_downloader(args: list[str]) -> list[str]:
+    """Los mismos argumentos sin descargador externo (vuelve al nativo de yt-dlp)."""
+    out: list[str] = []
+    skip = 0
+    for token in args:
+        if skip:
+            skip -= 1
+            continue
+        if token in ("--downloader", "--downloader-args"):
+            skip = 1
+            continue
+        out.append(token)
+    return out
+
+
 def remux_refused(args: list[str], error: EngineError) -> bool:
     """El contenedor pedido no admite los códecs descargados."""
     return (
@@ -170,6 +190,7 @@ class YtDlpEngine(YtDlpAnalyzer):
     ) -> None:
         super().__init__(command, jar)
         self.ffmpeg = ffmpeg or locate("ffmpeg")
+        self.aria2c = locate("aria2c")
         self.fragments = fragments
         self.retries = retries
 
@@ -187,6 +208,24 @@ class YtDlpEngine(YtDlpAnalyzer):
             raise ValueError("una cookie manual necesita la jarra")
         work_dir.mkdir(parents=True, exist_ok=True)
         drop_half_fragments(work_dir)
+        use_aria2 = (
+            bool(self.aria2c)
+            and spec.trim_start_s is None
+            and spec.trim_end_s is None
+            and not _is_youtube(spec.url)
+        )
+        aria2_opts = (
+            [
+                "--downloader",
+                "aria2c",
+                "--downloader",
+                "dash,m3u8:native",
+                "--downloader-args",
+                _ARIA2_ARGS,
+            ]
+            if use_aria2
+            else []
+        )
         with self._cookie_args(spec.url, spec.context) as cookies:
             args = [
                 *self.command,
@@ -201,6 +240,7 @@ class YtDlpEngine(YtDlpAnalyzer):
                 "--output",
                 "media.%(ext)s",
                 *download_args(spec, self.fragments, self.retries),
+                *aria2_opts,
                 *context_args(spec.context),
                 *cookies,
                 spec.url,
@@ -242,6 +282,20 @@ class YtDlpEngine(YtDlpAnalyzer):
                 for name in (f"media.{spec.container}", f"media.temp.{spec.container}"):
                     (work_dir / name).unlink(missing_ok=True)
                 self._follow(without_remux(args), on_progress, cancel)
+            elif "--downloader" in args:
+                # Si aria2c falla (p. ej. el sitio rechaza conexiones múltiples),
+                # se reintenta con el descargador nativo de yt-dlp.
+                self._attempt(
+                    without_downloader(args), spec, work_dir, on_progress, cancel
+                )
+            elif needs_impersonate(error) and "--impersonate" not in args:
+                self._attempt(
+                    [*args[:-1], "--impersonate", "chrome", args[-1]],
+                    spec,
+                    work_dir,
+                    on_progress,
+                    cancel,
+                )
             else:
                 raise
 
@@ -255,6 +309,11 @@ class YtDlpEngine(YtDlpAnalyzer):
             "creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0),
             "start_new_session": sys.platform != "win32",
         }
+        if self.aria2c:
+            env = os.environ.copy()
+            extra = str(Path(self.aria2c).parent)
+            env["PATH"] = extra + os.pathsep + env.get("PATH", "")
+            options["env"] = env
         try:
             process = subprocess.Popen(
                 args,

@@ -173,3 +173,26 @@ def test_hls_redirect_url_picks_best_stream_for_preset(tmp_path: Path) -> None:
     assert hls_redirect_url([fake], Preset.P720) == "https://cdn.test/720.m3u8"
     fake.write_bytes(b"\x00\x00\x00\x18ftypmp42")
     assert hls_redirect_url([fake], Preset.BEST) is None
+
+
+def test_impersonate_detection_and_aria2c_arg_stripping() -> None:
+    from core.engine.download import without_downloader
+    from core.engine.ytdlp import needs_impersonate
+
+    assert needs_impersonate(EngineError(ErrorCode.NETWORK, "HTTP Error 403"))
+    assert needs_impersonate(EngineError(ErrorCode.UNKNOWN, "Cloudflare challenge"))
+    assert not needs_impersonate(EngineError(ErrorCode.NETWORK, "HTTP Error 404"))
+    assert not needs_impersonate(EngineError(ErrorCode.UNSUPPORTED_URL, "403"))
+    stripped = without_downloader(
+        [
+            "yt-dlp",
+            "--downloader",
+            "aria2c",
+            "--downloader",
+            "dash,m3u8:native",
+            "--downloader-args",
+            "aria2c:-x 8",
+            "https://a.test/v",
+        ]
+    )
+    assert stripped == ["yt-dlp", "https://a.test/v"]

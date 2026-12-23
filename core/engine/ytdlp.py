@@ -20,6 +20,16 @@ from core.engine.parse import classify_error, parse_info
 ANALYZE_TIMEOUT_S = 180
 
 
+def needs_impersonate(error: EngineError) -> bool:
+    """El sitio devolvió 403 o muro anti-bot: vale reintentar imitando Chrome."""
+    text = error.detail.lower()
+    return error.code in (
+        ErrorCode.FORBIDDEN_REFERER,
+        ErrorCode.NETWORK,
+        ErrorCode.UNKNOWN,
+    ) and ("403" in text or "cloudflare" in text or "impersonat" in text)
+
+
 def default_binary() -> Path:
     """Ubicación del binario en el directorio de datos del usuario."""
     if sys.platform == "win32":
@@ -106,7 +116,15 @@ class YtDlpAnalyzer:
                 *cookies,
                 url,
             ]
-            output = self._run(args)
+            try:
+                output = self._run(args)
+            except EngineError as error:
+                if needs_impersonate(error) and "--impersonate" not in args:
+                    output = self._run(
+                        [*args[:-1], "--impersonate", "chrome", args[-1]]
+                    )
+                else:
+                    raise
         try:
             return parse_info(json.loads(output), url)
         except (ValueError, KeyError, TypeError, AttributeError) as error:

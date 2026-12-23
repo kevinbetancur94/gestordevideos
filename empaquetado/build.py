@@ -26,6 +26,11 @@ from empaquetado import icono, smoke  # noqa: E402
 
 FFMPEG_BASE = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
 FFMPEG_SERIES = "n8.1"  # rama estable fijada; no la de desarrollo
+ARIA2_URL = (
+    "https://github.com/aria2/aria2/releases/download/"
+    "release-1.37.0/aria2-1.37.0-win-64bit-build1.zip"
+)
+ARIA2_SHA256 = "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288"
 WINDOWS = sys.platform == "win32"
 SUFFIX = ".exe" if WINDOWS else ""
 
@@ -74,6 +79,23 @@ def add_ffmpeg(bin_dir: Path, work: Path) -> None:
         raise SystemExit(f"faltan en el paquete de ffmpeg: {missing}")
 
 
+def add_aria2c(bin_dir: Path, work: Path) -> None:
+    """En Windows incluye aria2c.exe para acelerar descargas directas con yt-dlp."""
+    if not WINDOWS:
+        return
+    archive = work / "aria2-win64.zip"
+    fetch(ARIA2_URL, archive)
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != ARIA2_SHA256:
+        raise SystemExit("el SHA-256 de aria2c no coincide")
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as bundle:
+        for entry in bundle.namelist():
+            if Path(entry).name == "aria2c.exe":
+                (bin_dir / "aria2c.exe").write_bytes(bundle.read(entry))
+                return
+    raise SystemExit("no se encontró aria2c.exe en el paquete de aria2")
+
+
 def stamp_version(version: str | None) -> None:
     """La CI fija la versión (`AAAA.MM.DD.N`) en `core/buildinfo.py`."""
     if version:
@@ -105,6 +127,7 @@ def main() -> int:
     )  # fmt: skip
     app = dist / "descargador"
     add_ffmpeg(app / "bin", work)
+    add_aria2c(app / "bin", work)
     print(ytdlp.update(app / "bin" / f"yt-dlp{SUFFIX}"))
     if not options.sin_prueba:
         problems = smoke.check(app)
