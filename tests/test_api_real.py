@@ -219,6 +219,25 @@ def test_clear_history_removes_finished_entries_but_not_files(
     assert done.status_code == 200 and done.json() == {"removed": 1}
     assert client.get(f"{V1}/history").json()["total"] == 0
     assert path.exists()  # el archivo descargado se conserva
+    # Limpiar el historial no saca el video de la biblioteca ni de sus datos.
+    library = client.get(f"{V1}/history", params={"library": True}).json()
+    assert [d["id"] for d in library["items"]] == [job]
+    assert client.get(f"{V1}/downloads").json()["total"] == 0
+    # Solo borrar el archivo lo quita de la biblioteca.
+    assert client.delete(f"{V1}/history/{job}?delete_file=true").status_code == 204
+    assert not path.exists()
+    assert client.get(f"{V1}/history", params={"library": True}).json()["total"] == 0
+
+
+def test_removing_one_history_entry_keeps_the_video_in_the_library(
+    client: TestClient,
+) -> None:
+    job = add(client, "https://example.com/uno-solo").created[0].id
+    wait(lambda: state(client, job).state is JobState.COMPLETED)
+    assert client.delete(f"{V1}/history/{job}").status_code == 204
+    assert client.get(f"{V1}/history").json()["total"] == 0
+    library = client.get(f"{V1}/history", params={"library": True}).json()
+    assert [d["id"] for d in library["items"]] == [job]
 
 
 def test_tool_versions_that_failed_at_startup_are_retried(

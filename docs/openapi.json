@@ -4274,6 +4274,16 @@
               ],
               "title": "Device"
             }
+          },
+          {
+            "in": "query",
+            "name": "library",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Library",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

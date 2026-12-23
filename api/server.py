@@ -153,8 +153,9 @@ def _routes(backend: Backend) -> APIRouter:
         offset: Offset = 0,
         limit: Limit = 100,
         device: str | None = None,
+        library: bool = False,
     ) -> DownloadList:
-        return backend.history(q, state, site, sort, offset, limit, device)
+        return backend.history(q, state, site, sort, offset, limit, device, library)
 
     @api.get("/suggestions")
     def suggestions(refresh: bool = False) -> SuggestionList:

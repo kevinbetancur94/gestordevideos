@@ -52,7 +52,12 @@ CREATE INDEX idx_downloads_state ON downloads(state, created_at);
 CREATE INDEX idx_downloads_url ON downloads(url_normalized);
 CREATE INDEX idx_downloads_media ON downloads(extractor, media_id);
 """
-MIGRATIONS: tuple[str, ...] = (_SCHEMA_V1,)
+# Quitada del historial pero con el archivo en la biblioteca.
+_SCHEMA_V2 = """
+ALTER TABLE downloads ADD COLUMN archived INTEGER NOT NULL DEFAULT 0
+  CHECK (archived IN (0,1));
+"""
+MIGRATIONS: tuple[str, ...] = (_SCHEMA_V1, _SCHEMA_V2)
 
 # Columnas que se pueden cambiar sin pasar por la máquina de estados.
 _EDITABLE = frozenset(
@@ -73,6 +78,7 @@ _EDITABLE = frozenset(
         "avg_speed_bps",
         "attempts",
         "dismissed",
+        "archived",
         "paused",
         "spec_json",
     }
@@ -99,6 +105,7 @@ class JobRecord(Model):
     state: JobState
     paused: bool
     dismissed: bool
+    archived: bool = False
     is_live: bool
     spec_json: str
     quality: str | None

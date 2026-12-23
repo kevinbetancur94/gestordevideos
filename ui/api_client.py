@@ -224,8 +224,9 @@ class ApiClient(Transport):
         offset: int = 0,
         limit: int = 100,
         device: str | None = None,
+        library: bool = False,
     ) -> None:
-        """Una página del historial."""
+        """Una página del historial; `library` incluye lo quitado del historial."""
         params: dict[str, Any] = {
             "q": q,
             "sort": sort,
@@ -238,6 +239,8 @@ class ApiClient(Transport):
             params["site"] = site
         if device:
             params["device"] = device
+        if library:
+            params["library"] = True
         self._send("GET", "/history", _LIST, on_ok, on_error, params=params)
 
     def suggestions(

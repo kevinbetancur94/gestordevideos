@@ -301,16 +301,22 @@ class RealBackend(
         return self.engine.analyze(url, context)
 
     def _all(
-        self, text: str = "", state: JobState | None = None, site: str | None = None
+        self,
+        text: str = "",
+        state: JobState | None = None,
+        site: str | None = None,
+        archived: bool = True,
     ) -> list[Download]:
+        """`archived=False` salta lo que se quitó del historial (sigue en la
+        biblioteca, que lo pide con `archived=True`)."""
         items, _ = self.db.search(text, state, site, limit=-1)
-        return [self._view(job) for job in items]
+        return [self._view(job) for job in items if archived or not job.archived]
 
     def downloads(
         self, state: JobState | None, offset: int, limit: int
     ) -> DownloadList:
         """Todo menos lo descartado, lo más reciente primero."""
-        items = [d for d in self._all(state=state) if not d.dismissed]
+        items = [d for d in self._all(state=state, archived=False) if not d.dismissed]
         return DownloadList(items=items[offset : offset + limit], total=len(items))
 
     def history(
@@ -322,9 +328,10 @@ class RealBackend(
         offset: int,
         limit: int,
         device: str | None = None,
+        library: bool = False,
     ) -> DownloadList:
         """Archivo completo; en el PC principal, también el de los demás PCs."""
-        items = self._all(text, state, site)
+        items = self._all(text, state, site, archived=library)
         settings = self.worker.settings
         if settings.sync_main and settings.sync_dir:
             items = self._with_other_pcs(items, text, state, site, device)
@@ -467,6 +474,11 @@ class RealBackend(
         job = self.db.get(job_id)
         if job.state in ACTIVE or self.queue.is_running(job_id):
             raise ApiProblem(409, "la descarga está en marcha")
+        if not delete_file and job.state is JobState.COMPLETED and job.path:
+            # Quitarla del historial no la saca de la biblioteca: el video sigue.
+            self.db.update(job_id, archived=True)
+            self._removed(job_id)  # sale del historial, de Descargas y del compartido
+            return
         if delete_file:
             others, _ = self.db.search(limit=-1)
             if not any(o.id != job.id and o.path == job.path for o in others):

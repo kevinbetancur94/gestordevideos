@@ -89,6 +89,7 @@ class LibraryController:
             state=JobState.COMPLETED,
             sort="-created_at",
             limit=LIMIT,
+            library=True,
         )
 
     def _find(self, id: str) -> Download | None:

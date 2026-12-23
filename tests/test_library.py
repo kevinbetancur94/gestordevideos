@@ -56,7 +56,10 @@ def test_tags_endpoints_and_cleanup_on_delete(parts) -> None:  # type: ignore[no
     client.put(f"{V1}/tags/{job}", json={"tags": []})
     assert client.get(f"{V1}/tags").json() == {"tags": {}}
     client.put(f"{V1}/tags/{job}", json={"tags": ["otra"]})
+    # Quitarla del historial deja el video (y sus etiquetas) en la biblioteca.
     assert client.delete(f"{V1}/history/{job}").status_code == 204
+    assert client.get(f"{V1}/tags").json() == {"tags": {job: ["otra"]}}
+    assert client.delete(f"{V1}/history/{job}?delete_file=true").status_code == 204
     assert client.get(f"{V1}/tags").json() == {"tags": {}}
 
 
