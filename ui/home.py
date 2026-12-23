@@ -48,7 +48,7 @@ def parse_sources(text: str) -> list[Source]:
         line = line.lstrip("#").strip()
         parts = [part.strip() for part in line.split("|")]
         name, template = ("", parts[0]) if len(parts) == 1 else (parts[0], parts[1])
-        adult = any(flag.replace(" ", "") in ADULT_FLAGS for flag in parts[2:])
+        adult = any(flag.replace(" ", "").lower() in ADULT_FLAGS for flag in parts[2:])
         if valid(template):
             found.append(
                 Source(name=name, template=template, enabled=enabled, adult=adult)

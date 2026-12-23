@@ -97,3 +97,25 @@ def test_installer_waits_for_the_app_processes_and_leaves_a_log(
     assert "/WAITPID=4321,1234" in args  # el 0 (sin padre) no se pasa
     log = [a for a in args if a.startswith("/LOG=")]
     assert log == [f"/LOG={tmp_path / 'instalacion.log'}"]
+
+
+def test_apply_app_update_reads_manifest_only_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from api.real_update import AppUpdateEndpoints
+
+    monkeypatch.setattr("api.real_update.VERSION", "2026.12.01.1")
+    manifest = app.Manifest("2099.01.01.5", "https://github.com/x", "a" * 64, "ok")
+    calls = {"manifest": 0}
+    endpoints = AppUpdateEndpoints()
+
+    def read() -> app.Manifest:
+        calls["manifest"] += 1
+        return manifest
+
+    endpoints.app_manifest = read
+    endpoints.app_download = lambda m: tmp_path / "setup.exe"
+    endpoints.app_launch = lambda p: None
+    result = endpoints.apply_app_update()
+    assert result.available and result.latest == "2099.01.01.5"
+    assert calls["manifest"] == 1

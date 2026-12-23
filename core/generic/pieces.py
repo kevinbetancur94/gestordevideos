@@ -62,12 +62,12 @@ class KeyCache:
 
 def decrypt(data: bytes, key: bytes, iv: bytes) -> bytes:
     """AES-128-CBC con relleno PKCS#7."""
-    if len(data) % 16:
+    if not data or len(data) % 16:
         raise EngineError(ErrorCode.INTEGRITY_FAILED, "segmento cifrado truncado")
     plain = Cipher(algorithms.AES(key), modes.CBC(iv)).decryptor()
     out = plain.update(data) + plain.finalize()
-    pad = out[-1] if out else 0
-    if not 1 <= pad <= 16:
+    pad = out[-1]
+    if not 1 <= pad <= 16 or out[-pad:] != bytes([pad]) * pad:
         raise EngineError(ErrorCode.INTEGRITY_FAILED, "relleno de segmento inválido")
     return out[:-pad]
 

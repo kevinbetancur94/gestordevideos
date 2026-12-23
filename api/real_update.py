@@ -18,28 +18,32 @@ class AppUpdateEndpoints:
     app_download: Callable[[updater.Manifest], Path] = staticmethod(updater.download)
     app_launch: Callable[[Path], None] = staticmethod(updater.launch)
 
-    def app_update(self) -> AppUpdate:
-        """Consulta si hay una versión más nueva; no cambia nada."""
+    def _read_status(self) -> tuple[updater.Manifest, AppUpdate]:
         try:
             manifest = self.app_manifest()
         except UpdateError as error:
             raise ApiProblem(409, str(error), ErrorCode.NETWORK) from None
-        return AppUpdate(
+        status = AppUpdate(
             current=VERSION,
             latest=manifest.version,
             available=updater.is_newer(manifest.version, VERSION),
             notes=manifest.notes,
         )
+        return manifest, status
+
+    def app_update(self) -> AppUpdate:
+        """Consulta si hay una versión más nueva; no cambia nada."""
+        return self._read_status()[1]
 
     def apply_app_update(self) -> AppUpdate:
         """Baja, comprueba y lanza el instalador; el cliente debe cerrar la app."""
         # Con descargas en curso o en cola se actualiza igual: al cerrarse la app lo
         # activo vuelve a la cola (`Database.recover`) y sigue al reabrirla.
-        status = self.app_update()
+        manifest, status = self._read_status()
         if not status.available:
             raise ApiProblem(409, "ya tienes la última versión", ErrorCode.NETWORK)
         try:
-            installer = self.app_download(self.app_manifest())
+            installer = self.app_download(manifest)
             self.app_launch(installer)
         except UpdateError as error:
             raise ApiProblem(409, str(error), ErrorCode.NETWORK) from None

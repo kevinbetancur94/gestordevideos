@@ -88,7 +88,7 @@ class QueueManager:
         except EngineError as error:
             self._failed(job_id, stop, error.code, error.detail)
         except OSError as error:
-            full = error.errno == 28
+            full = error.errno == 28 or getattr(error, "winerror", None) == 112
             code = ErrorCode.DISK_FULL if full else ErrorCode.UNKNOWN
             self._failed(job_id, stop, code, str(error))
         except Exception as error:  # un trabajo roto no debe tumbar la cola
@@ -114,9 +114,10 @@ class QueueManager:
         elif reason == "disk":
             self.db.set_state(job_id, JobState.FAILED, ErrorCode.DISK_FULL)
         else:  # pausa o cierre: vuelve a la cola y continuará desde el parcial
-            self.db.set_state(job_id, JobState.QUEUED)
-            if reason == "pause":
-                self.db.update(job_id, paused=True)
+            with self._lock:
+                self.db.set_state(job_id, JobState.QUEUED)
+                if reason == "pause":
+                    self.db.update(job_id, paused=True)
 
     def _failed(self, job_id: str, stop: Stop, code: ErrorCode, detail: str) -> None:
         if stop.is_set():  # la propia parada hizo morir a yt-dlp o a ffmpeg
@@ -171,9 +172,10 @@ class QueueManager:
 
     def retry(self, job_id: str) -> None:
         """Reencola una fallida o cancelada."""
-        self._not_before.pop(job_id, None)
-        self.db.set_state(job_id, JobState.QUEUED)
-        self.db.update(job_id, attempts=0, paused=False)
+        with self._lock:
+            self._not_before.pop(job_id, None)
+            self.db.set_state(job_id, JobState.QUEUED)
+            self.db.update(job_id, attempts=0, paused=False)
 
     def is_running(self, job_id: str) -> bool:
         """Hay un hilo trabajando en ella."""

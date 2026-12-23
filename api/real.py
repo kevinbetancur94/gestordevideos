@@ -240,13 +240,21 @@ class RealBackend(
 
     # --- consultas
 
+    @staticmethod
+    def _free_bytes(folder: Path) -> int:
+        existing = next((p for p in (folder, *folder.parents) if p.exists()), None)
+        if existing is None:
+            return 0
+        try:
+            return shutil.disk_usage(existing).free
+        except OSError:
+            return 0
+
     def health(self) -> Health:
         """Versiones leídas al arrancar y espacio libre actual."""
-        folder = Path(self.worker.settings.download_dir)
-        existing = next(p for p in (folder, *folder.parents) if p.exists())
         return Health(
             app_version=APP_VERSION,
-            free_bytes=shutil.disk_usage(existing).free,
+            free_bytes=self._free_bytes(Path(self.worker.settings.download_dir)),
             **self._versions,
         )
 
@@ -259,10 +267,10 @@ class RealBackend(
 
     def stats(self) -> Stats:
         """Totales, semanas y sitios de lo descargado en este PC."""
-        folder = Path(self.worker.settings.download_dir)
-        existing = next(p for p in (folder, *folder.parents) if p.exists())
         return compute_stats(
-            self._all(), date.today(), shutil.disk_usage(existing).free
+            self._all(),
+            date.today(),
+            self._free_bytes(Path(self.worker.settings.download_dir)),
         )
 
     def update_ytdlp(self) -> ToolUpdate:

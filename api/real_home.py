@@ -44,6 +44,15 @@ MAX_SEARCH = 36
 PER_SEARCH_YT = 8
 SOURCES_PER_MOOD = 6  # fuentes consultadas por búsqueda (al azar entre las activas)
 TAGS_PER_SOURCE = 3
+PAGE_HEADERS = {
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,"
+    "image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "es-ES,es;q=0.9,en;q=0.8",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+}
 NAMES = {
     "soft": "suave y lento",
     "intense": "intenso",
@@ -93,7 +102,7 @@ class HomeEndpoints(ReactionEndpoints):
         active = [s for s in self.sources().items if s.enabled]
 
         def run(source: Source) -> SourceCheck:
-            url = feeds.search_url(source.template, feeds.CHECK_WORD)
+            url = feeds.search_url(source.template, feeds.check_word(source))
             started = time.monotonic()
             try:
                 page = self.fetch_page(url)
@@ -172,9 +181,13 @@ class HomeEndpoints(ReactionEndpoints):
 
     def list_page(self, url: str, reason: str) -> list[Found]:
         """Videos de una página según yt-dlp (punto de sustitución en pruebas)."""
-        return listing.list_page(
-            url, reason, feeds.PER_PAGE, proxy=self.worker.settings.proxy
-        )
+        proxy = self.worker.settings.proxy
+        if self.jar.for_url(url):
+            with self.jar.temporary_copy() as cookies:
+                return listing.list_page(
+                    url, reason, feeds.PER_PAGE, proxy=proxy, cookies=cookies
+                )
+        return listing.list_page(url, reason, feeds.PER_PAGE, proxy=proxy)
 
     def _listed(self, url: str, reason: str) -> list[Found] | None:
         """Respaldo con yt-dlp; `None` si tampoco pudo (cuenta como lectura fallida)."""
@@ -203,6 +216,7 @@ class HomeEndpoints(ReactionEndpoints):
             retries=1,
             allow_private=settings.allow_private_networks,
             resolve=self.resolver,
+            extra_headers=PAGE_HEADERS,
         )
         try:
             body, _ = fetcher.get(url, Never(), limit=feeds.MAX_PAGE_BYTES)

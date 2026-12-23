@@ -21,7 +21,8 @@ FILE = "fuentes.json"
 MAX_SOURCES = 40
 MAX_PAGE_BYTES = 3_000_000
 PER_PAGE = 6
-CHECK_WORD = "amateur"  # palabra de prueba: casi todo sitio tiene resultados
+CHECK_WORD = "amateur"  # palabra de prueba para fuentes +18
+CHECK_WORD_GENERAL = "love"  # palabra de prueba para fuentes generales
 DIAGNOSTIC_DIR = "fuentes-diagnostico"  # páginas que no se entendieron
 MAX_SAVED_CHARS = 600_000
 TINY_PAGE_BYTES = 2000  # menos que esto no es una página de resultados
@@ -32,6 +33,10 @@ USER_AGENT = (
 _CLOCK = re.compile(r"\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b")
 _VIDEOISH = re.compile(r"video|watch|/v/|/out/n/|viewkey|\d{4,}", re.IGNORECASE)
 _SPACES = re.compile(r"\s+")
+_BG_URL = re.compile(
+    r"background-image\s*:\s*url\(\s*['\"]?([^'\"\)\s]+)['\"]?\s*\)", re.IGNORECASE
+)
+_BG_ATTRS = ("data-setbg", "data-bg", "data-background", "data-poster")
 # Trozos del dominio que delatan un sitio +18. Solo sirven para marcar de más: una
 # fuente marcada por error se salta en los ánimos generales, nunca al revés.
 ADULT_HOSTS = (
@@ -77,6 +82,11 @@ def looks_adult(template: str) -> bool:
 
 def search_url(template: str, query: str) -> str:
     return template.replace("{q}", quote_plus(query))
+
+
+def check_word(source: Source) -> str:
+    """Palabra de prueba acorde al tipo de fuente."""
+    return CHECK_WORD if source.adult else CHECK_WORD_GENERAL
 
 
 class SourceStore:
@@ -158,11 +168,22 @@ class _Links(HTMLParser):
                 self._thumb = urljoin(
                     self.base, a.get("data-mediumthumb") or a["data-thumb"]
                 )
+            elif a.get("data-srcset") or a.get("srcset"):
+                first = (a.get("data-srcset") or a["srcset"]).split(",")[0].split()[0]
+                if first and not first.startswith("data:"):
+                    self._thumb = urljoin(self.base, first)
             self._alt = a.get("alt") or a.get("title") or ""
         elif tag == "script" and "ld+json" in a.get("type", "").lower():
             self._in, self._script = "script", []
         elif tag == "title":
             self._in = "title"
+        elif self._href is not None and not self._thumb:
+            bg = next((a[k] for k in _BG_ATTRS if a.get(k)), "")
+            if not bg and a.get("style"):
+                match = _BG_URL.search(a["style"])
+                bg = match.group(1) if match else ""
+            if bg and not bg.startswith("data:"):
+                self._thumb = urljoin(self.base, bg)
 
     def handle_data(self, data: str) -> None:
         if self._in == "script":

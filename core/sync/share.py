@@ -7,6 +7,7 @@ la URL sale sin credenciales ni parámetros secretos.
 """
 
 import json
+import os
 import re
 import socket
 from datetime import datetime
@@ -185,6 +186,6 @@ class Hidden:
 
     def add(self, job_id: str) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(
-            json.dumps(sorted(self.ids() | {job_id})), encoding="utf-8"
-        )
+        temp = self.path.with_suffix(".tmp")
+        temp.write_text(json.dumps(sorted(self.ids() | {job_id})), encoding="utf-8")
+        os.replace(temp, self.path)

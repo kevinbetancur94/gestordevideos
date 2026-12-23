@@ -9,6 +9,7 @@ video no es una lista de resultados.
 
 import json
 import subprocess
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from core.auth.redact import redact
@@ -16,7 +17,7 @@ from core.engine.ytdlp import default_binary
 from core.suggest.related import Found, _duration, _thumbnail, normalize
 
 LIST_TIMEOUT_S = 45
-WALL_CODES = ("403", "429", "503")
+WALL_CODES = ("403", "410", "429", "503")
 
 
 def walled(error: object) -> bool:
@@ -67,6 +68,7 @@ def list_page(
     limit: int,
     proxy: str | None = None,
     command: list[str] | None = None,
+    cookies: Path | None = None,
 ) -> list[Found]:
     """Vacío si yt-dlp no entiende la página; lanza `RuntimeError` si no pudo correr."""
     args = [
@@ -82,6 +84,7 @@ def list_page(
         "--ignore-errors",
         "--no-warnings",
         *(["--proxy", proxy] if proxy else []),
+        *(["--cookies", str(cookies)] if cookies else []),
         url,
     ]
     try:

@@ -1,6 +1,7 @@
 """API real sobre el núcleo, con motor simulado."""
 
 import shutil
+import sys
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -144,11 +145,25 @@ def test_retry_rejects_relative_folder(client: TestClient) -> None:
     assert response.status_code == 422
 
 
+def _write_fake(path: Path, version: str) -> None:
+    path.write_text(f"#!/bin/sh\necho {version}\n", encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _read_fake_version(path: str | Path | None, *_: str) -> str | None:
+    if not path or not Path(path).is_file():
+        return None
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    return lines[-1].removeprefix("echo ").strip() if lines else None
+
+
 def fake_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, version: str) -> Path:
     binary = tmp_path / "yt-dlp"
-    binary.write_text(f"#!/bin/sh\necho {version}\n")
-    binary.chmod(0o755)
+    _write_fake(binary, version)
     monkeypatch.setattr("api.real.default_binary", lambda: binary)
+    if sys.platform == "win32":
+        monkeypatch.setattr("api.real.tool_version", _read_fake_version)
+        monkeypatch.setattr("core.updater.ytdlp.run_version", _read_fake_version)
     return binary
 
 
@@ -174,8 +189,7 @@ def test_ytdlp_update_and_restore_endpoints(
     )
     assert client.post(f"{V1}/tools/ytdlp/update").json()["changed"] is False
     assert client.post(f"{V1}/tools/ytdlp/restore").status_code == 409  # sin .bak
-    ytdlp.backup_of(binary).write_text("#!/bin/sh\necho 2000.01.01\n")
-    ytdlp.backup_of(binary).chmod(0o755)
+    _write_fake(ytdlp.backup_of(binary), "2000.01.01")
     back = client.post(f"{V1}/tools/ytdlp/restore")
     assert back.status_code == 200 and back.json()["after"] == "2000.01.01"
 

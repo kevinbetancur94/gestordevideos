@@ -9,8 +9,8 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from webserver import Site
 
 
-def ffmpeg(*args: str) -> None:
-    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True)
+def ffmpeg(*args: str, cwd: Path | None = None) -> None:
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args], check=True, cwd=cwd)
 
 
 @dataclass
@@ -42,9 +42,18 @@ def build(root: Path) -> Assets:
         hls = ["-f", "hls", "-hls_time", "2", "-hls_list_size", "0"]
         if fmp4:
             hls += ["-hls_segment_type", "fmp4", "-hls_fmp4_init_filename", "init.mp4"]
-        ffmpeg("-i", str(src), *extra, "-c", "copy", *hls,
-               "-hls_segment_filename", str(root / segments),
-               str(root / playlist))  # fmt: skip
+        ffmpeg(
+            "-i",
+            str(src),
+            *extra,
+            "-c",
+            "copy",
+            *hls,
+            "-hls_segment_filename",
+            segments,
+            playlist,
+            cwd=root,
+        )
 
     make("ts", "s%d.ts", "i.m3u8")
     make("fmp4", "f%d.m4s", "f.m3u8", fmp4=True)

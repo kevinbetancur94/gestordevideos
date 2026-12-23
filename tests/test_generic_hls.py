@@ -176,3 +176,20 @@ def test_variant_choice_by_preset_and_audio_group() -> None:
     assert pick(variant_id="v0") == "low.m3u8"
     assert choose_audio(master, master.variants[0]) is not None
     assert choose_audio(master, master.variants[1]) is None
+
+
+def test_decrypt_rejects_empty_and_bad_pkcs7_padding() -> None:
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    from core.generic.pieces import decrypt
+
+    key, iv = b"\x01" * 16, b"\x02" * 16
+    with pytest.raises(EngineError) as empty_err:
+        decrypt(b"", key, iv)
+    assert empty_err.value.code is ErrorCode.INTEGRITY_FAILED
+    bad_plain = b"0123456789abcd\x01\x02"  # relleno PKCS#7 inválido
+    enc = Cipher(algorithms.AES(key), modes.CBC(iv)).encryptor()
+    cipher = enc.update(bad_plain) + enc.finalize()
+    with pytest.raises(EngineError) as pad_err:
+        decrypt(cipher, key, iv)
+    assert pad_err.value.code is ErrorCode.INTEGRITY_FAILED

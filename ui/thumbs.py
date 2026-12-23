@@ -1,6 +1,7 @@
 """Descarga y caché de miniaturas, siempre fuera del hilo de la interfaz."""
 
 import ipaddress
+import socket
 import threading
 import time
 from collections import OrderedDict
@@ -31,6 +32,12 @@ USER_AGENT = (
 Fetch = Callable[[str], bytes | None]
 
 
+def _ip_allowed(raw: str) -> bool:
+    address = ipaddress.ip_address(raw.split("%")[0])
+    address = getattr(address, "ipv4_mapped", None) or address
+    return bool(address.is_global and not address.is_multicast)
+
+
 def allowed(url: str) -> bool:
     """Solo http/https y sin apuntar a la propia máquina ni a redes privadas."""
     try:
@@ -41,10 +48,14 @@ def allowed(url: str) -> bool:
     if parts.scheme not in ("http", "https") or not host or host == "localhost":
         return False
     try:
-        address = ipaddress.ip_address(host)
+        return _ip_allowed(host)
     except ValueError:
+        pass
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except (OSError, UnicodeError):
         return True
-    return not (address.is_private or address.is_loopback or address.is_link_local)
+    return all(_ip_allowed(str(info[4][0])) for info in infos)
 
 
 def _headers(url: str, referer: bool = True) -> dict[str, str]:
@@ -62,8 +73,27 @@ def _headers(url: str, referer: bool = True) -> dict[str, str]:
 FAILURES: dict[
     str, str
 ] = {}  # url -> por qué no se pudo; lo lee el cargador para el registro
+_FAILURES_MAX = 600
+_failures_lock = threading.Lock()
 _host_slots: dict[str, threading.Semaphore] = {}
 _slots_lock = threading.Lock()
+
+
+def _record_failure(url: str, reason: str) -> None:
+    with _failures_lock:
+        FAILURES[url] = reason
+        while len(FAILURES) > _FAILURES_MAX:
+            FAILURES.pop(next(iter(FAILURES)))
+
+
+def _clear_failure(url: str) -> None:
+    with _failures_lock:
+        FAILURES.pop(url, None)
+
+
+def _get_failure(url: str) -> str | None:
+    with _failures_lock:
+        return FAILURES.get(url)
 
 
 def _slot(url: str) -> threading.Semaphore:
@@ -81,7 +111,7 @@ def download(url: str) -> bytes | None:
     intento va sin `Referer`: algunos servidores rechazan el de otro sitio.
     """
     if not allowed(url):
-        FAILURES[url] = "dirección no permitida"
+        _record_failure(url, "dirección no permitida")
         return None
     reason = ""
     with _slot(url):
@@ -90,9 +120,9 @@ def download(url: str) -> bytes | None:
                 time.sleep(BACKOFF_S)
             data, reason = _once(url, referer=attempt == 0)
             if data is not None:
-                FAILURES.pop(url, None)
+                _clear_failure(url)
                 return data
-    FAILURES[url] = reason
+    _record_failure(url, reason)
     return None
 
 
@@ -215,7 +245,7 @@ class ThumbLoader(QObject):
         image = QImage.fromData(data) if data else QImage()
         if image.isNull():
             self._failed.add(url)  # se reintenta más tarde, no se da por perdida
-            reason = FAILURES.get(url) or (
+            reason = _get_failure(url) or (
                 f"no se pudo decodificar ({sniff(data)}, {len(data)} bytes)"
                 if data
                 else "sin datos"

@@ -554,3 +554,31 @@ def test_adult_flag_round_trips_in_the_sources_text_and_old_files_are_marked(
     )
     assert [s.adult for s in store.read()] == [True, False]
     assert not feeds.looks_adult("https://essex.example/{q}")
+
+
+def test_extract_reads_background_thumbnails_and_check_word_varies() -> None:
+    html = """
+    <div class="card">
+      <a href="/amatsuki/">
+        <div class="pic" data-setbg="https://cdn.test/a.jpg"></div>
+      </a>
+      <h5><a href="/amatsuki/">Amatsuki</a></h5>
+      <a href="/naruto/">
+        <div style="background-image: url('https://cdn.test/b.jpg')"></div>
+        <span>Naruto</span>
+      </a>
+    </div>
+    """
+    found = feeds.extract(html, "https://anime.test/buscar/love", "r")
+    assert [f.title for f in found] == ["Amatsuki", "Naruto"]
+    assert [f.thumbnail for f in found] == [
+        "https://cdn.test/a.jpg",
+        "https://cdn.test/b.jpg",
+    ]
+    general = Source(name="Anime", template="https://anime.test/{q}", adult=False)
+    adult = Source(name="Hot", template="https://hot.test/{q}", adult=True)
+    assert feeds.check_word(general) == feeds.CHECK_WORD_GENERAL
+    assert feeds.check_word(adult) == feeds.CHECK_WORD
+    assert listing.walled(OSError("HTTP 410"))
+    parsed = home.parse_sources("Uno | https://a.test/{q} | Adulto")
+    assert parsed and parsed[0].adult is True

@@ -65,6 +65,16 @@ def test_redirect_to_a_private_address_is_refused(
     assert all("192.168" not in url for url in reached)
 
 
+def test_dns_resolving_to_loopback_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "ui.thumbs.socket.getaddrinfo",
+        lambda host, port: [(2, 1, 6, "", ("127.0.0.1", 0))],
+    )
+    assert not thumbs.allowed("https://evil.test/a.jpg")
+
+
 def test_redirect_loops_give_up_and_one_failure_is_retried(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

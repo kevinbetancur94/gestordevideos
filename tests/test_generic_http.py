@@ -59,6 +59,14 @@ def test_cookie_is_not_sent_to_another_family(site: Site) -> None:
     assert "Cookie" not in other.headers_for("https://cdn.otro.net/seg.ts")
     assert "Cookie" in other.headers_for("https://video.sitio.test/seg.ts")
     assert family("a.b.sitio.test") == "sitio.test"
+    assert family("video.sitio.co.uk") == "sitio.co.uk"
+    assert family("127.0.0.1") == "127.0.0.1"
+    uk = Fetcher(
+        RequestContext(cookie=SecretStr("sid=abc")),
+        "https://uno.co.uk/p",
+        allow_private=True,
+    )
+    assert "Cookie" not in uk.headers_for("https://otro.co.uk/seg.ts")
 
 
 def test_forbidden_is_not_retried(site: Site) -> None:

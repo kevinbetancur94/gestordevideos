@@ -5,6 +5,7 @@ La cookie solo viaja a hosts de la misma familia que la URL original (los
 segmentos pueden estar en otro CDN y la cookie no es suya).
 """
 
+import ipaddress
 import random
 import threading
 import time
@@ -54,9 +55,20 @@ class Throttle:
             time.sleep(min(delay, 5.0))
 
 
+_SECOND_LEVEL = {"co", "com", "net", "org", "gov", "edu", "ac"}
+
+
 def family(host: str) -> str:
-    """Las dos últimas etiquetas del host (suficiente para agrupar subdominios)."""
-    return ".".join(host.lower().split(".")[-2:])
+    """Dominio registrable aproximado para compartir cookies entre subdominios."""
+    clean = host.lower().rstrip(".")
+    try:
+        return str(ipaddress.ip_address(clean))
+    except ValueError:
+        pass
+    labels = clean.split(".")
+    if len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in _SECOND_LEVEL:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
 
 
 class Fetcher:
@@ -72,9 +84,11 @@ class Fetcher:
         resolve: Resolver = system_resolver,
         client: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        extra_headers: dict[str, str] | None = None,
     ) -> None:
         self.context, self.retries = context, retries
         self.allow_private, self.resolve, self.sleep = allow_private, resolve, sleep
+        self._extra_headers = dict(extra_headers or {})
         self._family = family(urlsplit(origin_url).hostname or "")
         self.throttle = Throttle(context.rate_limit_bps)
         self.client = client or httpx.Client(
@@ -95,6 +109,7 @@ class Fetcher:
             found["Cookie"] = c.cookie.get_secret_value()
         headers = {name: value for name, value in found.items() if value}
         headers["Accept"] = "*/*"
+        headers.update(self._extra_headers)
         return headers
 
     @contextmanager
