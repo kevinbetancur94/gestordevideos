@@ -28,17 +28,17 @@ FALLBACK = ("accion", "suspenso", "aventura")
 # general, aunque la persona haya marcado etiquetas explícitas en «Mis gustos».
 # Ánimos con etiquetas propias; si la persona marcó alguna de ellas se usan primero.
 POOLS: dict[Mood, tuple[str, ...]] = {
-    "romantic": ("pasional", "sensual", "erotico", "drama", "musica"),
+    "adrenaline": ("accion", "aventura"),
+    "night": ("terror", "misterio"),
+    "laugh": ("comedia",),
+    "homemade": ("animacion",),
+    "romantic": ("drama", "pasional", "sensual"),
     "tease": ("sensual", "erotico", "solo_adultos", "pasional", "comedia"),
     "couple": ("pasional", "sensual", "erotico", "drama", "comedia"),
     "wild": ("erotico", "sensual", "pasional", "accion", "aventura", "terror"),
-    "night": ("misterio", "suspenso", "terror", "erotico", "pasional", "solo_adultos"),
-    "adrenaline": ("accion", "aventura", "ciencia_ficcion", "suspenso", "terror"),
     "direct": ("solo_adultos", "erotico", "sensual", "pasional"),
-    "homemade": ("sensual", "pasional", "drama", "comedia", "musica"),
     "girls": ("sensual", "erotico", "pasional", "drama", "musica"),
     "forbidden": tastes.EXPLICIT,
-    "laugh": ("comedia", "animacion", "musica", "documentales", "aventura"),
 }
 
 

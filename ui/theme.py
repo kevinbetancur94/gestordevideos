@@ -137,22 +137,17 @@ ACCENTS: dict[str, tuple[str, str, str, str]] = {
 }
 
 
-# ánimo -> (inicio, fin) del degradado de su botón; el texto siempre es claro
+# categoría -> (inicio, fin) del degradado de su botón; el texto siempre es claro
 MOOD_COLORS: dict[str, tuple[str, str]] = {
-    "soft": ("#3B4BB5", "#5B7CFA"),
-    "intense": ("#B3261E", "#F2682B"),
-    "new": ("#0E8F7E", "#38C98B"),
-    "romantic": ("#C2185B", "#F06292"),
-    "tease": ("#8E24AA", "#E040A0"),
-    "couple": ("#D81B60", "#FF7A59"),
-    "wild": ("#C62828", "#FF9800"),
-    "night": ("#1A1B4B", "#5B2D8E"),
-    "adrenaline": ("#E65100", "#F5B700"),
-    "laugh": ("#2E7D32", "#C0CA33"),
-    "direct": ("#880E4F", "#FF2D6F"),
-    "homemade": ("#8D5B2A", "#D9954B"),
-    "girls": ("#AD1457", "#BA68C8"),
-    "forbidden": ("#12000A", "#D50032"),
+    "adrenaline": ("#D84315", "#F59E0B"),
+    "night": ("#1E1B4B", "#5B2D8E"),
+    "intense": ("#374151", "#6366F1"),
+    "laugh": ("#2E7D32", "#84CC16"),
+    "new": ("#0E7490", "#38BDF8"),
+    "homemade": ("#9333EA", "#EC4899"),
+    "soft": ("#1D4ED8", "#60A5FA"),
+    "romantic": ("#BE185D", "#F472B6"),
+    "forbidden": ("#1A000D", "#E11D48"),
 }
 
 

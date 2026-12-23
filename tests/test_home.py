@@ -111,8 +111,8 @@ def test_api_weekly_and_mood(parts: tuple[TestClient, FakeSearch, object]) -> No
     client.put(f"{V1}/tastes", json={"tags": ["accion"], "adult": False})
     answer = SuggestionList.model_validate(client.get(f"{V1}/moods/soft").json())
     assert answer.items and len(search.calls) == 1
-    assert all(i.kind is SuggestionKind.RELATED for i in answer.items)
-    assert answer.items[0].reason.startswith("Para tu ánimo")
+    assert all(i.kind is SuggestionKind.SEARCH for i in answer.items)
+    assert answer.items[0].reason.startswith("Categoría:")
     assert client.get(f"{V1}/moods/otro").status_code == 422
 
 
@@ -171,11 +171,11 @@ def test_home_flow_mood_veiled_recommendations_and_surprise(
     )
     answer = SuggestionList(items=[sample, sent], refreshed_at=None)
     suggestions.show(answer, "x")
-    assert window.suggestions.related.model.rowCount() == 1
+    assert window.suggestions.results.model.rowCount() == 1
     assert not window.suggestions.recommended.isVisibleTo(window.suggestions)
     assert window.suggestions.home.teaser_row.isVisibleTo(window.suggestions)
     window.suggestions.home.reveal_button.click()
-    assert window.suggestions.related.model.rowCount() == 1
+    assert window.suggestions.results.model.rowCount() == 1
     assert window.suggestions.recommended.model.rowCount() == 1
     home = window.suggestions.home
     assert home.teaser_row.isVisibleTo(window.suggestions)  # sigue: ahora para taparlas

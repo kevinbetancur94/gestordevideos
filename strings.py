@@ -715,20 +715,20 @@ UI_HOME_GREET_NIGHT = "Todavía despierto… ¿qué se te antoja?"
 UI_HOME_GREET_MORNING = "Buenos días… ¿qué se te antoja hoy?"
 UI_HOME_GREET_AFTERNOON = "Buenas tardes… ¿qué se te antoja hoy?"
 UI_HOME_GREET_EVENING = "Buenas noches… ¿qué se te antoja hoy?"
-UI_MOOD_SOFT = "Suave y lento"
-UI_MOOD_INTENSE = "Intenso"
-UI_MOOD_NEW = "Algo nuevo"
-UI_MOOD_ROMANTIC = "Romántico"
+UI_MOOD_SOFT = "Música"
+UI_MOOD_INTENSE = "Suspenso"
+UI_MOOD_NEW = "Ciencia ficción"
+UI_MOOD_ROMANTIC = "Romance"
 UI_MOOD_TEASE = "Provocador"
 UI_MOOD_COUPLE = "En pareja"
 UI_MOOD_WILD = "Salvaje"
-UI_MOOD_NIGHT = "Noche oscura"
-UI_MOOD_ADRENALINE = "Adrenalina"
-UI_MOOD_LAUGH = "Para reír"
+UI_MOOD_NIGHT = "Terror"
+UI_MOOD_ADRENALINE = "Acción"
+UI_MOOD_LAUGH = "Comedia"
 UI_MOOD_DIRECT = "Directo al grano"
-UI_MOOD_HOMEMADE = "Casero"
+UI_MOOD_HOMEMADE = "Animación"
 UI_MOOD_GIRLS = "Solo ellas"
-UI_MOOD_FORBIDDEN = "Prohibido"
+UI_MOOD_FORBIDDEN = "Tentación"
 UI_HERO_KICKER = "Para ti, ahora"
 UI_HERO_KICKER_SPICY = "Esta noche, para ti"
 UI_HERO_NEXT = "Otra"
@@ -737,29 +737,26 @@ UI_ROULETTE_TITLE = "Ruleta"
 UI_ROULETTE_KICKER = "La ruleta eligió"
 UI_ROULETTE_KICKER_SPICY = "La ruleta dice que esta noche…"
 UI_ROULETTE_SPIN = "Girar otra vez"
-UI_ROULETTE_EMPTY = "Aún no hay sugerencias para girar. Prueba un ánimo o busca algo."
+UI_ROULETTE_EMPTY = (
+    "Aún no hay sugerencias para girar. Elige una categoría o busca algo."
+)
 UI_HERO_HIDE = "Ocultar portada"
 UI_SET_HERO = "Mostrar una portada destacada en «Para ti»"
 UI_HERO_NAME = "Video destacado: {title}"
 UI_MOOD_ICONS = {
-    "soft": "🌙",
-    "intense": "🔥",
-    "new": "✨",
-    "romantic": "💞",
-    "tease": "😈",
-    "couple": "💑",
-    "wild": "🐺",
-    "night": "🌌",
-    "adrenaline": "⚡",
+    "adrenaline": "🎬",
+    "night": "👻",
+    "intense": "🔍",
     "laugh": "😂",
-    "direct": "🎯",
-    "homemade": "🏠",
-    "girls": "🌸",
-    "forbidden": "🚫",
+    "new": "🚀",
+    "homemade": "🎌",
+    "soft": "🎵",
+    "romantic": "❤️",
+    "forbidden": "🔥",
 }
 UI_MOOD_SURPRISE = "Sorpréndeme"
-UI_HOME_MOOD_STATUS = "Elegido para tu ánimo."
-UI_HOME_MOOD_EMPTY = "Esta vez no encontré nada. Prueba otro ánimo."
+UI_HOME_MOOD_STATUS = "Resultados de la categoría."
+UI_HOME_MOOD_EMPTY = "Esta vez no encontré nada. Prueba otra categoría."
 UI_HOME_WEEK = "Esta semana tu onda fue: {tags}."
 UI_HOME_WEEK_MORE = "Más de eso"
 UI_HOME_TEASER = "La app te guardó {count} sorpresa(s) para esta noche…"

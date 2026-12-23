@@ -227,13 +227,13 @@ class FakeBackend(Simulation, FakeConfig):
     def mood(self, name: str) -> SuggestionList:
         item = Suggestion(
             id=f"mood:{name}",
-            kind=SuggestionKind.RELATED,
-            title=f"Video para el ánimo {name}",
+            kind=SuggestionKind.SEARCH,
+            title=f"Video para la categoría {name}",
             url=f"https://example.com/mood/{name}",
             site="example",
             thumbnail_url=None,
             duration_s=90.0,
-            reason="Para tu ánimo",
+            reason="Categoría",
         )
         return SuggestionList(items=[item], refreshed_at=None)
 

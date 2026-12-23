@@ -55,21 +55,21 @@ PAGE_HEADERS = {
     "Sec-Fetch-Site": "none",
 }
 NAMES = {
-    "soft": "suave y lento",
-    "intense": "intenso",
-    "new": "algo nuevo",
+    "soft": "música",
+    "intense": "suspenso",
+    "new": "ciencia ficción",
     "same": "más de lo que te gusta",
-    "romantic": "romántico",
+    "romantic": "romance",
     "tease": "provocador",
     "couple": "en pareja",
     "wild": "salvaje",
-    "night": "noche oscura",
-    "adrenaline": "adrenalina",
-    "laugh": "para reír",
+    "night": "terror",
+    "adrenaline": "acción",
+    "laugh": "comedia",
     "direct": "directo",
-    "homemade": "casero",
+    "homemade": "animación",
     "girls": "solo ellas",
-    "forbidden": "prohibido",
+    "forbidden": "tentación",
 }
 
 
@@ -244,7 +244,7 @@ class HomeEndpoints(ReactionEndpoints):
         enabled = [s for s in self.sources().items if s.enabled and s.adult == adult]
         if only_source:
             enabled = [s for s in enabled if s.name == only_source]
-        kind = SuggestionKind.RELATED
+        kind = SuggestionKind.SEARCH
         if typed is None:
             active = self._health().pick(enabled, SOURCES_PER_MOOD)
             jobs = [
@@ -253,7 +253,6 @@ class HomeEndpoints(ReactionEndpoints):
                 for tag in tags[:TAGS_PER_SOURCE]
             ]
         else:
-            kind = SuggestionKind.SEARCH
             active = self._health().pick(enabled, SEARCH_SOURCES)
             jobs = [(source, typed) for source in active]
 
@@ -314,13 +313,16 @@ class HomeEndpoints(ReactionEndpoints):
                 )
         except RuntimeError as failure:
             error = str(failure) or "la búsqueda no respondió"
-        reason = f"Para tu ánimo: {NAMES[name]}"
+        reason = f"Categoría: {NAMES[name]}"
         if explicit and not any(s.enabled and s.adult for s in self.sources().items):
             error = strings.UI_SEARCH_NO_ADULT_SOURCES
         extra, failed = self._from_sources(picked, known, reason, adult=explicit)
         if failed and not extra and not found and error is None:
             error = "no se pudieron leer las fuentes"
-        items = [*extra, *(_suggestion(f, reason) for f in found)]
+        items = [
+            *extra,
+            *(_suggestion(f, reason, SuggestionKind.SEARCH) for f in found),
+        ]
         unique = {i.id: i for i in items}
         return SuggestionList(
             items=list(unique.values())[:MAX_MOOD],

@@ -24,22 +24,17 @@ from ui.metrics import Metrics
 from ui.widgets.buttons import pill
 
 MOODS = (
-    ("soft", strings.UI_MOOD_SOFT),
-    ("intense", strings.UI_MOOD_INTENSE),
-    ("new", strings.UI_MOOD_NEW),
-    ("romantic", strings.UI_MOOD_ROMANTIC),
-    ("tease", strings.UI_MOOD_TEASE),
-    ("couple", strings.UI_MOOD_COUPLE),
-    ("wild", strings.UI_MOOD_WILD),
-    ("night", strings.UI_MOOD_NIGHT),
     ("adrenaline", strings.UI_MOOD_ADRENALINE),
+    ("night", strings.UI_MOOD_NIGHT),
+    ("intense", strings.UI_MOOD_INTENSE),
     ("laugh", strings.UI_MOOD_LAUGH),
-    ("direct", strings.UI_MOOD_DIRECT),
+    ("new", strings.UI_MOOD_NEW),
     ("homemade", strings.UI_MOOD_HOMEMADE),
-    ("girls", strings.UI_MOOD_GIRLS),
+    ("soft", strings.UI_MOOD_SOFT),
+    ("romantic", strings.UI_MOOD_ROMANTIC),
     ("forbidden", strings.UI_MOOD_FORBIDDEN),
 )
-PER_ROW = 7
+PER_ROW = 5
 MOOD_H = 38
 
 
