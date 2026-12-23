@@ -49,6 +49,7 @@ def test_follows_redirects_and_sends_browser_headers(
     assert [r.url.host for r in seen] == ["site.test", "cdn.test"]
     assert seen[0].headers["referer"] == "http://site.test/"
     assert "Mozilla" in seen[0].headers["user-agent"]
+    assert "avif" not in seen[0].headers["accept"]
 
 
 def test_redirect_to_a_private_address_is_refused(

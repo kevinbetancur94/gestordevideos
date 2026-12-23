@@ -2,6 +2,7 @@
 
 import ipaddress
 import socket
+import subprocess
 import threading
 import time
 from collections import OrderedDict
@@ -14,12 +15,14 @@ import httpx
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 from PySide6.QtGui import QImage
 
+from core.tools import locate
+
 MAX_BYTES = 5_000_000
-TIMEOUT_S = 8.0
+TIMEOUT_S = 5.0
 KEEP = 300  # miniaturas en memoria; nada se guarda en disco
-THREADS = 6
-PER_HOST = 3  # descargas simultáneas a un mismo servidor
-BACKOFF_S = 0.4
+THREADS = 10
+PER_HOST = 6  # descargas simultáneas a un mismo servidor
+BACKOFF_S = 0.25
 LOG_MAX = 200_000  # bytes del registro de fallos antes de empezar de nuevo
 ATTEMPTS = 2  # intentos por descarga
 MAX_REDIRECTS = 3
@@ -30,6 +33,9 @@ USER_AGENT = (
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
 Fetch = Callable[[str], bytes | None]
+_REAL_CLIENT = httpx.Client
+_shared_client: httpx.Client | None = None
+_client_lock = threading.Lock()
 
 
 def _ip_allowed(raw: str) -> bool:
@@ -59,15 +65,64 @@ def allowed(url: str) -> bool:
 
 
 def _headers(url: str, referer: bool = True) -> dict[str, str]:
-    """Como un navegador; con `Referer` del propio sitio salvo que se pida sin él."""
+    """Como un navegador; sin `image/avif` porque Qt no decodifica AVIF."""
     parts = urlsplit(url)
     headers = {
         "User-Agent": USER_AGENT,
-        "Accept": "image/avif,image/webp,image/jpeg,image/png,image/*;q=0.8",
+        "Accept": "image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.5",
     }
     if referer:
         headers["Referer"] = f"{parts.scheme}://{parts.netloc}/"
     return headers
+
+
+def _http_client() -> tuple[httpx.Client, bool]:
+    """Cliente compartido con keep-alive (en pruebas usa el cliente sustituido)."""
+    global _shared_client
+    if httpx.Client is not _REAL_CLIENT:
+        return httpx.Client(
+            trust_env=False, timeout=TIMEOUT_S, follow_redirects=False
+        ), True
+    with _client_lock:
+        if _shared_client is None or _shared_client.is_closed:
+            _shared_client = _REAL_CLIENT(
+                trust_env=False,
+                timeout=TIMEOUT_S,
+                follow_redirects=False,
+                limits=httpx.Limits(max_connections=24, max_keepalive_connections=12),
+            )
+        return _shared_client, False
+
+
+def _decode_avif(data: bytes) -> bytes:
+    """Convierte AVIF/HEIF a JPEG en memoria con ffmpeg (Qt no lee AVIF)."""
+    ffmpeg = locate("ffmpeg")
+    if not ffmpeg:
+        return data
+    try:
+        done = subprocess.run(
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-i",
+                "pipe:0",
+                "-frames:v",
+                "1",
+                "-f",
+                "image2pipe",
+                "-vcodec",
+                "mjpeg",
+                "pipe:1",
+            ],
+            input=data,
+            capture_output=True,
+            timeout=5,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return data
+    return done.stdout if done.returncode == 0 and done.stdout else data
 
 
 FAILURES: dict[
@@ -127,28 +182,32 @@ def download(url: str) -> bytes | None:
 
 
 def _once(url: str, referer: bool) -> tuple[bytes | None, str]:
+    http, own = _http_client()
     try:
-        with httpx.Client(
-            trust_env=False, timeout=TIMEOUT_S, follow_redirects=False
-        ) as http:
-            current = url
-            for _ in range(MAX_REDIRECTS + 1):
-                if not allowed(current):
-                    return None, "dirección no permitida"
-                response = http.get(current, headers=_headers(current, referer))
-                if response.is_redirect and (where := response.headers.get("location")):
-                    current = str(response.url.join(where))
-                    continue
-                break
-            else:
-                return None, "demasiadas redirecciones"
+        current = url
+        for _ in range(MAX_REDIRECTS + 1):
+            if not allowed(current):
+                return None, "dirección no permitida"
+            response = http.get(current, headers=_headers(current, referer))
+            if response.is_redirect and (where := response.headers.get("location")):
+                current = str(response.url.join(where))
+                continue
+            break
+        else:
+            return None, "demasiadas redirecciones"
     except httpx.HTTPError as error:
         return None, f"red: {type(error).__name__}"
+    finally:
+        if own:
+            http.close()
     if response.status_code != 200:
         return None, f"HTTP {response.status_code}"
     if len(response.content) > MAX_BYTES:
         return None, "imagen demasiado grande"
-    return response.content, ""
+    data = response.content
+    if sniff(data) == "avif/heif":
+        data = _decode_avif(data)
+    return data, ""
 
 
 def sniff(data: bytes) -> str:
