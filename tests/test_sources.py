@@ -634,3 +634,30 @@ def test_search_can_target_single_source_or_youtube_and_respects_budget(
     )
     assert time.monotonic() - started < 1.2
     assert any("hota.test" in i.url for i in fast.items)
+
+
+def test_visual_sources_dialog_edits_adds_and_switches_to_text(
+    qtbot: QtBot,
+) -> None:
+    from ui.widgets.sources_dialog import SourcesDialog
+
+    dialog = SourcesDialog(
+        "Cine | https://cine.test/{q}\n# Apagada | https://hot.test/{q} | +18\n"
+    )
+    qtbot.addWidget(dialog)
+    dialog.url_input.setText("no-es-url")
+    dialog.add_button.click()
+    assert not dialog.error_label.isHidden()
+    dialog.name_input.setText("Nueva")
+    dialog.url_input.setText("https://nueva.test/s?q={q}")
+    dialog.adult_input.setChecked(True)
+    dialog.add_button.click()
+    assert dialog.error_label.isHidden()
+    assert len(dialog._items) == 3 and dialog._items[2].adult is True
+    dialog._set_enabled(0, False)
+    dialog.mode_button.click()  # pasa a texto
+    assert "# Cine | https://cine.test/{q}" in dialog.result_text()
+    assert "Nueva | https://nueva.test/s?q={q} | +18" in dialog.result_text()
+    dialog.mode_button.click()  # vuelve a lista visual
+    dialog._remove(1)
+    assert len(home.parse_sources(dialog.result_text())) == 2

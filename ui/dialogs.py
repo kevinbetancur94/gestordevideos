@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox, QWidget
 
 import strings
 from core.api_schema import Tastes
+from ui.widgets.sources_dialog import SourcesDialog
 from ui.widgets.taste_dialog import TasteDialog
 from ui.widgets.text_dialogs import BulkDialog, LogDialog
 
@@ -66,11 +67,11 @@ class Dialogs:
         return answer.split(",") if ok else None
 
     def ask_sources(self, current: str) -> str | None:
-        """Texto con una fuente por línea; `None` si se cancela."""
-        answer, ok = QInputDialog.getMultiLineText(
-            self.parent, strings.UI_SRC_TITLE, strings.UI_SRC_PROMPT, current
-        )
-        return answer if ok else None
+        """Diálogo visual de fuentes (con modo texto opcional); `None` si se cancela."""
+        dialog = SourcesDialog(current, self.parent)
+        if dialog.exec() == SourcesDialog.DialogCode.Accepted:
+            return dialog.result_text()
+        return None
 
     def show_text(self, title: str, text: str) -> None:
         """Informe largo en un cuadro con desplazamiento."""
