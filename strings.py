@@ -830,6 +830,9 @@ UI_SRC_HINT_TINY = (
     "la página llegó casi vacía ({size} bytes): el sitio bloquea o exige JavaScript"
 )
 UI_SRC_HINT_ERROR = "no se pudo abrir: {why}"
+UI_SRC_HINT_NO_DOWNLOAD = (
+    "encontró {count} videos, pero yt-dlp no puede descargarlos ({why})"
+)
 UI_SET_APPEARANCE = "Apariencia"
 UI_SET_ACCENT = "Atmósfera y color"
 UI_ACCENT_NAMES = {

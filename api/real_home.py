@@ -112,6 +112,18 @@ class HomeEndpoints(ReactionEndpoints):
             except Exception as error:  # el motivo se le muestra a la persona
                 rescued = self._listed(url, "") if listing.walled(error) else None
                 if rescued:
+                    bad = self.probe_download(rescued[0].url)
+                    if bad:
+                        return SourceCheck(
+                            name=source.name,
+                            template=source.template,
+                            status="error",
+                            count=len(rescued),
+                            seconds=round(time.monotonic() - started, 1),
+                            detail=strings.UI_SRC_HINT_NO_DOWNLOAD.format(
+                                count=len(rescued), why=bad
+                            ),
+                        )
                     return SourceCheck(
                         name=source.name,
                         template=source.template,
@@ -137,10 +149,29 @@ class HomeEndpoints(ReactionEndpoints):
                     hint = strings.UI_SRC_VIA_YTDLP
             if not found:
                 hint = self._why_empty(source, page, url, size)
+                return SourceCheck(
+                    name=source.name,
+                    template=source.template,
+                    status="empty",
+                    count=0,
+                    seconds=round(time.monotonic() - started, 1),
+                    detail=hint,
+                )
+            if bad := self.probe_download(found[0].url):
+                return SourceCheck(
+                    name=source.name,
+                    template=source.template,
+                    status="error",
+                    count=len(found),
+                    seconds=round(time.monotonic() - started, 1),
+                    detail=strings.UI_SRC_HINT_NO_DOWNLOAD.format(
+                        count=len(found), why=bad
+                    ),
+                )
             return SourceCheck(
                 name=source.name,
                 template=source.template,
-                status="ok" if found else "empty",
+                status="ok",
                 count=len(found),
                 seconds=round(time.monotonic() - started, 1),
                 detail=hint,
@@ -198,6 +229,14 @@ class HomeEndpoints(ReactionEndpoints):
             return self.list_page(url, reason)
         except Exception:
             return None
+
+    def probe_download(self, url: str) -> str | None:
+        """Comprueba si yt-dlp puede descargar el video (sustituible en pruebas)."""
+        proxy = self.worker.settings.proxy
+        if self.jar.for_url(url):
+            with self.jar.temporary_copy() as cookies:
+                return listing.probe_video(url, proxy=proxy, cookies=cookies)
+        return listing.probe_video(url, proxy=proxy)
 
     def fetch_page(self, url: str) -> str:
         """HTML de una página de resultados (punto de sustitución en pruebas)."""

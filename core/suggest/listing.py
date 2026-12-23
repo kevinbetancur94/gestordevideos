@@ -17,6 +17,7 @@ from core.engine.ytdlp import default_binary
 from core.suggest.related import Found, _duration, _thumbnail, normalize
 
 LIST_TIMEOUT_S = 45
+PROBE_TIMEOUT_S = 18
 WALL_CODES = ("403", "410", "429", "503")
 
 
@@ -102,3 +103,55 @@ def list_page(
     if not found and done.returncode:
         raise RuntimeError(redact(done.stderr.strip()[-300:]))
     return found
+
+
+def probe_video(
+    url: str,
+    proxy: str | None = None,
+    command: list[str] | None = None,
+    cookies: Path | None = None,
+) -> str | None:
+    """Comprueba con yt-dlp si el video tiene formatos descargables.
+
+    Devuelve `None` si sirve, o el motivo breve si no se puede descargar.
+    """
+    args = [
+        *(command or [str(default_binary())]),
+        "--ignore-config",
+        "--no-plugin-dirs",
+        "--encoding",
+        "utf-8",
+        "--dump-single-json",
+        "--no-playlist",
+        "--no-warnings",
+        *(["--proxy", proxy] if proxy else []),
+        *(["--cookies", str(cookies)] if cookies else []),
+        url,
+    ]
+    try:
+        done = subprocess.run(
+            args,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=PROBE_TIMEOUT_S,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except FileNotFoundError:
+        return "falta yt-dlp"
+    except subprocess.TimeoutExpired:
+        return "sin respuesta al analizar el video"
+    if done.returncode:
+        lines = [ln.strip() for ln in done.stderr.splitlines() if ln.strip()]
+        err = next(
+            (ln for ln in reversed(lines) if "ERROR:" in ln), lines[-1] if lines else ""
+        )
+        clean = redact(err.split("ERROR:", 1)[-1].strip())[:100]
+        return clean or "error al analizar el video"
+    try:
+        data = json.loads(done.stdout)
+    except ValueError:
+        return "respuesta no válida"
+    if isinstance(data, dict) and (data.get("formats") or data.get("url")):
+        return None
+    return "sin formatos descargables"

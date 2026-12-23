@@ -232,6 +232,7 @@ def test_check_reports_ok_empty_and_broken_sources(
         return PAGE
 
     monkeypatch.setattr(RealBackend, "fetch_page", fake_fetch)
+    monkeypatch.setattr(RealBackend, "probe_download", lambda self, url: None)
     response = client.post(f"{V1}/sources/check")
     assert response.status_code == 200, response.text
     checks = {c.name: c for c in SourceCheckList.model_validate(response.json()).items}
@@ -410,6 +411,7 @@ def test_mood_and_check_fall_back_to_ytdlp_when_html_is_not_enough(
 
     monkeypatch.setattr(RealBackend, "fetch_page", fetch)
     monkeypatch.setattr(RealBackend, "list_page", listed)
+    monkeypatch.setattr(RealBackend, "probe_download", lambda self, url: None)
     checks = {
         c.name: c
         for c in SourceCheckList.model_validate(
@@ -422,6 +424,23 @@ def test_mood_and_check_fall_back_to_ytdlp_when_html_is_not_enough(
     answer = SuggestionList.model_validate(client.get(f"{V1}/moods/soft").json())
     assert {i.title for i in answer.items} >= {"De vacia", "De muro"}
     assert answer.related_error is None
+
+
+def test_check_marks_source_as_error_when_ytdlp_cannot_download(
+    parts: tuple[TestClient, FakeSearch, object],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _, _ = parts
+    put_sources(client, [{"name": "SoloBusca", "template": "https://sitio.test/{q}"}])
+    monkeypatch.setattr(RealBackend, "fetch_page", lambda self, url: PAGE)
+    monkeypatch.setattr(
+        RealBackend, "probe_download", lambda self, url: "Unsupported URL"
+    )
+    check = SourceCheckList.model_validate(client.post(f"{V1}/sources/check").json())
+    assert check.items[0].status == "error"
+    assert check.items[0].count == 3
+    detail = check.items[0].detail or ""
+    assert "no puede descargarlos" in detail and "Unsupported URL" in detail
 
 
 def test_search_keeps_adult_and_general_sources_apart(
