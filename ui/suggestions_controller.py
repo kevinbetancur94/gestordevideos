@@ -136,6 +136,9 @@ class SuggestionsController:
             if not hot:
                 self.items.pop(id, None)
                 self.view.remove(id)
+                if self._last is not None:
+                    kept = [i for i in self._last.items if i.id != id]
+                    self._last = self._last.model_copy(update={"items": kept})
 
         self.main.client.set_reaction(request, done, self.main._failed)
 

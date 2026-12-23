@@ -17,6 +17,7 @@ from core.queue.worker import Worker
 from core.storage.paths import Paths
 from core.suggest.reactions import ReactionStore
 from core.suggest.related import normalize
+from core.suggest.sources import looks_adult
 from core.sync import share
 
 PREFIX, SUFFIX = "reacciones-", ".json"
@@ -42,9 +43,15 @@ class ReactionEndpoints:
     def cold_urls(self) -> set[str]:
         return {normalize(r.url) for r in self.reactions().items if r.value == "cold"}
 
-    def hot_titles(self) -> list[str]:
+    def hot_titles(self, *, exclude_adult: bool = False) -> list[str]:
         """Las más recientes primero."""
-        hot = [r for r in self.reactions().items if r.value == "hot" and r.title]
+        hot = [
+            r
+            for r in self.reactions().items
+            if r.value == "hot"
+            and r.title
+            and not (exclude_adult and looks_adult(r.url))
+        ]
         return [r.title for r in reversed(hot)]
 
     def others_reactions(self) -> DeviceReactionsList:

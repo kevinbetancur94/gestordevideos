@@ -302,3 +302,26 @@ def test_parse_falls_back_to_line_order_when_the_id_differs() -> None:
     )
     [one] = related.parse(line, seeds, set(), 4)
     assert one.url == YT + "abc" and one.reason == "Mi video"
+
+
+def test_adult_downloads_and_hot_reactions_are_never_youtube_seeds(
+    parts: tuple[TestClient, FakeSearch, Paths],
+) -> None:
+    from test_api_real import add, state, wait
+
+    client, search, _ = parts
+    # Una descarga de sitio +18 y una reacción «hot» +18 NO deben buscarse en YouTube
+    client.post(
+        f"{V1}/reactions",
+        headers=HEADERS,
+        json={
+            "url": "https://www.xvideos.com/video123/algo",
+            "title": "Titulo adulto hot",
+            "value": "hot",
+        },
+    )
+    job = add(client, "https://www.eporner.com/video-abc/adulto/").created[0].id
+    wait(lambda: state(client, job).state is JobState.COMPLETED)
+    res = ask(client, refresh=True)
+    assert search.calls == []
+    assert all(i.kind is not SuggestionKind.RELATED for i in res.items)

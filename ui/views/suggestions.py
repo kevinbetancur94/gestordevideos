@@ -112,6 +112,12 @@ class SuggestionsView(QWidget):
         self.hero_enabled = True
         self.spicy = False
         self._all: list[Card] = []
+        self._groups: dict[str, list[Card]] = {
+            "results": [],
+            "recommended": [],
+            "related": [],
+            "tips": [],
+        }
         self.home.roulette.connect(self._open_roulette)
         self._pool: list[Card] = []
         self._hero_at = 0
@@ -321,27 +327,29 @@ class SuggestionsView(QWidget):
                 groups["related"].append(card)
             else:
                 groups["tips"].append(card)
+        self._groups = groups
         self._set_results(raw_results)
         self.recommended.set_cards(groups["recommended"])
         self.related.set_cards(groups["related"])
         self.tips.set_cards(groups["tips"])
-        # La portada sale de lo más personal: búsqueda, lo enviado, lo parecido.
-        self._pool = [
-            c
-            for kind in ("results", "recommended", "related")
-            for c in groups[kind]
-            if c.thumb
-        ]
+        self._rebuild_pools()
         # Empieza en uno al azar: con el orden fijo salía siempre el mismo.
-        self._all = [
-            c
-            for kind in ("results", "recommended", "related", "tips")
-            for c in groups[kind]
-            if c.thumb
-        ]
         self._hero_at = random.randrange(len(self._pool)) if self._pool else 0
         self._show_hero()
         self._sync_body()
+
+    def _rebuild_pools(self) -> None:
+        """Recalcula portada y ruleta respetando filas ocultas y tarjetas quitadas."""
+        hero_kinds = ["results", "recommended"]
+        if self.related.allowed:
+            hero_kinds.append("related")
+        all_kinds = list(hero_kinds)
+        if self.tips.allowed:
+            all_kinds.append("tips")
+        self._pool = [c for kind in hero_kinds for c in self._groups[kind] if c.thumb]
+        self._all = [c for kind in all_kinds for c in self._groups[kind] if c.thumb]
+        if self._hero_at >= len(self._pool):
+            self._hero_at = 0
 
     def _show_hero(self) -> None:
         shown = self.hero_enabled and bool(self._pool)
@@ -358,10 +366,14 @@ class SuggestionsView(QWidget):
 
     def set_related_enabled(self, on: bool) -> None:
         self.related.set_allowed(on)
+        self._rebuild_pools()
+        self._show_hero()
         self._sync_body()
 
     def set_tips_enabled(self, on: bool) -> None:
         self.tips.set_allowed(on)
+        self._rebuild_pools()
+        self._show_hero()
         self._sync_body()
 
     def _hide_related(self) -> None:
@@ -502,9 +514,15 @@ class SuggestionsView(QWidget):
         self.reco_target.setCurrentIndex(max(self.reco_target.findData(current), 0))
 
     def remove(self, id: str) -> None:
-        for shelf in (self.recommended, self.related, self.tips):
+        for shelf in (self.results, self.recommended, self.related, self.tips):
             shelf.remove(id)
+        for kind in self._groups:
+            self._groups[kind] = [c for c in self._groups[kind] if c.id != id]
+        self._raw_results = [entry for entry in self._raw_results if entry[0].id != id]
+        self._rebuild_pools()
+        self._show_hero()
+        self._sync_body()
 
     def mark_queued(self, id: str) -> None:
-        for shelf in (self.recommended, self.related, self.tips):
+        for shelf in (self.results, self.recommended, self.related, self.tips):
             shelf.set_badge(id, strings.UI_SUGGEST_QUEUED)

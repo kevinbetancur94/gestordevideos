@@ -14,7 +14,7 @@ from core.api_schema import (
 )
 from core.contracts import JobState
 from core.queue.worker import Worker
-from core.suggest import tips
+from core.suggest import sources, tips
 from core.suggest.cache import RelatedCache
 from core.suggest.related import Found, RelatedSearch, Seed, normalize
 
@@ -38,12 +38,18 @@ class SuggestEndpoints(RecommendEndpoints, ReactionEndpoints):
         raise NotImplementedError
 
     def _seeds(self, local: list[Download]) -> list[Seed]:
+        """Semillas para buscar parecidos en YouTube; nunca usa títulos +18."""
         seeds: dict[str, Seed] = {}
-        for title in self.hot_titles()[:2]:  # lo que le encendió pesa primero
+        for title in self.hot_titles(exclude_adult=True)[:2]:
             seeds.setdefault(title.casefold(), Seed(title, ""))
         for d in local:
             title = (d.title or "").strip()
-            if d.state is JobState.COMPLETED and title and not d.device:
+            if (
+                d.state is JobState.COMPLETED
+                and title
+                and not d.device
+                and not sources.looks_adult(d.url)
+            ):
                 seeds.setdefault(title.casefold(), Seed(title, d.url))
         return list(seeds.values())[:SEEDS]
 

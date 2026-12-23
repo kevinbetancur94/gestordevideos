@@ -144,6 +144,10 @@ class Shelf(QWidget):
         self.setVisible(self._allowed and bool(cards))
         self._fit()
 
+    @property
+    def allowed(self) -> bool:
+        return self._allowed
+
     def set_allowed(self, on: bool) -> None:
         self._allowed = on
         self.setVisible(on and self.model.rowCount() > 0)
@@ -164,6 +168,7 @@ class Shelf(QWidget):
         for row in range(self.model.rowCount()):
             if str(self.model.item(row).data(ID)) == id:
                 self.model.removeRow(row)
+                self.setVisible(self._allowed and self.model.rowCount() > 0)
                 return
 
     def set_menu(self, entries: list[tuple[str, str]]) -> None:

@@ -11,6 +11,7 @@ from pydantic import TypeAdapter, ValidationError
 from core.api_schema import Suggestion
 
 _ITEMS = TypeAdapter(list[Suggestion])
+VERSION = 2  # v2: excluye títulos de sitios +18 al buscar relacionados en YouTube
 
 
 class RelatedCache:
@@ -24,6 +25,8 @@ class RelatedCache:
     def load(self) -> tuple[datetime | None, list[Suggestion]]:
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
+            if data.get("v") != VERSION:
+                return None, []
             at = datetime.fromisoformat(data["at"])
             if at.tzinfo is None:
                 at = at.replace(tzinfo=UTC)
@@ -32,7 +35,11 @@ class RelatedCache:
             return None, []
 
     def save(self, items: list[Suggestion], at: datetime) -> None:
-        body = {"at": at.isoformat(), "items": _ITEMS.dump_python(items, mode="json")}
+        body = {
+            "v": VERSION,
+            "at": at.isoformat(),
+            "items": _ITEMS.dump_python(items, mode="json"),
+        }
         temp = self.path.with_suffix(".tmp")
         try:
             temp.write_text(json.dumps(body, ensure_ascii=False), encoding="utf-8")

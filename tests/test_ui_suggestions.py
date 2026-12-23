@@ -440,3 +440,23 @@ def test_quality_similar_actions_and_favorite_searches(view: SuggestionsView) ->
     assert saved[-1] == (True, ["favorita18"]) and not view.home.favs_bar.isHidden()
     view.home._run_favorite("favorita18")
     assert ran == [("favorita18", True)]
+
+
+def test_hidden_shelves_and_removed_cards_stay_out_of_roulette_and_hero(
+    view: SuggestionsView,
+) -> None:
+    items = [
+        with_thumb(1, SuggestionKind.RELATED),
+        with_thumb(2, SuggestionKind.SEARCH),
+        with_thumb(3, SuggestionKind.RETRY),
+    ]
+    view.show_list(items, "listo")
+    assert {c.id for c in view._all} == {"related:1", "search:2", "retry:3"}
+    view.set_related_enabled(False)
+    assert {c.id for c in view._all} == {"search:2", "retry:3"}
+    assert {c.id for c in view._pool} == {"search:2"}
+    view.set_tips_enabled(False)
+    assert {c.id for c in view._all} == {"search:2"}
+    view.remove("search:2")
+    assert view._all == [] and view._pool == []
+    assert view.hero.isHidden()
