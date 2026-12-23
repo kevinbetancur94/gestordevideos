@@ -1,11 +1,68 @@
 """Textos del inicio «Para ti» que dependen de la hora o de los datos (sin widgets)."""
 
 import os
+import re
 from pathlib import Path
 
 import strings
 from core.api_schema import Download, Source, SourceCheck, WeeklySummary
 from core.suggest.sources import valid
+
+_NOISE = frozenset(
+    (
+        "de",
+        "del",
+        "la",
+        "las",
+        "el",
+        "los",
+        "un",
+        "una",
+        "con",
+        "por",
+        "para",
+        "en",
+        "que",
+        "the",
+        "and",
+        "for",
+        "with",
+        "from",
+        "this",
+        "that",
+        "your",
+        "official",
+        "video",
+        "music",
+        "audio",
+        "lyric",
+        "lyrics",
+        "trailer",
+        "hd",
+        "full",
+        "4k",
+        "1080p",
+        "720p",
+        "480p",
+        "uhd",
+        "free",
+        "new",
+    )
+)
+_WORD = re.compile(r"[^\W_]{3,}", re.UNICODE)
+
+
+def query_from_title(title: str) -> str:
+    """Saca hasta 4 palabras útiles de un título para buscar «Más parecidos»."""
+    words = []
+    for raw in _WORD.findall(title):
+        low = raw.casefold()
+        if low in _NOISE or raw.isdigit() or low in words:
+            continue
+        words.append(low)
+        if len(words) == 4:
+            break
+    return " ".join(words) or " ".join(title.split()[:4])[:100]
 
 
 def greeting(hour: int, spicy: bool = False) -> str:

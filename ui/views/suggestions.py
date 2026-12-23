@@ -41,6 +41,8 @@ class SuggestionsView(QWidget):
 
     refresh = Signal()
     download = Signal(str)  # id de la sugerencia
+    analyze = Signal(str)  # id de la sugerencia para abrir el panel de calidades
+    similar = Signal(str)  # id de la sugerencia para buscar más parecidos
     play = Signal(str)  # id de una descarga de la biblioteca
     react = Signal(str, str)  # id de la sugerencia y «hot» o «cold»
     open_link = Signal(str)  # id de la sugerencia a visitar en el navegador
@@ -132,6 +134,8 @@ class SuggestionsView(QWidget):
             shelf.set_menu(
                 [
                     ("download", strings.UI_MENU_DOWNLOAD),
+                    ("analyze", strings.UI_ACT_QUALITY),
+                    ("similar", strings.UI_ACT_SIMILAR),
                     ("open", strings.UI_MENU_OPEN),
                     ("copy", strings.UI_MENU_COPY),
                     ("hot", strings.UI_MENU_HOT),
@@ -141,6 +145,8 @@ class SuggestionsView(QWidget):
             shelf.set_actions(
                 [
                     ("download", strings.UI_ACT_DOWNLOAD),
+                    ("analyze", strings.UI_ACT_QUALITY),
+                    ("similar", strings.UI_ACT_SIMILAR),
                     ("open", strings.UI_ACT_WATCH),
                     ("copy", strings.UI_ACT_COPY),
                     ("hot", strings.UI_MENU_HOT),
@@ -261,9 +267,13 @@ class SuggestionsView(QWidget):
         if action == "remove":
             self.remove_reco.emit(id)
             return
-        {"download": self.download, "open": self.open_link, "copy": self.copy_link}[
-            action
-        ].emit(id)
+        {
+            "download": self.download,
+            "analyze": self.analyze,
+            "similar": self.similar,
+            "open": self.open_link,
+            "copy": self.copy_link,
+        }[action].emit(id)
 
     def _send_reco(self) -> None:
         link = self.reco_field.text().strip()

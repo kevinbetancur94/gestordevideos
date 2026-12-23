@@ -238,6 +238,8 @@ def test_search_bar_shows_results_in_their_own_shelf(
     assert window.suggestions.results.isVisibleTo(window.suggestions)
     assert [key for key, _ in window.suggestions.results.action_list] == [
         "download",
+        "analyze",
+        "similar",
         "open",
         "copy",
         "hot",

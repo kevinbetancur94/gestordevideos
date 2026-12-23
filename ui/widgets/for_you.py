@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QResizeEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -53,6 +54,7 @@ class ForYouPanel(QWidget):
     sources = Signal()
     check_sources = Signal()
     search = Signal(str, bool)  # texto escrito y si es solo en las fuentes +18
+    favorites_changed = Signal(bool, list)  # (adult, lista de búsquedas guardadas)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -67,15 +69,20 @@ class ForYouPanel(QWidget):
         self.search_field.setMaxLength(100)
         self.search_field.setClearButtonEnabled(True)
         self.search_button = pill(strings.UI_SEARCH_BUTTON, primary=True)
+        self.pin_button = pill(strings.UI_SEARCH_PIN)
+        self.pin_button.setToolTip(strings.UI_SEARCH_PIN_TIP)
+        self.pin_button.clicked.connect(self._pin_search)
         self.source_picker = QComboBox()
         self.source_picker.setToolTip(strings.UI_SEARCH_SOURCE_TIP)
         self.source_picker.setAccessibleName(strings.UI_SEARCH_SOURCE_ALL)
         self._sources: list[tuple[str, bool]] = []
+        self._favorites: dict[bool, list[str]] = {False: [], True: []}
         self.adult_toggle = pill(strings.UI_SEARCH_ADULT)
         self.adult_toggle.setCheckable(True)
         self.adult_toggle.setToolTip(strings.UI_SEARCH_ADULT_TIP)
         self.adult_toggle.setVisible(False)  # solo con la mayoría de edad confirmada
         self.adult_toggle.toggled.connect(self._refresh_sources)
+        self.adult_toggle.toggled.connect(self._refresh_favorites)
         self._refresh_sources()
         self.search_field.returnPressed.connect(self._search)
         self.search_button.clicked.connect(self._search)
@@ -84,6 +91,12 @@ class ForYouPanel(QWidget):
         search_row.addWidget(self.source_picker)
         search_row.addWidget(self.adult_toggle)
         search_row.addWidget(self.search_button)
+        search_row.addWidget(self.pin_button)
+        self.favs_bar = QWidget()
+        self.favs_row = QHBoxLayout(self.favs_bar)
+        self.favs_row.setContentsMargins(0, 0, 0, 0)
+        self.favs_row.setSpacing(Metrics.XS)
+        self.favs_bar.setVisible(False)
         self.moods: dict[str, QPushButton] = {}
         self.grid = QGridLayout()
         self.grid.setSpacing(Metrics.S)
@@ -144,6 +157,7 @@ class ForYouPanel(QWidget):
         layout.setSpacing(Metrics.S)
         layout.addWidget(self.greeting)
         layout.addLayout(search_row)
+        layout.addWidget(self.favs_bar)
         layout.addLayout(self.grid)
         layout.addLayout(row)
         layout.addWidget(self.teaser_row)
@@ -228,6 +242,67 @@ class ForYouPanel(QWidget):
         value = str(self.source_picker.currentData() or "")
         return value or None
 
+    def set_favorites(self, adult: bool, items: list[str]) -> None:
+        """Búsquedas rápidas guardadas para el modo general o +18."""
+        self._favorites[adult] = [t.strip() for t in items if t.strip()][:10]
+        self._refresh_favorites()
+
+    def _pin_search(self) -> None:
+        query = " ".join(self.search_field.text().split())[:100]
+        if not query:
+            return
+        adult = self.adult_toggle.isChecked() and self.spicy
+        current = [
+            q for q in self._favorites[adult] if q.casefold() != query.casefold()
+        ]
+        self._favorites[adult] = [query, *current][:10]
+        self._refresh_favorites()
+        self.favorites_changed.emit(adult, list(self._favorites[adult]))
+
+    def _remove_favorite(self, adult: bool, query: str) -> None:
+        self._favorites[adult] = [q for q in self._favorites[adult] if q != query]
+        self._refresh_favorites()
+        self.favorites_changed.emit(adult, list(self._favorites[adult]))
+
+    def _run_favorite(self, query: str) -> None:
+        self.search_field.setText(query)
+        self._search()
+
+    def _favorite_menu(
+        self, button: QPushButton, adult: bool, query: str, pos: QPoint
+    ) -> None:
+        menu = QMenu(button)
+        menu.addAction(strings.UI_SEARCH_FAV_REMOVE).triggered.connect(
+            lambda: self._remove_favorite(adult, query)
+        )
+        menu.exec(button.mapToGlobal(pos))
+
+    def _refresh_favorites(self, *_: object) -> None:
+        adult = self.adult_toggle.isChecked() and self.spicy
+        items = self._favorites[adult]
+        while self.favs_row.count():
+            slot = self.favs_row.takeAt(0)
+            widget = slot.widget() if slot else None
+            if widget is not None:
+                widget.deleteLater()
+        if items:
+            label = QLabel(strings.UI_SEARCH_FAVS)
+            label.setProperty("role", "secondary")
+            self.favs_row.addWidget(label)
+            for query in items:
+                btn = pill(query)
+                btn.setToolTip(strings.UI_SEARCH_FAV_TIP)
+                btn.clicked.connect(lambda _=False, q=query: self._run_favorite(q))
+                btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                btn.customContextMenuRequested.connect(
+                    lambda pos, b=btn, a=adult, q=query: self._favorite_menu(
+                        b, a, q, pos
+                    )
+                )
+                self.favs_row.addWidget(btn)
+            self.favs_row.addStretch(1)
+        self.favs_bar.setVisible(bool(items))
+
     def _search(self) -> None:
         text = " ".join(self.search_field.text().split())
         if text:
@@ -239,6 +314,7 @@ class ForYouPanel(QWidget):
             self.more,
             self.surprise_button,
             self.search_button,
+            self.pin_button,
             self.source_picker,
             self.adult_toggle,
         ):

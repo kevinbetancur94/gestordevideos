@@ -1,5 +1,7 @@
 """Ventana principal: barra lateral, cuatro vistas y barra de estado."""
 
+import json
+
 from PySide6.QtCore import QByteArray, QEvent, QSettings
 from PySide6.QtGui import (
     QCloseEvent,
@@ -41,6 +43,8 @@ GEOMETRY = "ventana/geometria"
 HERO_KEY = "paraTi/portada"
 RELATED_KEY = "paraTi/parecido"
 TIPS_KEY = "paraTi/retomar"
+FAVS_KEY = "paraTi/favoritas"
+FAVS_ADULT_KEY = "paraTi/favoritas18"
 
 
 def apply_theme() -> None:
@@ -144,6 +148,20 @@ class Shell(QMainWindow):
         self.settings.show_tips(tips_on)
         self.settings.tips_changed.connect(lambda on: self._tips(store, on))
         self.suggestions.tips_hidden.connect(lambda: self._tips(store, False))
+        for adult_mode, key in ((False, FAVS_KEY), (True, FAVS_ADULT_KEY)):
+            raw = store.value(key, "[]")
+            try:
+                parsed = json.loads(raw) if isinstance(raw, str) else raw
+            except ValueError:
+                parsed = []
+            saved_favs = [str(x) for x in parsed] if isinstance(parsed, list) else []
+            self.suggestions.home.set_favorites(adult_mode, saved_favs)
+        self.suggestions.home.favorites_changed.connect(
+            lambda adult, items: store.setValue(
+                FAVS_ADULT_KEY if adult else FAVS_KEY,
+                json.dumps(items, ensure_ascii=False),
+            )
+        )
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, len(ITEMS) + 1)]
         keys.append(("Ctrl+,", nav.SETTINGS))
         for sequence, index in keys:

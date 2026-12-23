@@ -36,6 +36,7 @@ class SuggestionsController:
         self._last: SuggestionList | None = None
         view.refresh.connect(lambda: self.load(refresh=True))
         view.download.connect(self.download)
+        view.analyze.connect(self.analyze)
         view.open_link.connect(self.open_link)
         view.react.connect(self.react)
         view.remove_reco.connect(self.remove_reco)
@@ -166,6 +167,13 @@ class SuggestionsController:
         if item is not None:
             self.main.dialogs.copy_text(item.url)
             self.main.window.toasts.show(strings.UI_TOAST_LINK_COPIED)
+
+    def analyze(self, id: str) -> None:
+        """Abre el panel de análisis en Descargas para elegir calidad antes de bajar."""
+        item = self.items.get(id)
+        if item is not None:
+            self.main.window.sidebar.select(nav.DOWNLOADS)
+            self.main.analyze(item.url)
 
     def download(self, id: str) -> None:
         item = self.items.get(id)

@@ -39,6 +39,7 @@ class HomeController:
         view.home.surprise.connect(self.surprise)
         view.home.sources.connect(self.edit_sources)
         view.home.check_sources.connect(self.check_sources)
+        view.similar.connect(self.similar)
         view.play.connect(self.play)
         self._recent: list[Download] = []
         main.window.sidebar.selected.connect(self._entered)
@@ -96,6 +97,18 @@ class HomeController:
                 self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
         self.main.client.mood(name, got, failed)
+
+    def similar(self, id: str) -> None:
+        """Busca más videos parecidos a partir del título de una tarjeta."""
+        item = self.suggestions.items.get(id)
+        if item is None:
+            return
+        query = home.query_from_title(item.title)
+        if not query:
+            return
+        self.view.home.search_field.setText(query)
+        adult = self.view.home.adult_toggle.isChecked() and self.view.home.spicy
+        self.search(query, adult)
 
     def search(self, text: str, adult: bool = False) -> None:
         self._ticket += 1

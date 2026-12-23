@@ -107,14 +107,16 @@ def test_context_menu_opens_and_copies_the_link(app_: App, qtbot: QtBot) -> None
     labels = [a.text() for a in menu.actions()]
     assert labels == [
         strings.UI_MENU_DOWNLOAD,
+        strings.UI_ACT_QUALITY,
+        strings.UI_ACT_SIMILAR,
         strings.UI_MENU_OPEN,
         strings.UI_MENU_COPY,
         strings.UI_MENU_HOT,
         strings.UI_MENU_COLD,
     ]
-    menu.actions()[1].trigger()
-    menu.actions()[2].trigger()
-    menu.actions()[4].trigger()  # «No me prendió»: la tarjeta sale de la lista
+    menu.actions()[3].trigger()
+    menu.actions()[4].trigger()
+    menu.actions()[6].trigger()  # «No me prendió»: la tarjeta sale de la lista
     qtbot.waitUntil(lambda: first not in shelf.ids(), timeout=5000)
     answers = controller.dialogs
     assert answers.links_opened == [url]  # type: ignore[attr-defined]
@@ -140,18 +142,20 @@ def test_selecting_a_card_shows_buttons_below_it(app_: App, qtbot: QtBot) -> Non
     buttons = shelf.buttons.findChildren(QPushButton)
     assert [b.text() for b in buttons] == [
         strings.UI_ACT_DOWNLOAD,
+        strings.UI_ACT_QUALITY,
+        strings.UI_ACT_SIMILAR,
         strings.UI_ACT_WATCH,
         strings.UI_ACT_COPY,
         strings.UI_MENU_HOT,
         strings.UI_MENU_COLD,
     ]
     url = link.items[first].url
-    buttons[1].click()  # «Ver en línea»
-    buttons[2].click()  # «Copiar enlace»
+    buttons[3].click()  # «Ver en línea»
+    buttons[4].click()  # «Copiar enlace»
     answers = controller.dialogs
     assert answers.links_opened == [url]  # type: ignore[attr-defined]
     assert answers.copied == [url]  # type: ignore[attr-defined]
-    buttons[4].click()  # «No me prendió»: sale la tarjeta
+    buttons[6].click()  # «No me prendió»: sale la tarjeta
     qtbot.waitUntil(lambda: first not in shelf.ids(), timeout=5000)
     assert shelf.selected_id() != first
 
@@ -406,3 +410,35 @@ def test_source_picker_and_instant_result_filters(view: SuggestionsView) -> None
     assert view.results.ids() == ["s1"]
     view.filter_site.setCurrentIndex(view.filter_site.findData("b.test"))
     assert view.results.ids() == [] and not view.filter_empty.isHidden()
+
+
+def test_quality_similar_actions_and_favorite_searches(view: SuggestionsView) -> None:
+    from ui import home
+
+    assert (
+        home.query_from_title("Documental de Ciencia Espacial 4K HD Official Video")
+        == "documental ciencia espacial"
+    )
+    view.show_list([with_thumb(1)], "listo")
+    got: list[tuple[str, str]] = []
+    view.analyze.connect(lambda id: got.append(("analyze", id)))
+    view.similar.connect(lambda id: got.append(("similar", id)))
+    view.related.chosen.emit("analyze", "related:1")
+    view.related.chosen.emit("similar", "related:1")
+    assert got == [("analyze", "related:1"), ("similar", "related:1")]
+
+    view.set_spicy(True)
+    saved: list[tuple[bool, list[str]]] = []
+    ran: list[tuple[str, bool]] = []
+    view.home.favorites_changed.connect(lambda a, items: saved.append((a, items)))
+    view.home.search.connect(lambda q, a: ran.append((q, a)))
+    view.home.search_field.setText("anime 2026")
+    view.home.pin_button.click()
+    assert saved == [(False, ["anime 2026"])] and not view.home.favs_bar.isHidden()
+    view.home.adult_toggle.click()  # en +18 las generales se ocultan
+    assert view.home.favs_bar.isHidden()
+    view.home.search_field.setText("favorita18")
+    view.home.pin_button.click()
+    assert saved[-1] == (True, ["favorita18"]) and not view.home.favs_bar.isHidden()
+    view.home._run_favorite("favorita18")
+    assert ran == [("favorita18", True)]
