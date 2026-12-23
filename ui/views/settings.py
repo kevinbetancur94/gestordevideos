@@ -54,6 +54,8 @@ class SettingsView(QWidget):
     accent_changed = Signal(str)
     auto_update_changed = Signal(bool)
     hero_changed = Signal(bool)
+    related_changed = Signal(bool)
+    tips_changed = Signal(bool)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -82,6 +84,10 @@ class SettingsView(QWidget):
         self.auto_update.toggled.connect(self.auto_update_changed)
         self.hero_toggle = QCheckBox(strings.UI_SET_HERO)
         self.hero_toggle.toggled.connect(self.hero_changed)
+        self.related_toggle = QCheckBox(strings.UI_SET_SHELF_RELATED)
+        self.related_toggle.toggled.connect(self.related_changed)
+        self.tips_toggle = QCheckBox(strings.UI_SET_SHELF_TIPS)
+        self.tips_toggle.toggled.connect(self.tips_changed)
         self.about = QLabel()
         self.about.setFont(mono(Metrics.FONT_CAPTION))
         self.about.setProperty("role", "secondary")
@@ -103,6 +109,8 @@ class SettingsView(QWidget):
             self.legal,
             self.auto_update,
             self.hero_toggle,
+            self.related_toggle,
+            self.tips_toggle,
             self.app_button,
             self.update_button,
             self.restore_button,
@@ -197,6 +205,16 @@ class SettingsView(QWidget):
         self.hero_toggle.blockSignals(True)
         self.hero_toggle.setChecked(on)
         self.hero_toggle.blockSignals(False)
+
+    def show_related(self, on: bool) -> None:
+        self.related_toggle.blockSignals(True)
+        self.related_toggle.setChecked(on)
+        self.related_toggle.blockSignals(False)
+
+    def show_tips(self, on: bool) -> None:
+        self.tips_toggle.blockSignals(True)
+        self.tips_toggle.setChecked(on)
+        self.tips_toggle.blockSignals(False)
 
     def show_auto_update(self, on: bool) -> None:
         self.auto_update.blockSignals(True)

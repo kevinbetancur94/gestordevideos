@@ -39,6 +39,8 @@ from ui.widgets.toast import Toasts
 
 GEOMETRY = "ventana/geometria"
 HERO_KEY = "paraTi/portada"
+RELATED_KEY = "paraTi/parecido"
+TIPS_KEY = "paraTi/retomar"
 
 
 def apply_theme() -> None:
@@ -132,6 +134,16 @@ class Shell(QMainWindow):
         self.settings.show_hero(hero_on)
         self.settings.hero_changed.connect(lambda on: self._hero(store, on))
         self.suggestions.hero_hidden.connect(lambda: self._hero(store, False))
+        related_on = bool(store.value(RELATED_KEY, True, type=bool))
+        self.suggestions.set_related_enabled(related_on)
+        self.settings.show_related(related_on)
+        self.settings.related_changed.connect(lambda on: self._related(store, on))
+        self.suggestions.related_hidden.connect(lambda: self._related(store, False))
+        tips_on = bool(store.value(TIPS_KEY, True, type=bool))
+        self.suggestions.set_tips_enabled(tips_on)
+        self.settings.show_tips(tips_on)
+        self.settings.tips_changed.connect(lambda on: self._tips(store, on))
+        self.suggestions.tips_hidden.connect(lambda: self._tips(store, False))
         keys = [(f"Ctrl+{n}", n - 1) for n in range(1, len(ITEMS) + 1)]
         keys.append(("Ctrl+,", nav.SETTINGS))
         for sequence, index in keys:
@@ -158,6 +170,18 @@ class Shell(QMainWindow):
         store.setValue(HERO_KEY, on)
         self.suggestions.set_hero_enabled(on)
         self.settings.show_hero(on)
+
+    def _related(self, store: QSettings, on: bool) -> None:
+        """Mostrar u ocultar «Parecido a lo que ves»; se recuerda entre sesiones."""
+        store.setValue(RELATED_KEY, on)
+        self.suggestions.set_related_enabled(on)
+        self.settings.show_related(on)
+
+    def _tips(self, store: QSettings, on: bool) -> None:
+        """Mostrar u ocultar «Para retomar»; se recuerda entre sesiones."""
+        store.setValue(TIPS_KEY, on)
+        self.suggestions.set_tips_enabled(on)
+        self.settings.show_tips(on)
 
     def _accent(self, key: str) -> None:
         palettes.remember(self.store, palettes.apply(key))

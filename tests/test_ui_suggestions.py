@@ -337,3 +337,23 @@ def test_adult_search_toggle_is_only_for_adults_and_travels_with_the_search(
     view.set_spicy(False)  # al perder la confirmación vuelve a apagarse y se oculta
     assert not view.home.adult_toggle.isVisible()
     assert not view.home.adult_toggle.isChecked()
+
+
+def test_related_and_tips_shelves_can_be_hidden_and_restored(
+    view: SuggestionsView,
+) -> None:
+    view.show_list([with_thumb(1), tip(2, SuggestionKind.RETRY)], "listo")
+    assert not view.related.isHidden() and not view.tips.isHidden()
+    assert view.related.hide_button is not None and view.tips.hide_button is not None
+    hidden: list[str] = []
+    view.related_hidden.connect(lambda: hidden.append("related"))
+    view.tips_hidden.connect(lambda: hidden.append("tips"))
+    view.related.hide_button.click()
+    view.tips.hide_button.click()
+    assert view.related.isHidden() and view.tips.isHidden()
+    assert hidden == ["related", "tips"]
+    view.show_list([with_thumb(3), tip(4, SuggestionKind.RETRY)], "otra búsqueda")
+    assert view.related.isHidden() and view.tips.isHidden()
+    view.set_related_enabled(True)
+    view.set_tips_enabled(True)
+    assert not view.related.isHidden() and not view.tips.isHidden()

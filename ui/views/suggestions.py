@@ -48,6 +48,8 @@ class SuggestionsView(QWidget):
     remove_reco = Signal(str)  # id de la recomendación que se elimina
     recommend = Signal(str, str, str)  # enlace, nota y PC destino (vacío = todos)
     hero_hidden = Signal()  # la persona quitó la portada
+    related_hidden = Signal()  # la persona ocultó «Parecido a lo que ves»
+    tips_hidden = Signal()  # la persona ocultó «Para retomar»
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -113,9 +115,11 @@ class SuggestionsView(QWidget):
         self._hero_at = 0
         self.results = Shelf(strings.UI_SHELF_SEARCH)
         self.recommended = Shelf(strings.UI_SHELF_RECOMMENDED)
-        self.related = Shelf(strings.UI_SHELF_RELATED)
-        self.tips = Shelf(strings.UI_SHELF_TIPS)
+        self.related = Shelf(strings.UI_SHELF_RELATED, hideable=True)
+        self.tips = Shelf(strings.UI_SHELF_TIPS, hideable=True)
         self.recent = Shelf(strings.UI_SHELF_RECENT)
+        self.related.hide_requested.connect(self._hide_related)
+        self.tips.hide_requested.connect(self._hide_tips)
         self.shelves = (
             self.results,
             self.recommended,
@@ -291,6 +295,22 @@ class SuggestionsView(QWidget):
     def _hide_hero(self) -> None:
         self.set_hero_enabled(False)
         self.hero_hidden.emit()
+
+    def set_related_enabled(self, on: bool) -> None:
+        self.related.set_allowed(on)
+        self._sync_body()
+
+    def set_tips_enabled(self, on: bool) -> None:
+        self.tips.set_allowed(on)
+        self._sync_body()
+
+    def _hide_related(self) -> None:
+        self.set_related_enabled(False)
+        self.related_hidden.emit()
+
+    def _hide_tips(self) -> None:
+        self.set_tips_enabled(False)
+        self.tips_hidden.emit()
 
     def _next_hero(self) -> None:
         if self._pool:

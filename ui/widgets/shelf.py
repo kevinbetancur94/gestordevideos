@@ -45,14 +45,21 @@ class Shelf(QWidget):
 
     activated = Signal(str)  # id de la tarjeta (doble clic o Enter)
     chosen = Signal(str, str)  # (acción, id) del menú de clic derecho
+    hide_requested = Signal()  # la persona pidió ocultar esta fila
 
-    def __init__(self, title: str, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, title: str, parent: QWidget | None = None, *, hideable: bool = False
+    ) -> None:
         super().__init__(parent)
         self.model = QStandardItemModel(self)
+        self._allowed = True
         self.entries: list[tuple[str, str]] = []  # (acción, texto) del menú
         self.heading = QLabel(title)
         self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.heading.setProperty("role", "shelf-title")
+        self.hide_button = pill(strings.UI_SHELF_HIDE) if hideable else None
+        if self.hide_button is not None:
+            self.hide_button.clicked.connect(self.hide_requested)
         self.list = QListView()
         self.list.setObjectName("shelfList")
         self.list.setAccessibleName(title)
@@ -80,7 +87,14 @@ class Shelf(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(Metrics.XS)
-        layout.addWidget(self.heading)
+        if self.hide_button is not None:
+            header = QHBoxLayout()
+            header.setContentsMargins(0, 0, 0, 0)
+            header.addWidget(self.heading, 1)
+            header.addWidget(self.hide_button)
+            layout.addLayout(header)
+        else:
+            layout.addWidget(self.heading)
         layout.addWidget(self.list)
         self.picked = QLabel()
         self.picked.setProperty("role", "secondary")
@@ -124,8 +138,12 @@ class Shelf(QWidget):
             cell.setData(card.badge, BADGE)
             cell.setToolTip(card.tooltip or card.title)
             self.model.appendRow(cell)
-        self.setVisible(bool(cards))
+        self.setVisible(self._allowed and bool(cards))
         self._fit()
+
+    def set_allowed(self, on: bool) -> None:
+        self._allowed = on
+        self.setVisible(on and self.model.rowCount() > 0)
 
     def set_badge(self, id: str, label: str) -> None:
         for row in range(self.model.rowCount()):
