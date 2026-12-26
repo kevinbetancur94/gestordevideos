@@ -49,6 +49,7 @@ class SuggestionsView(QWidget):
     copy_link = Signal(str)  # id de la sugerencia cuyo enlace se copia
     remove_reco = Signal(str)  # id de la recomendación que se elimina
     recommend = Signal(str, str, str)  # enlace, nota y PC destino (vacío = todos)
+    recommend_card = Signal(str)  # id de la tarjeta recomendada con 1 clic
     hero_hidden = Signal()  # la persona quitó la portada
     related_hidden = Signal()  # la persona ocultó «Parecido a lo que ves»
     tips_hidden = Signal()  # la persona ocultó «Para retomar»
@@ -135,30 +136,28 @@ class SuggestionsView(QWidget):
             self.tips,
             self.recent,
         )
+        self._base_menu = [
+            ("download", strings.UI_MENU_DOWNLOAD),
+            ("analyze", strings.UI_ACT_QUALITY),
+            ("similar", strings.UI_ACT_SIMILAR),
+            ("open", strings.UI_MENU_OPEN),
+            ("copy", strings.UI_MENU_COPY),
+            ("hot", strings.UI_MENU_HOT),
+            ("cold", strings.UI_MENU_COLD),
+        ]
+        self._base_actions = [
+            ("download", strings.UI_ACT_DOWNLOAD),
+            ("analyze", strings.UI_ACT_QUALITY),
+            ("similar", strings.UI_ACT_SIMILAR),
+            ("open", strings.UI_ACT_WATCH),
+            ("copy", strings.UI_ACT_COPY),
+            ("hot", strings.UI_MENU_HOT),
+            ("cold", strings.UI_MENU_COLD),
+        ]
         for shelf in (self.results, self.recommended, self.related, self.tips):
             shelf.activated.connect(self.download)
-            shelf.set_menu(
-                [
-                    ("download", strings.UI_MENU_DOWNLOAD),
-                    ("analyze", strings.UI_ACT_QUALITY),
-                    ("similar", strings.UI_ACT_SIMILAR),
-                    ("open", strings.UI_MENU_OPEN),
-                    ("copy", strings.UI_MENU_COPY),
-                    ("hot", strings.UI_MENU_HOT),
-                    ("cold", strings.UI_MENU_COLD),
-                ]
-            )
-            shelf.set_actions(
-                [
-                    ("download", strings.UI_ACT_DOWNLOAD),
-                    ("analyze", strings.UI_ACT_QUALITY),
-                    ("similar", strings.UI_ACT_SIMILAR),
-                    ("open", strings.UI_ACT_WATCH),
-                    ("copy", strings.UI_ACT_COPY),
-                    ("hot", strings.UI_MENU_HOT),
-                    ("cold", strings.UI_MENU_COLD),
-                ]
-            )
+            shelf.set_menu(list(self._base_menu))
+            shelf.set_actions(list(self._base_actions))
             shelf.chosen.connect(self._chosen)
         extra = ("remove", strings.UI_ACT_REMOVE)  # solo para lo que mandó el principal
         self.recommended.set_menu([*self.recommended.entries, extra])
@@ -276,6 +275,9 @@ class SuggestionsView(QWidget):
             return
         if action == "remove":
             self.remove_reco.emit(id)
+            return
+        if action == "recommend":
+            self.recommend_card.emit(id)
             return
         {
             "download": self.download,
@@ -512,6 +514,14 @@ class SuggestionsView(QWidget):
         self.hero.set_kicker(
             strings.UI_HERO_KICKER_SPICY if spicy else strings.UI_HERO_KICKER
         )
+
+    def set_can_recommend(self, on: bool) -> None:
+        """Muestra la barra y el botón «Recomendar» en tarjetas si es el principal."""
+        self.reco_bar.setVisible(on)
+        extra = [("recommend", strings.UI_ACT_RECOMMEND)] if on else []
+        for shelf in (self.results, self.related, self.tips):
+            shelf.set_menu([*self._base_menu, *extra])
+            shelf.set_actions([*self._base_actions, *extra])
 
     def set_targets(self, names: list[str]) -> None:
         """PCs a los que se puede dirigir una recomendación («todos» va primero)."""

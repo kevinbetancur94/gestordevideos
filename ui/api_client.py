@@ -391,6 +391,10 @@ class ApiClient(Transport):
         """`DeviceReactionsList`: reacciones compartidas por los demás PCs."""
         self._send("GET", "/reactions/others", _OTHER_REACTIONS, on_ok, on_error)
 
+    def recommendations(self, on_ok: OnOk, on_error: OnError | None = None) -> None:
+        """`RecommendationList`: recomendaciones vigentes en la carpeta sincronizada."""
+        self._send("GET", "/recommendations", _RECOMMENDATIONS, on_ok, on_error)
+
     def recommend(
         self, request: Recommend, on_ok: OnOk, on_error: OnError | None = None
     ) -> None:

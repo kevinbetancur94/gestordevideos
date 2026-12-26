@@ -1,5 +1,7 @@
 """Conecta la vista Sugerencias con la API: cargar, buscar de nuevo y descargar."""
 
+from PySide6.QtCore import QTimer
+
 import strings
 from core.api_schema import (
     CreateResult,
@@ -21,6 +23,7 @@ from ui.controller import Controller
 from ui.views.suggestions import SuggestionsView
 
 SUGGESTIONS_VIEW = nav.SUGGESTIONS
+RECO_POLL_MS = 180_000  # revisa recomendaciones nuevas cada 3 min en PCs secundarios
 
 
 class SuggestionsController:
@@ -34,6 +37,10 @@ class SuggestionsController:
         self._busy = False
         self.revealed = False  # las sorpresas del principal salen al «Descubrir»
         self._last: SuggestionList | None = None
+        self._known_reco_ids: set[str] | None = None
+        self._reco_timer = QTimer(view)
+        self._reco_timer.setInterval(RECO_POLL_MS)
+        self._reco_timer.timeout.connect(self._poll_recommendations)
         view.refresh.connect(lambda: self.load(refresh=True))
         view.download.connect(self.download)
         view.analyze.connect(self.analyze)
@@ -44,11 +51,72 @@ class SuggestionsController:
         view.home.reveal.connect(self.reveal)
         view.home.hide_again.connect(self.hide_again)
         view.recommend.connect(self.recommend)
+        view.recommend_card.connect(self.recommend_card)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
 
     def _settings(self, settings: Settings) -> None:
-        self.view.reco_bar.setVisible(can_recommend(settings))
+        self.view.set_can_recommend(can_recommend(settings))
+        if settings.sync_dir and not settings.sync_main:
+            if not self._reco_timer.isActive():
+                self._reco_timer.start()
+            self._poll_recommendations()
+        else:
+            self._reco_timer.stop()
+
+    def _poll_recommendations(self) -> None:
+        if not self.main.online:
+            return
+        self.client.recommendations(self._on_polled_recos, lambda _: None)
+
+    def _on_polled_recos(self, result: RecommendationList) -> None:
+        settings = self.main.settings
+        if not settings or settings.sync_main or not settings.sync_dir:
+            return
+        own = share.file_stem(share.device_name(settings.device_name))
+        ids = {
+            r.id
+            for r in result.items
+            if not r.target or share.file_stem(r.target) == own
+        }
+        if self._known_reco_ids is None:
+            self._known_reco_ids = ids
+            fresh = bool(ids)
+        else:
+            fresh = bool(ids - self._known_reco_ids)
+            self._known_reco_ids = ids
+        if fresh:
+            self.main.window.toasts.show(strings.UI_RECO_NEW_NOTIFY)
+            if settings.notifications:
+                self.main.window.tray.notify(strings.UI_RECO_NEW_NOTIFY)
+            if self.main.window.views.currentIndex() == SUGGESTIONS_VIEW:
+                self.load()
+
+    def recommend_card(self, id: str) -> None:
+        """Recomienda con 1 clic una tarjeta de «Para ti» (con título y miniatura)."""
+        item = self.items.get(id)
+        if item is None:
+            return
+        target = str(self.view.reco_target.currentData() or "")
+        note = self.view.reco_note.text().strip()
+        request = Recommend(
+            url=item.url,
+            title=item.title,
+            site=item.site,
+            thumbnail_url=item.thumbnail_url,
+            duration_s=item.duration_s,
+            note=note or None,
+            target=target or None,
+        )
+
+        def sent(result: RecommendationList) -> None:
+            self.view.reco_note.clear()
+            self.main.window.toasts.show(
+                strings.UI_RECO_SENT.format(count=len(result.items), limit=result.limit)
+            )
+            self.load()
+
+        self.client.recommend(request, sent, self.main._failed)
 
     def recommend(self, link: str, note: str = "", target: str = "") -> None:
         self.view.reco_button.setEnabled(False)
