@@ -57,6 +57,7 @@ class SuggestionsController:
             self.main.window.toasts.show(
                 strings.UI_RECO_SENT.format(count=len(result.items), limit=result.limit)
             )
+            self.load()
 
         self.client.recommend(
             Recommend(url=link, note=note or None, target=target or None),
@@ -69,7 +70,10 @@ class SuggestionsController:
         own = share.file_stem(
             share.device_name(settings.device_name if settings else "")
         )
-        self.view.set_targets([d.name for d in check.devices if d.name != own])
+        names = [d.name for d in check.devices]
+        if own and own not in names:
+            names.insert(0, own)
+        self.view.set_targets(names)
 
     def _entered(self, index: int) -> None:
         if index == SUGGESTIONS_VIEW and self.main.online and not self._busy:

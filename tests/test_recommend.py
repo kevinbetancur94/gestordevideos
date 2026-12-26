@@ -93,9 +93,9 @@ def test_other_pcs_see_recommendations_first_and_only_their_own(
     recommend(client, "https://a.test/solo-otro", target="Otro")
     finish_one(client)
     mine = client.get(f"{V1}/suggestions").json()
-    assert not [
-        i for i in mine["items"] if i["kind"] == "recommended"
-    ]  # el principal no
+    assert [i["url"] for i in mine["items"] if i["kind"] == "recommended"] == [
+        "https://a.test/para-todos"
+    ]  # el principal ve las de todos y las suyas
     put(client, sync_main=False, device_name="Portatil")
     items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
     sent = [i for i in items if i.kind is SuggestionKind.RECOMMENDED]

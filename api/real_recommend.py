@@ -102,9 +102,9 @@ class RecommendEndpoints:
     def _recommended_for_me(
         self, settings: Settings, known: set[str], local: list[Download]
     ) -> list[Suggestion]:
-        """Lo que mandó el principal para este PC y que aún no se descargó."""
+        """Recomendaciones para este PC (o para todos) que aún no se descargaron."""
         store = self._recommend_store()
-        if store is None or settings.sync_main:
+        if store is None:
             return []
         own = share.device_name(settings.device_name)
         gone = DismissStore(self.paths.base).urls()
