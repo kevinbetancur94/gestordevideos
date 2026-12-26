@@ -400,6 +400,7 @@ class ApiClient(Transport):
             on_ok,
             on_error,
             body=request.model_dump(mode="json"),
+            timeout=SLOW_TIMEOUT_S,
         )
 
     def dismiss_recommendation(

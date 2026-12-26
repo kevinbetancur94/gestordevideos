@@ -202,3 +202,32 @@ def test_the_main_pc_retracts_a_recommendation_for_everyone(
     assert [r.url for r in RecommendStore(sync).read()] == ["https://a.test/dos"]
     put(client, sync_dir="")
     assert client.delete(f"{V1}/recommendations/x").status_code == 409
+
+
+def test_main_pc_keeps_all_three_recommendations_and_picks_best_thumb(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    from api.real_recommend import _pick_thumb
+
+    assert (
+        _pick_thumb(
+            [
+                "https://c.test/small.jpg",
+                "https://c.test/best.jpg",
+                "https://c.test/high.avif",
+            ]
+        )
+        == "https://c.test/best.jpg"
+    )
+    client = parts[0]
+    sync = tmp_path / "sync"
+    sync.mkdir()
+    put(client, sync_dir=str(sync), sync_main=True, device_name="Principal")
+    finish_one(client)  # ya descargado en este PC
+    recommend(client, "https://a.test/1")
+    recommend(client, "https://a.test/2")
+    recommend(client, "https://a.test/3")
+    items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
+    sent = [i.url for i in items if i.kind is SuggestionKind.RECOMMENDED]
+    assert sent == ["https://a.test/3", "https://a.test/2", "https://a.test/1"]

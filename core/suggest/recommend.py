@@ -7,6 +7,7 @@ al añadir una más, la más antigua se retira. Los demás PCs solo leen.
 
 import json
 import os
+import threading
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -16,6 +17,7 @@ from core.suggest.related import normalize
 
 FILE = "recomendaciones.json"
 MAX = 10
+_LOCK = threading.Lock()
 
 
 class RecommendStore:
@@ -39,17 +41,19 @@ class RecommendStore:
 
     def add(self, item: Recommendation) -> list[Recommendation]:
         """Al final; la misma URL se reemplaza y, pasado el máximo, cae la más vieja."""
-        key = normalize(item.url)
-        kept = [r for r in self.read() if normalize(r.url) != key]
-        items = [*kept, item][-MAX:]
-        self._write(items)
-        return items
+        with _LOCK:
+            key = normalize(item.url)
+            kept = [r for r in self.read() if normalize(r.url) != key]
+            items = [*kept, item][-MAX:]
+            self._write(items)
+            return items
 
     def remove(self, id: str) -> list[Recommendation]:
         """Retira una recomendación por su id (solo la escribe el PC principal)."""
-        items = [r for r in self.read() if r.id != id]
-        self._write(items)
-        return items
+        with _LOCK:
+            items = [r for r in self.read() if r.id != id]
+            self._write(items)
+            return items
 
     def _write(self, items: list[Recommendation]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

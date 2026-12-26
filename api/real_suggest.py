@@ -83,10 +83,13 @@ class SuggestEndpoints(RecommendEndpoints, ReactionEndpoints):
                     error = str(failure) or "la búsqueda no respondió"
                     cache.retry_after = now + RETRY_AFTER
         cold = self.cold_urls()
+        completed = {
+            normalize(d.url) for d in everything if d.state is JobState.COMPLETED
+        }
         related = [item for item in related if normalize(item.url) not in known | cold]
         sent = [
             item
-            for item in self._recommended_for_me(self.worker.settings, known, local)
+            for item in self._recommended_for_me(self.worker.settings, completed, local)
             if normalize(item.url) not in cold
         ]
         return SuggestionList(

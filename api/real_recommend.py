@@ -1,9 +1,13 @@
 """Recomendaciones del PC principal a los demás PCs (un solo sentido)."""
 
+import html as html_lib
+import re
+import urllib.error
+import urllib.request
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from api.backend import ApiProblem
 from core.api_schema import (
@@ -19,11 +23,64 @@ from core.contracts import ErrorCode, MediaInfo, RequestContext
 from core.metadata.files import public_url
 from core.queue.worker import Worker
 from core.storage.paths import Paths
+from core.suggest import sources as feeds
 from core.suggest.dismissed import DismissStore
 from core.suggest.recommend import MAX, RecommendStore
 from core.suggest.related import normalize
 from core.suggest.teasers import clean_note, teaser
 from core.sync import share
+
+_OG_IMAGE = re.compile(
+    r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image)["\']'
+    r'[^>]+content=["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+_OG_IMAGE_REV = re.compile(
+    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+'
+    r'(?:property|name)=["\'](?:og:image|twitter:image)["\']',
+    re.IGNORECASE,
+)
+_OG_TITLE = re.compile(
+    r'<meta[^>]+(?:property|name)=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
+    re.IGNORECASE,
+)
+_TITLE_TAG = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+
+
+def _pick_thumb(urls: list[str]) -> str | None:
+    """Última miniatura (mejor calidad), evitando .avif si hay otra opción."""
+    if not urls:
+        return None
+    non_avif = [u for u in urls if not u.split("?", 1)[0].lower().endswith(".avif")]
+    return (non_avif or urls)[-1]
+
+
+def _scrape_meta(url: str, proxy: str | None) -> tuple[str | None, str | None]:
+    """Respaldo rápido por HTML (og:image / title) si yt-dlp no devolvió miniatura."""
+    headers = {"User-Agent": feeds.USER_AGENT}
+    if (urlsplit(url).hostname or "").lower().endswith("pornhub.com"):
+        headers["Cookie"] = "accessAgeDisclaimerPH=1"
+    req = urllib.request.Request(url, headers=headers)
+    opener = (
+        urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": proxy, "https": proxy})
+        )
+        if proxy
+        else urllib.request.build_opener()
+    )
+    try:
+        with opener.open(req, timeout=8) as resp:
+            raw: bytes = resp.read(300_000)
+        page = raw.decode("utf-8", "replace")
+    except (urllib.error.URLError, OSError, TimeoutError):
+        return None, None
+    img = _OG_IMAGE.search(page) or _OG_IMAGE_REV.search(page)
+    thumb = urljoin(url, html_lib.unescape(img.group(1).strip())) if img else None
+    t_match = _OG_TITLE.search(page) or _TITLE_TAG.search(page)
+    title = (
+        " ".join(html_lib.unescape(t_match.group(1)).split())[:200] if t_match else None
+    )
+    return title or None, thumb
 
 
 class RecommendEndpoints:
@@ -60,14 +117,18 @@ class RecommendEndpoints:
             request.thumbnail_url,
             request.duration_s,
         )
-        if not title:
+        if not title or not thumb:
             try:
                 info = self.analyze(url, RequestContext())
-                title = info.title
-                thumb = thumb or (info.thumbnails[0] if info.thumbnails else None)
+                title = title or info.title
+                thumb = thumb or _pick_thumb(info.thumbnails)
                 duration = duration or info.duration_s
             except Exception:  # un enlace que no se pudo analizar igual se recomienda
-                title = None
+                pass
+        if not thumb or not title:
+            scraped_title, scraped_thumb = _scrape_meta(url, settings.proxy)
+            title = title or scraped_title
+            thumb = thumb or scraped_thumb
         item = Recommendation(
             id=uuid.uuid4().hex,
             url=url,
@@ -110,7 +171,9 @@ class RecommendEndpoints:
         gone = DismissStore(self.paths.base).urls()
         found = []
         for item in reversed(store.read()):
-            if normalize(item.url) in known or normalize(item.url) in gone:
+            if normalize(item.url) in gone:
+                continue
+            if not settings.sync_main and normalize(item.url) in known:
                 continue
             if item.target and share.file_stem(item.target) != share.file_stem(own):
                 continue

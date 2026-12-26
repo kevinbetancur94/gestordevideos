@@ -51,7 +51,10 @@ class SuggestionsController:
         self.view.reco_bar.setVisible(can_recommend(settings))
 
     def recommend(self, link: str, note: str = "", target: str = "") -> None:
+        self.view.reco_button.setEnabled(False)
+
         def sent(result: RecommendationList) -> None:
+            self.view.reco_button.setEnabled(True)
             self.view.reco_field.clear()
             self.view.reco_note.clear()
             self.main.window.toasts.show(
@@ -59,10 +62,14 @@ class SuggestionsController:
             )
             self.load()
 
+        def failed(failure: ApiFailure) -> None:
+            self.view.reco_button.setEnabled(True)
+            self.main._failed(failure)
+
         self.client.recommend(
             Recommend(url=link, note=note or None, target=target or None),
             sent,
-            self.main._failed,
+            failed,
         )
 
     def _targets(self, check: SyncCheck) -> None:
