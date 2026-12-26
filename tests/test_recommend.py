@@ -37,10 +37,11 @@ def test_store_keeps_the_last_ten_replaces_repeats_and_survives_damage(
 ) -> None:
     store = RecommendStore(tmp_path)
     assert store.read() == []
-    for n in range(12):
+    for n in range(MAX + 2):
         store.add(rec(n))
     kept = store.read()
-    assert [r.id for r in kept] == [f"r{n}" for n in range(2, 12)] and len(kept) == MAX
+    assert [r.id for r in kept] == [f"r{n}" for n in range(2, MAX + 2)]
+    assert len(kept) == MAX
     again = store.add(rec(5))  # la misma URL: sube al final, no se duplica
     assert [r.id for r in again][-1] == "r5" and len(again) == MAX
     (tmp_path / FILE).write_text("{roto")

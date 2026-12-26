@@ -16,7 +16,7 @@ from core.api_schema import Recommendation
 from core.suggest.related import normalize
 
 FILE = "recomendaciones.json"
-MAX = 10
+MAX = 200
 _LOCK = threading.Lock()
 
 

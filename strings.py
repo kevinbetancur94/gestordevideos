@@ -619,10 +619,8 @@ UI_RECO_FIELD = "Enlace para recomendar a tus otros PCs"
 UI_RECO_BUTTON = "Recomendar"
 UI_RECO_NOTE = "Frase para acompañarla (opcional)"
 UI_RECO_MENU = "Recomendar a mis otros PCs"
-UI_RECO_SENT = (
-    "Recomendado ({count} de {limit}). Los otros PCs lo verán en Sugerencias."
-)
-UI_RECO_HINT = "Solo tú, desde este PC principal, puedes recomendar (máximo {limit})."
+UI_RECO_SENT = "Recomendado ({count} activas). Los otros PCs lo verán en «Para ti»."
+UI_RECO_HINT = "Solo tú, desde este PC principal, puedes recomendar."
 UI_SUGGEST_LOAD_FAILED = "No se pudieron cargar las sugerencias."
 
 # --- Estadísticas
