@@ -1,6 +1,6 @@
 # Construye el instalable en Windows y Linux, lo prueba y, si todo pasa, publica el
 # instalador de Windows como «última versión»: la app instalada lo detecta y se
-# actualiza sola. Se lanza al subir cambios a fase-2 (salvo solo documentación), al
+# actualiza sola. Se lanza al subir cambios a main (salvo solo documentación), al
 # subir una etiqueta v* o a mano (solo si el archivo ya está en la rama principal).
 name: Instalable
 
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    branches: [fase-2]
+    branches: [main]
     paths-ignore: ["docs/**", "**.md"]
 
 jobs:
@@ -111,7 +111,7 @@ jobs:
 
   publicar:
     needs: [version, construir]
-    if: github.ref_type == 'branch' && github.ref_name == 'fase-2'
+    if: github.ref_type == 'branch' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
