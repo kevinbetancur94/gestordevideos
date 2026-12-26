@@ -32,9 +32,12 @@ class HomeController:
     ) -> None:
         self.view, self.main, self.suggestions = view, main, suggestions
         self._last_pick: str | None = None
+        self._last_mood: str | None = None
+        self._seen_urls: list[str] = []
         self._ticket = 0
         view.home.mood.connect(self.mood)
         view.home.search.connect(self.search)
+        view.another_round.connect(self.another_round)
         main.window.settings.edit_sources.connect(self.edit_sources)
         main.window.settings.check_sources.connect(self.check_sources)
         view.similar.connect(self.similar)
@@ -68,16 +71,30 @@ class HomeController:
         if item is not None:
             self.main._open(item.path, Action.PLAY)
 
-    def mood(self, name: str) -> None:
+    def another_round(self) -> None:
+        if self._last_mood:
+            self.mood(self._last_mood, exclude=list(self._seen_urls))
+
+    def mood(self, name: str, exclude: list[str] | None = None) -> None:
+        if name != self._last_mood:
+            self._seen_urls = []
+        self._last_mood = name
         self._ticket += 1
         ticket = self._ticket
         self.view.home.set_busy(True)
+        self.view.another_button.setEnabled(False)
         self.view.status.setText(strings.UI_SUGGEST_BUSY)
 
         def got(answer: SuggestionList) -> None:
             if ticket != self._ticket:
                 return
             self.view.home.set_busy(False)
+            self.view.another_button.setEnabled(True)
+            self.view.another_button.setVisible(bool(answer.items))
+            for item in answer.items:
+                if item.url not in self._seen_urls:
+                    self._seen_urls.append(item.url)
+            self._seen_urls = self._seen_urls[-60:]
             line = strings.UI_HOME_MOOD_STATUS
             if not answer.items:
                 line = strings.UI_HOME_MOOD_EMPTY
@@ -88,9 +105,10 @@ class HomeController:
         def failed(failure: ApiFailure) -> None:
             if ticket == self._ticket:
                 self.view.home.set_busy(False)
+                self.view.another_button.setEnabled(True)
                 self.view.status.setText(strings.UI_SUGGEST_LOAD_FAILED)
 
-        self.main.client.mood(name, got, failed)
+        self.main.client.mood(name, got, failed, exclude=exclude)
 
     def similar(self, id: str) -> None:
         """Busca más videos parecidos a partir del título de una tarjeta."""
@@ -104,6 +122,9 @@ class HomeController:
         self.search(query, self.view.home.is_adult_selected())
 
     def search(self, text: str, adult: bool = False) -> None:
+        self._last_mood = None
+        self._seen_urls = []
+        self.view.another_button.setVisible(False)
         self._ticket += 1
         ticket = self._ticket
         self.view.home.set_busy(True)

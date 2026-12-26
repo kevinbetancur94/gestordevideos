@@ -11,6 +11,7 @@ from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -30,6 +31,7 @@ from ui.widgets.chips import ChipBar
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.library_delegate import (
     CARD,
+    DURATION,
     ID,
     META,
     MISSING,
@@ -52,6 +54,7 @@ class LibraryView(QWidget):
     open_link = Signal(str)
     react = Signal(str, str)  # id y «hot» o «cold»
     copy_link = Signal(str)
+    delete = Signal(str)
     refresh = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -68,6 +71,19 @@ class LibraryView(QWidget):
         self.search.setPlaceholderText(strings.UI_LIB_SEARCH)
         self.search.setClearButtonEnabled(True)
         self.search.setAccessibleName(strings.UI_LIB_SEARCH)
+        self.site_filter = QComboBox()
+        self.site_filter.setAccessibleName(strings.UI_LIB_SITE_ALL)
+        self.site_filter.addItem(strings.UI_LIB_SITE_ALL, "")
+        self.site_filter.setVisible(False)
+        self.sort_box = QComboBox()
+        self.sort_box.setAccessibleName(strings.UI_FILTER_SORT)
+        for label, key in (
+            (strings.UI_LIB_SORT_RECENT, "recent"),
+            (strings.UI_LIB_SORT_LONG, "long"),
+            (strings.UI_LIB_SORT_SHORT, "short"),
+            (strings.UI_LIB_SORT_BIG, "big"),
+        ):
+            self.sort_box.addItem(label, key)
         self.chips = ChipBar()
         self.count = QLabel()
         self.count.setProperty("role", "secondary")
@@ -101,6 +117,8 @@ class LibraryView(QWidget):
 
         tools = QHBoxLayout()
         tools.addWidget(self.search, 1)
+        tools.addWidget(self.site_filter)
+        tools.addWidget(self.sort_box)
         tools.addWidget(self.count)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.M)
@@ -111,6 +129,8 @@ class LibraryView(QWidget):
         layout.addWidget(self.body, 1)
 
         self.search.textChanged.connect(self._rebuild)
+        self.site_filter.currentIndexChanged.connect(self._rebuild)
+        self.sort_box.currentIndexChanged.connect(self._rebuild)
         self.chips.changed.connect(self._rebuild)
 
     # --- datos
@@ -118,8 +138,29 @@ class LibraryView(QWidget):
     def set_items(self, items: list[Download], tags: dict[str, list[str]]) -> None:
         """Reemplaza todo; el filtro de etiqueta se conserva si sigue existiendo."""
         self.items, self.tags = items, tags
+        self._fill_site_filter()
         self._fill_tag_filter()
         self._rebuild()
+
+    def remove_item(self, id: str) -> None:
+        self.items = [d for d in self.items if d.id != id]
+        self.tags.pop(id, None)
+        self._fill_site_filter()
+        self._fill_tag_filter()
+        self._rebuild()
+
+    def _fill_site_filter(self) -> None:
+        current = str(self.site_filter.currentData() or "")
+        sites = sorted({d.site for d in self.items if d.site})
+        self.site_filter.blockSignals(True)
+        self.site_filter.clear()
+        self.site_filter.addItem(strings.UI_LIB_SITE_ALL, "")
+        for site in sites:
+            self.site_filter.addItem(site, site)
+        idx = self.site_filter.findData(current)
+        self.site_filter.setCurrentIndex(max(idx, 0))
+        self.site_filter.setVisible(len(sites) > 1)
+        self.site_filter.blockSignals(False)
 
     def set_tags(self, id: str, tags: list[str]) -> None:
         if tags:
@@ -137,10 +178,14 @@ class LibraryView(QWidget):
 
     def _visible(self) -> list[Download]:
         needle = self.search.text().strip().casefold()
+        site = str(self.site_filter.currentData() or "")
+        order = str(self.sort_box.currentData() or "recent")
         wanted, recent = self.chips.tag, self.chips.recent
         since = datetime.now(UTC) - timedelta(days=RECENT_DAYS)
         shown = []
         for item in self.items:
+            if site and (item.site or "") != site:
+                continue
             tags = self.tags.get(item.id, [])
             haystack = (
                 f"{item.title or ''} {item.site or ''} {' '.join(tags)}".casefold()
@@ -152,6 +197,14 @@ class LibraryView(QWidget):
                 and (not recent or when >= since)
             ):
                 shown.append(item)
+        if order == "long":
+            shown.sort(key=lambda d: d.duration_s or -1.0, reverse=True)
+        elif order == "short":
+            shown.sort(
+                key=lambda d: d.duration_s if d.duration_s is not None else float("inf")
+            )
+        elif order == "big":
+            shown.sort(key=lambda d: d.size_bytes or -1, reverse=True)
         return shown
 
     def _rebuild(self) -> None:
@@ -162,6 +215,9 @@ class LibraryView(QWidget):
             cell.setData(item.id, ID)
             cell.setData(item.thumbnail_url, THUMB_URL)
             cell.setData(self._meta(item), META)
+            cell.setData(
+                formatting.clock(item.duration_s) if item.duration_s else "", DURATION
+            )
             cell.setData(self.tags.get(item.id, []), TAGS)
             cell.setData(not (item.path and Path(item.path).is_file()), MISSING)
             cell.setToolTip(item.title or item.url)
@@ -208,4 +264,6 @@ class LibraryView(QWidget):
         menu.addAction(strings.UI_MENU_COLD, lambda: self.react.emit(id, "cold"))
         if self.can_recommend:
             menu.addAction(strings.UI_RECO_MENU, lambda: self.recommend.emit(id))
+        menu.addSeparator()
+        menu.addAction(strings.UI_LIB_DELETE, lambda: self.delete.emit(id))
         menu.exec(self.list.viewport().mapToGlobal(point))

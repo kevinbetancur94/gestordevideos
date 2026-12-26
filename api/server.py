@@ -182,8 +182,11 @@ def _routes(backend: Backend) -> APIRouter:
         return backend.weekly_summary()
 
     @api.get("/moods/{name}")
-    def mood(name: Mood) -> SuggestionList:
-        return backend.mood(name)
+    def mood(
+        name: Mood,
+        exclude: Annotated[list[str] | None, Query()] = None,
+    ) -> SuggestionList:
+        return backend.mood(name, exclude)
 
     @api.get("/search")
     def search(

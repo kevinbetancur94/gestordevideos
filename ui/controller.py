@@ -67,6 +67,7 @@ class Controller(QObject):
         window.downloads.action.connect(self.act)
         window.downloads.clear_completed.connect(self.clear_completed)
         window.downloads.clear_failed.connect(self.clear_failed)
+        window.downloads.retry_failed.connect(self.retry_failed)
         window.downloads.batch.connect(lambda value: batch_actions.run(self, value))
         self.model.changed.connect(self._status)
         self.model.listed.connect(self._status)
@@ -167,6 +168,11 @@ class Controller(QObject):
     def clear_failed(self) -> None:
         """Descarta todas las fallidas de la vista Descargas (siguen en Historial)."""
         self.client.dismiss_all(JobState.FAILED, on_error=self._failed)
+
+    def retry_failed(self) -> None:
+        """Reintenta todas las descargas fallidas visibles."""
+        for item in self.model.visible(Filter.FAILED):
+            self.client.retry(item.id, on_error=self._failed)
 
     def _failed(self, failure: ApiFailure) -> None:
         if failure.offline:

@@ -380,17 +380,31 @@ class HomeEndpoints(ReactionEndpoints):
     def weekly_summary(self) -> WeeklySummary:
         return insights.weekly(self._all(state=JobState.COMPLETED), datetime.now(UTC))
 
-    def mood(self, name: moods.Mood) -> SuggestionList:
+    def mood(
+        self, name: moods.Mood, exclude: list[str] | None = None
+    ) -> SuggestionList:
         """Busca por las etiquetas que encajan con el ánimo; no se guarda en caché."""
         mine = self._read_tastes()
+        # Solo «Tentación» (y solo con mayoría de edad confirmada) consulta fuentes +18.
+        explicit = name == "forbidden" and mine.adult
+        all_downloads = self._all()
+        recent_titles = [
+            d.title
+            for d in all_downloads
+            if d.state is JobState.COMPLETED
+            and d.title
+            and feeds.looks_adult(d.url) == explicit
+        ][:20]
         week = [t.tag for t in self.weekly_summary().top]
-        liked = [tag for title in self.hot_titles() for tag in insights.tags_in(title)]
+        liked = [
+            tag
+            for title in (*self.hot_titles(exclude_adult=not explicit), *recent_titles)
+            for tag in insights.tags_in(title)
+        ]
         picked = moods.pick(name, [*mine.tags, *liked], mine.adult, week)
         seeds = [Seed(strings.UI_TASTE_LABELS[tag].lower(), "") for tag in picked]
-        known = {normalize(d.url) for d in self._all()} | self.cold_urls()
-        # Solo «Prohibido» (y solo con la mayoría de edad confirmada) busca en las
-        # fuentes +18, y solo en ellas; el resto de ánimos usa las generales.
-        explicit = name == "forbidden" and mine.adult
+        skip = {normalize(u) for u in (exclude or [])[:60] if u}
+        known = {normalize(d.url) for d in all_downloads} | self.cold_urls() | skip
         error = None
         found: list[Found] = []
         try:

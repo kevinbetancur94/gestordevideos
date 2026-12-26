@@ -305,14 +305,24 @@ class ApiClient(Transport):
         """`WeeklySummary`: de qué iban las descargas de la semana."""
         self._send("GET", "/summary/weekly", _WEEKLY, on_ok, on_error)
 
-    def mood(self, name: str, on_ok: OnOk, on_error: OnError | None = None) -> None:
-        """`SuggestionList` buscada según el ánimo (soft, intense, new, same)."""
+    def mood(
+        self,
+        name: str,
+        on_ok: OnOk,
+        on_error: OnError | None = None,
+        exclude: list[str] | None = None,
+    ) -> None:
+        """`SuggestionList` buscada según la categoría."""
+        params: dict[str, object] | None = (
+            {"exclude": exclude[:60]} if exclude else None
+        )
         self._send(
             "GET",
             f"/moods/{name}",
             _SUGGESTIONS,
             on_ok,
             on_error,
+            params=params,
             timeout=SLOW_TIMEOUT_S * 3,
         )
 

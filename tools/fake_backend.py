@@ -224,7 +224,7 @@ class FakeBackend(Simulation, FakeConfig):
         top = [TagCount(tag="accion", count=2), TagCount(tag="suspenso", count=1)]
         return WeeklySummary(total=3, top=top)
 
-    def mood(self, name: str) -> SuggestionList:
+    def mood(self, name: str, exclude: list[str] | None = None) -> SuggestionList:
         item = Suggestion(
             id=f"mood:{name}",
             kind=SuggestionKind.SEARCH,

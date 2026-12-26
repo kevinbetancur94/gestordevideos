@@ -35,6 +35,7 @@ class LibraryController:
         view.open_link.connect(self._open_link)
         view.react.connect(self._react)
         view.copy_link.connect(self._copy_link)
+        view.delete.connect(self._delete)
         main.settings_changed.connect(self._settings)
         main.window.sidebar.selected.connect(self._entered)
 
@@ -135,3 +136,18 @@ class LibraryController:
             self.view.set_tags(id, result.tags)
 
         self.main.client.set_tags(id, chosen, saved, self.main._failed)
+
+    def _delete(self, id: str) -> None:
+        download = self._find(id)
+        if download is None:
+            return
+        if not self.main.dialogs.confirm_delete(
+            download.title or download.url, with_file=True
+        ):
+            return
+
+        def done(_: object) -> None:
+            self.view.remove_item(id)
+            self.main.window.toasts.show(strings.UI_LIB_DELETED)
+
+        self.main.client.delete_history(id, done, self.main._failed, delete_file=True)

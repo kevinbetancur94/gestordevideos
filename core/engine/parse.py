@@ -24,7 +24,16 @@ _ERRORS: tuple[tuple[ErrorCode, tuple[str, ...]], ...] = (
     (ErrorCode.FORBIDDEN_REFERER, ("http error 403",)),
     (ErrorCode.TOKEN_EXPIRED, ("http error 410",)),
     (ErrorCode.TIMEOUT, ("timed out",)),
-    (ErrorCode.EXTRACTOR_OUTDATED, ("unable to extract",)),
+    (
+        ErrorCode.EXTRACTOR_OUTDATED,
+        (
+            "unable to extract",
+            "no video formats found",
+            "invalid ciphertext",
+            "list indices must be integers",
+            "please report this issue",
+        ),
+    ),
     (
         ErrorCode.NETWORK,
         (

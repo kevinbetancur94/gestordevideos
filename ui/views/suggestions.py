@@ -52,6 +52,7 @@ class SuggestionsView(QWidget):
     hero_hidden = Signal()  # la persona quitó la portada
     related_hidden = Signal()  # la persona ocultó «Parecido a lo que ves»
     tips_hidden = Signal()  # la persona ocultó «Para retomar»
+    another_round = Signal()  # pedir otra ronda fresca de la categoría actual
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -193,6 +194,9 @@ class SuggestionsView(QWidget):
         dur_label.setProperty("role", "secondary")
         sort_label = QLabel(strings.UI_FILTER_SORT)
         sort_label.setProperty("role", "secondary")
+        self.another_button = pill(strings.UI_RESULTS_ANOTHER)
+        self.another_button.clicked.connect(self.another_round)
+        self.another_button.setVisible(False)
         frow = QHBoxLayout(self.results_filter)
         frow.setContentsMargins(0, 0, 0, 0)
         frow.setSpacing(Metrics.S)
@@ -203,6 +207,7 @@ class SuggestionsView(QWidget):
         frow.addWidget(sort_label)
         frow.addWidget(self.filter_sort)
         frow.addStretch(1)
+        frow.addWidget(self.another_button)
         self.results_filter.setVisible(False)
         for box in (self.filter_duration, self.filter_site, self.filter_sort):
             box.currentIndexChanged.connect(self._apply_results_filter)

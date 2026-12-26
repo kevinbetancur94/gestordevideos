@@ -50,6 +50,7 @@ class DownloadsView(QWidget):
     batch = Signal(str)  # valor de `batch_actions.Batch`
     clear_completed = Signal()
     clear_failed = Signal()
+    retry_failed = Signal()
     action = Signal(str, str)  # id de la descarga y valor de `Action`
     open_suggestions = Signal()  # desde el estado vacío
 
@@ -68,6 +69,7 @@ class DownloadsView(QWidget):
         self.chips = FilterChips()
         self.clear = _button(strings.UI_CLEAR_COMPLETED)
         self.clear_failed_btn = _button(strings.UI_CLEAR_FAILED)
+        self.retry_failed_btn = _button(strings.UI_RETRY_FAILED)
         self.more = _button("")
         self.batch_button = _button(strings.UI_BATCH)
         self.batch_menu = QMenu(self.batch_button)
@@ -106,6 +108,7 @@ class DownloadsView(QWidget):
         filters.setSpacing(Metrics.M)
         filters.addWidget(self.chips, 1)
         filters.addWidget(self.batch_button)
+        filters.addWidget(self.retry_failed_btn)
         filters.addWidget(self.clear_failed_btn)
         filters.addWidget(self.clear)
         layout = QVBoxLayout(self)
@@ -123,6 +126,7 @@ class DownloadsView(QWidget):
         self.chips.selected.connect(self._select)
         self.clear.clicked.connect(self._clear_completed)
         self.clear_failed_btn.clicked.connect(self.clear_failed)
+        self.retry_failed_btn.clicked.connect(self.retry_failed)
         self.more.clicked.connect(self._show_more)
         model.listed.connect(self.sync)
         model.changed.connect(self._changed)
@@ -174,6 +178,7 @@ class DownloadsView(QWidget):
         counts = self.model.counts()
         self.chips.set_counts(counts)
         self.clear.setVisible(counts[Filter.COMPLETED] > 0)
+        self.retry_failed_btn.setVisible(counts[Filter.FAILED] > 0)
         self.clear_failed_btn.setVisible(counts[Filter.FAILED] > 0)
         self.batch_button.setVisible(bool(self.model.busy()))
 

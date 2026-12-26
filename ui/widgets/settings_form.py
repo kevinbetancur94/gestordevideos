@@ -97,7 +97,10 @@ class SettingsForm(QWidget):
         self.choose.setProperty("role", "action")
         self.choose.setFixedSize(Metrics.XXL * 3, Metrics.COMMAND_H)
         self.sections: dict[str, QFormLayout] = {}
-        general = self._block(strings.UI_SET_GENERAL)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(Metrics.M)
+        general = self._block(strings.UI_SET_GENERAL, outer)
         folder = QHBoxLayout()
         folder.addWidget(self.directory, 1)
         folder.addWidget(self.choose)
@@ -110,15 +113,31 @@ class SettingsForm(QWidget):
         general.addRow("", self.preview)
         self.template.textChanged.connect(self._preview)
         general.addRow(strings.UI_SET_DUPLICATES, self.duplicates)
-        network = self._block(strings.UI_SET_NETWORK)
+        discreet = self._block(strings.UI_SET_DISCREET, outer)
+        discreet.addRow(strings.UI_SET_DISCREET_LEVEL, self.level)
+        self._flag(discreet, "cache_thumbnails")
+        self._extra_layout = QVBoxLayout()
+        self._extra_layout.setContentsMargins(0, 0, 0, 0)
+        self._extra_layout.setSpacing(Metrics.M)
+        outer.addLayout(self._extra_layout)
+
+        outer.addSpacing(Metrics.M)
+        self.advanced_toggle = QPushButton(strings.UI_SET_ADV_SHOW)
+        self.advanced_toggle.setProperty("role", "action")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_toggle.setFixedHeight(Metrics.COMMAND_H)
+        outer.addWidget(self.advanced_toggle)
+
+        self.advanced_box = QWidget()
+        adv_layout = QVBoxLayout(self.advanced_box)
+        adv_layout.setContentsMargins(0, 0, 0, 0)
+        adv_layout.setSpacing(Metrics.M)
+        network = self._block(strings.UI_SET_NETWORK, adv_layout)
         for name in ("max_concurrent", "fragment_concurrency", "segment_retries"):
             network.addRow(*self._int(name))
         network.addRow(strings.UI_SET_RATE, self.rate)
         network.addRow(strings.UI_SET_PROXY, self.proxy)
-        discreet = self._block(strings.UI_SET_DISCREET)
-        discreet.addRow(strings.UI_SET_DISCREET_LEVEL, self.level)
-        self._flag(discreet, "cache_thumbnails")
-        advanced = self._block(strings.UI_SET_ADVANCED)
+        advanced = self._block(strings.UI_SET_ADVANCED, adv_layout)
         for name in ("manifest_max_age_min", "live_stale_cycles"):
             advanced.addRow(*self._int(name))
         for name, label, low, high in FLOATS:
@@ -128,10 +147,19 @@ class SettingsForm(QWidget):
         for name in ("clipboard_monitor", "close_to_tray"):
             self._flag(advanced, name)
         self.choose.clicked.connect(self.pick_folder)
-        self._sync_block()
-        self.cookies_slot = self._slot_after(strings.UI_SET_COOKIES)
+        self._sync_block(adv_layout)
+        self.cookies_slot = self._slot_after(strings.UI_SET_COOKIES, adv_layout)
+        self.advanced_box.setVisible(False)
+        outer.addWidget(self.advanced_box)
+        self.advanced_toggle.toggled.connect(self._toggle_advanced)
 
-    def _sync_block(self) -> None:
+    def _toggle_advanced(self, on: bool) -> None:
+        self.advanced_box.setVisible(on)
+        self.advanced_toggle.setText(
+            strings.UI_SET_ADV_HIDE if on else strings.UI_SET_ADV_SHOW
+        )
+
+    def _sync_block(self, target: QVBoxLayout) -> None:
         """Historial compartido entre PCs: nombre, carpeta y si este es el principal."""
         self.device = QLineEdit()
         self.device.setPlaceholderText(strings.UI_SET_SYNC_DEVICE_HINT)
@@ -149,7 +177,7 @@ class SettingsForm(QWidget):
         help_text = QLabel(strings.UI_SET_SYNC_HELP)
         help_text.setWordWrap(True)
         help_text.setProperty("role", "secondary")
-        block = self._block(strings.UI_SET_SYNC)
+        block = self._block(strings.UI_SET_SYNC, target)
         block.addRow("", help_text)
         block.addRow(strings.UI_SET_SYNC_DEVICE, self.device)
         folder = QHBoxLayout()
@@ -184,42 +212,31 @@ class SettingsForm(QWidget):
             combo.addItem(label, value)
         return combo
 
-    def _block(self, title: str) -> QFormLayout:
+    def _block(self, title: str, target: QVBoxLayout) -> QFormLayout:
         """Cada sección es un bloque vertical: título y formulario."""
-        layout = self.layout()
-        if layout is None:
-            outer = QVBoxLayout(self)
-            outer.setContentsMargins(0, 0, 0, 0)
-            outer.setSpacing(Metrics.M)
-            layout = outer
-        assert isinstance(layout, QVBoxLayout)
-        layout.addSpacing(Metrics.M)
-        layout.addWidget(section(title))
+        target.addSpacing(Metrics.M)
+        target.addWidget(section(title))
         form = QFormLayout()
         form.setHorizontalSpacing(Metrics.XL)
         form.setVerticalSpacing(Metrics.S)
-        layout.addLayout(form)
+        target.addLayout(form)
         self.sections[title] = form
         return form
 
-    def _slot_after(self, title: str) -> QVBoxLayout:
+    def _slot_after(self, title: str, target: QVBoxLayout) -> QVBoxLayout:
         """Hueco para la lista de cookies, que pone la vista."""
-        layout = self.layout()
-        assert isinstance(layout, QVBoxLayout)
-        layout.addSpacing(Metrics.M)
-        layout.addWidget(section(title))
+        target.addSpacing(Metrics.M)
+        target.addWidget(section(title))
         slot = QVBoxLayout()
-        layout.addLayout(slot)
+        target.addLayout(slot)
         return slot
 
     def append(self, title: str, *widgets: QWidget) -> None:
-        """Sección extra al final, con widgets ya hechos."""
-        layout = self.layout()
-        assert isinstance(layout, QVBoxLayout)
-        layout.addSpacing(Metrics.M)
-        layout.addWidget(section(title))
+        """Sección extra visible en la parte principal, con widgets ya hechos."""
+        self._extra_layout.addSpacing(Metrics.M)
+        self._extra_layout.addWidget(section(title))
         for widget in widgets:
-            layout.addWidget(widget)
+            self._extra_layout.addWidget(widget)
 
     def _int(self, name: str) -> tuple[str, QSpinBox]:
         _, label, low, high = next(row for row in INTS if row[0] == name)
