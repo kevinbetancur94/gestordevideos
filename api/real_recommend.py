@@ -203,12 +203,18 @@ class RecommendEndpoints:
                 normalize(item.url) in known or normalize(item.url) in gone
             ):
                 continue
-            if item.target and share.file_stem(item.target) != share.file_stem(own):
+            if (
+                not settings.sync_main
+                and item.target
+                and share.file_stem(item.target) != share.file_stem(own)
+            ):
                 continue
             if settings.sync_main:
-                reason = reco_status.summary_for(
+                dest = f"Para {item.target}" if item.target else "Para todos"
+                status = reco_status.summary_for(
                     item.url, statuses, others_dl.get(normalize(item.url))
                 )
+                reason = f"{dest} · {status}"
             else:
                 reason = teaser(item.title, item.note)
             found.append(

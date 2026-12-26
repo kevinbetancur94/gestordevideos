@@ -93,9 +93,14 @@ def test_other_pcs_see_recommendations_first_and_only_their_own(
     recommend(client, "https://a.test/solo-otro", target="Otro")
     finish_one(client)
     mine = client.get(f"{V1}/suggestions").json()
-    assert [i["url"] for i in mine["items"] if i["kind"] == "recommended"] == [
-        "https://a.test/para-todos"
-    ]  # el principal ve las de todos y las suyas
+    mine_recos = [i for i in mine["items"] if i["kind"] == "recommended"]
+    assert [i["url"] for i in mine_recos] == [
+        "https://a.test/solo-otro",
+        "https://a.test/solo-portatil",
+        "https://a.test/para-todos",
+    ]  # el principal ve todas para gestionarlas o retirarlas
+    assert mine_recos[0]["reason"].startswith("Para Otro · ")
+    assert mine_recos[2]["reason"].startswith("Para todos · ")
     put(client, sync_main=False, device_name="Portatil")
     items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
     sent = [i for i in items if i.kind is SuggestionKind.RECOMMENDED]
@@ -243,7 +248,7 @@ def test_main_pc_sees_when_others_reveal_watch_download_or_dismiss(
     put(client, sync_dir=str(sync), sync_main=True, device_name="Principal")
     item = recommend(client, "https://a.test/vip").items[-1]
     before = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
-    assert before[0].reason == "Aún sin ver"
+    assert before[0].reason == "Para todos · Aún sin ver"
 
     put(client, sync_main=False, device_name="Portatil")
     for action in ("revealed", "opened", "downloaded"):
