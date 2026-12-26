@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 import strings
 from core.api_schema import Download, Suggestion, SuggestionKind
+from core.suggest import sources as feeds
 from ui import formatting
 from ui.fonts import mono, text
 from ui.metrics import Metrics
@@ -315,9 +316,10 @@ class SuggestionsView(QWidget):
             if clock:
                 second = f"{second} · {clock}"
             sent = item.kind is SuggestionKind.RECOMMENDED
+            is_hot = self.spicy and feeds.looks_adult(item.url)
             reco_badge = (
                 strings.UI_SPICY_BADGE_RECOMMENDED
-                if self.spicy
+                if is_hot
                 else strings.UI_SHELF_BADGE_RECOMMENDED
             )
             card = Card(
@@ -341,6 +343,15 @@ class SuggestionsView(QWidget):
         self._groups = groups
         self._set_results(raw_results)
         self.recommended.set_cards(groups["recommended"])
+        has_adult_reco = self.spicy and any(
+            i.kind is SuggestionKind.RECOMMENDED and feeds.looks_adult(i.url)
+            for i in items
+        )
+        self.recommended.set_title(
+            strings.UI_SPICY_SHELF_RECOMMENDED
+            if has_adult_reco
+            else strings.UI_SHELF_RECOMMENDED
+        )
         self.related.set_cards(groups["related"])
         self.tips.set_cards(groups["tips"])
         self._rebuild_pools()

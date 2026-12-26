@@ -173,7 +173,12 @@ def download(url: str) -> bytes | None:
         for attempt in range(ATTEMPTS):
             if attempt:
                 time.sleep(BACKOFF_S)
-            data, reason = _once(url, referer=attempt == 0)
+            target = (
+                url.split("?", 1)[0]
+                if attempt and reason == "HTTP 403" and "x-oss-process=" in url
+                else url
+            )
+            data, reason = _once(target, referer=attempt == 0)
             if data is not None:
                 _clear_failure(url)
                 return data
