@@ -13,6 +13,7 @@ KINDS = {
     "historial": re.compile(r"^historial-(.+)\.jsonl$"),
     "gustos": re.compile(r"^gustos-(.+)\.json$"),
     "reacciones": re.compile(r"^reacciones-(.+)\.json$"),
+    "recomendaciones": re.compile(r"^reco-estado-(.+)\.json$"),
 }
 
 

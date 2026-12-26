@@ -79,6 +79,11 @@ class Answers(Dialogs):
         self.tags_asked.append(list(current))
         return self.tags_answer
 
+    def ask_recommend_target(
+        self, title: str, devices: list[str], default_note: str = ""
+    ) -> tuple[str, str] | None:
+        return "", default_note
+
     def show_text(self, title: str, text: str) -> None:
         self.reports.append(text)
 

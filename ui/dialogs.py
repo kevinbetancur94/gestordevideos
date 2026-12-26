@@ -4,7 +4,19 @@ from pathlib import Path
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QVBoxLayout,
+    QWidget,
+)
 
 import strings
 from core.api_schema import Tastes
@@ -167,6 +179,42 @@ class Dialogs:
         if link.scheme() not in ("http", "https"):
             return False
         return QDesktopServices.openUrl(link)
+
+    def ask_recommend_target(
+        self, title: str, devices: list[str], default_note: str = ""
+    ) -> tuple[str, str] | None:
+        """Pide a qué PC recomendar el video y una nota opcional. `None` si cancela."""
+        dialog = QDialog(self.parent)
+        dialog.setWindowTitle(strings.UI_RECO_PICK_TITLE)
+        dialog.setMinimumWidth(420)
+        head = QLabel(title)
+        head.setWordWrap(True)
+        who = QComboBox()
+        who.addItem(strings.UI_RECO_TARGET_ALL, "")
+        for name in devices:
+            who.addItem(name, name)
+        note = QLineEdit(default_note)
+        note.setPlaceholderText(strings.UI_RECO_NOTE)
+        note.setMaxLength(140)
+        form = QFormLayout()
+        form.addRow(strings.UI_RECO_PICK_WHO, who)
+        form.addRow(strings.UI_RECO_NOTE, note)
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        ok = buttons.button(QDialogButtonBox.StandardButton.Ok)
+        if ok is not None:
+            ok.setText(strings.UI_ACT_RECOMMEND)
+            ok.setProperty("role", "primary")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(head)
+        layout.addLayout(form)
+        layout.addWidget(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return str(who.currentData() or ""), note.text().strip()
 
     def copy_text(self, value: str) -> None:
         QGuiApplication.clipboard().setText(value)

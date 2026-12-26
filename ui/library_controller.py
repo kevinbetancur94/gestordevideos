@@ -8,6 +8,7 @@ from core.api_schema import (
     Recommend,
     RecommendationList,
     Settings,
+    SyncCheck,
     TagMap,
     TagSet,
 )
@@ -28,6 +29,7 @@ class LibraryController:
     def __init__(self, view: LibraryView, main: Controller) -> None:
         self.view, self.main = view, main
         self._ticket = 0
+        self._devices: list[str] = []
         view.play.connect(lambda id: self._open(id, Action.PLAY))
         view.folder.connect(lambda id: self._open(id, Action.OPEN_FOLDER))
         view.edit_tags.connect(self._edit_tags)
@@ -40,18 +42,39 @@ class LibraryController:
         main.window.sidebar.selected.connect(self._entered)
 
     def _settings(self, settings: Settings) -> None:
-        self.view.can_recommend = can_recommend(settings)
+        can = can_recommend(settings)
+        self.view.can_recommend = can
+        if can and self.main.online:
+            self.main.client.sync_check(self._got_devices, lambda _: None)
+
+    def _got_devices(self, check: SyncCheck) -> None:
+        settings = self.main.settings
+        own = share.file_stem(
+            share.device_name(settings.device_name if settings else "")
+        )
+        names = [d.name for d in check.devices]
+        if own and own not in names:
+            names.insert(0, own)
+        self._devices = names
 
     def _recommend(self, id: str) -> None:
         item = self._find(id)
         if item is None:
             return
+        picked = self.main.dialogs.ask_recommend_target(
+            item.title or item.url, self._devices
+        )
+        if picked is None:
+            return
+        target, note = picked
         request = Recommend(
             url=item.url,
             title=item.title,
             site=item.site,
             thumbnail_url=item.thumbnail_url,
             duration_s=item.duration_s,
+            note=note or None,
+            target=target or None,
         )
 
         def sent(result: RecommendationList) -> None:

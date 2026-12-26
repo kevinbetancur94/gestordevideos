@@ -37,6 +37,7 @@ class SuggestionsController:
         self._busy = False
         self.revealed = False  # las sorpresas del principal salen al «Descubrir»
         self._last: SuggestionList | None = None
+        self._known_devices: list[str] = []
         self._known_reco_ids: set[str] | None = None
         self._reco_timer = QTimer(view)
         self._reco_timer.setInterval(RECO_POLL_MS)
@@ -56,7 +57,10 @@ class SuggestionsController:
         main.window.sidebar.selected.connect(self._entered)
 
     def _settings(self, settings: Settings) -> None:
-        self.view.set_can_recommend(can_recommend(settings))
+        can = can_recommend(settings)
+        self.view.set_can_recommend(can)
+        if can and self.main.online:
+            self.client.sync_check(self._targets, lambda _: None)
         if settings.sync_dir and not settings.sync_main:
             if not self._reco_timer.isActive():
                 self._reco_timer.start()
@@ -93,12 +97,16 @@ class SuggestionsController:
                 self.load()
 
     def recommend_card(self, id: str) -> None:
-        """Recomienda con 1 clic una tarjeta de «Para ti» (con título y miniatura)."""
+        """Recomienda con 1 clic una tarjeta de «Para ti» eligiendo destinatario."""
         item = self.items.get(id)
         if item is None:
             return
-        target = str(self.view.reco_target.currentData() or "")
-        note = self.view.reco_note.text().strip()
+        picked = self.main.dialogs.ask_recommend_target(
+            item.title, self._known_devices, self.view.reco_note.text().strip()
+        )
+        if picked is None:
+            return
+        target, note = picked
         request = Recommend(
             url=item.url,
             title=item.title,
@@ -148,6 +156,7 @@ class SuggestionsController:
         names = [d.name for d in check.devices]
         if own and own not in names:
             names.insert(0, own)
+        self._known_devices = names
         self.view.set_targets(names)
 
     def _entered(self, index: int) -> None:
