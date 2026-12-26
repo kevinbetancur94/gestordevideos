@@ -12,6 +12,7 @@ from urllib.parse import urljoin, urlsplit
 from api.backend import ApiProblem
 from core.api_schema import (
     Download,
+    RecoEventIn,
     Recommend,
     Recommendation,
     RecommendationList,
@@ -19,10 +20,11 @@ from core.api_schema import (
     Suggestion,
     SuggestionKind,
 )
-from core.contracts import ErrorCode, MediaInfo, RequestContext
+from core.contracts import ErrorCode, JobState, MediaInfo, RequestContext
 from core.metadata.files import public_url
 from core.queue.worker import Worker
 from core.storage.paths import Paths
+from core.suggest import reco_status
 from core.suggest import sources as feeds
 from core.suggest.dismissed import DismissStore
 from core.suggest.recommend import MAX, RecommendStore
@@ -143,6 +145,15 @@ class RecommendEndpoints:
         )
         return RecommendationList(items=store.add(item), limit=MAX)
 
+    def mark_recommendation(self, request: RecoEventIn) -> None:
+        """Un PC secundario registra que destapó, vio, descargó o eliminó un enlace."""
+        settings = self.worker.settings
+        if not settings.sync_dir or settings.sync_main:
+            return
+        reco_status.record(
+            Path(settings.sync_dir), settings.device_name, request.url, request.action
+        )
+
     def dismiss_recommendation(self, id: str) -> RecommendationList:
         """Elimina una recomendación: del archivo compartido si es el principal; en los
         demás PCs solo deja de mostrarse aquí (ellos no escriben en esa carpeta)."""
@@ -158,6 +169,13 @@ class RecommendEndpoints:
             store.remove(id)
         else:
             DismissStore(self.paths.base).add(found.url)
+            if self.worker.settings.sync_dir:
+                reco_status.record(
+                    Path(self.worker.settings.sync_dir),
+                    self.worker.settings.device_name,
+                    found.url,
+                    "dismissed",
+                )
         return RecommendationList(items=store.read(), limit=MAX)
 
     def _recommended_for_me(
@@ -169,14 +187,30 @@ class RecommendEndpoints:
             return []
         own = share.device_name(settings.device_name)
         gone = DismissStore(self.paths.base).urls()
+        statuses = (
+            reco_status.read_all(Path(settings.sync_dir))
+            if settings.sync_main and settings.sync_dir
+            else []
+        )
+        others_dl: dict[str, set[str]] = {}
+        if settings.sync_main:
+            for d in local:
+                if d.device and d.state is JobState.COMPLETED:
+                    others_dl.setdefault(normalize(d.url), set()).add(d.device)
         found = []
         for item in reversed(store.read()):
-            if normalize(item.url) in gone:
-                continue
-            if not settings.sync_main and normalize(item.url) in known:
+            if not settings.sync_main and (
+                normalize(item.url) in known or normalize(item.url) in gone
+            ):
                 continue
             if item.target and share.file_stem(item.target) != share.file_stem(own):
                 continue
+            if settings.sync_main:
+                reason = reco_status.summary_for(
+                    item.url, statuses, others_dl.get(normalize(item.url))
+                )
+            else:
+                reason = teaser(item.title, item.note)
             found.append(
                 Suggestion(
                     id=f"recommended:{item.id}",
@@ -186,7 +220,7 @@ class RecommendEndpoints:
                     site=item.site,
                     thumbnail_url=item.thumbnail_url,
                     duration_s=item.duration_s,
-                    reason=teaser(item.title, item.note),
+                    reason=reason,
                 )
             )
         return found

@@ -23,6 +23,8 @@ from core.api_schema import (
     Health,
     ReactionList,
     ReactionSet,
+    RecoAction,
+    RecoEventIn,
     Recommend,
     RecommendationList,
     RetryChanges,
@@ -401,6 +403,17 @@ class ApiClient(Transport):
             on_error,
             body=request.model_dump(mode="json"),
             timeout=SLOW_TIMEOUT_S,
+        )
+
+    def mark_recommendation(self, url: str, action: RecoAction) -> None:
+        """Avisa al principal qué hizo este PC con una recomendación."""
+        self._send(
+            "POST",
+            "/recommendations/status",
+            None,
+            None,
+            None,
+            body=RecoEventIn(url=url, action=action).model_dump(mode="json"),
         )
 
     def dismiss_recommendation(

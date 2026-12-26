@@ -206,6 +206,30 @@ class RecommendationList(Model):
     limit: int
 
 
+RecoAction = Literal["revealed", "opened", "downloaded", "dismissed"]
+
+
+class RecoEventIn(Model):
+    """Acción de un PC secundario sobre una recomendación recibida."""
+
+    url: str
+    action: RecoAction
+
+
+class RecoEvent(Model):
+    url: str
+    action: RecoAction
+    at: datetime
+
+
+class DeviceRecoStatus(Model):
+    """Estados de recomendaciones publicados por un PC en la carpeta sincronizada."""
+
+    device: str
+    events: list[RecoEvent] = []
+    updated_at: datetime
+
+
 class Tastes(Model):
     """Gustos de esta persona. `adult`: confirmó ser mayor de edad (habilita lo +18)."""
 

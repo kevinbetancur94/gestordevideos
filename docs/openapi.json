@@ -1155,6 +1155,32 @@
         "title": "ReactionSet",
         "type": "object"
       },
+      "RecoEventIn": {
+        "additionalProperties": false,
+        "description": "Acci\u00f3n de un PC secundario sobre una recomendaci\u00f3n recibida.",
+        "properties": {
+          "action": {
+            "enum": [
+              "revealed",
+              "opened",
+              "downloaded",
+              "dismissed"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "action"
+        ],
+        "title": "RecoEventIn",
+        "type": "object"
+      },
       "Recommend": {
         "additionalProperties": false,
         "description": "Pedido del PC principal: recomendar un video a los dem\u00e1s PCs.",
@@ -5070,6 +5096,87 @@
           }
         },
         "summary": "Recommend"
+      }
+    },
+    "/api/v1/recommendations/status": {
+      "post": {
+        "operationId": "mark_recommendation_api_v1_recommendations_status_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoEventIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Implemented"
+          }
+        },
+        "summary": "Mark Recommendation"
       }
     },
     "/api/v1/recommendations/{id}": {

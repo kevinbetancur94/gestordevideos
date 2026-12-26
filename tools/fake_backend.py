@@ -22,6 +22,7 @@ from core.api_schema import (
     Reaction,
     ReactionList,
     ReactionSet,
+    RecoEventIn,
     Recommend,
     Recommendation,
     RecommendationList,
@@ -292,6 +293,9 @@ class FakeBackend(Simulation, FakeConfig):
 
     def recommendations(self) -> RecommendationList:
         return RecommendationList(items=list(self._recommended), limit=10)
+
+    def mark_recommendation(self, request: RecoEventIn) -> None:
+        return None
 
     def recommend(self, request: Recommend) -> RecommendationList:
         item = Recommendation(

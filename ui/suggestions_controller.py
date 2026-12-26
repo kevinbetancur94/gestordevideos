@@ -125,6 +125,9 @@ class SuggestionsController:
     def reveal(self) -> None:
         self.revealed = True
         if self._last is not None:
+            for item in self._last.items:
+                if item.kind is SuggestionKind.RECOMMENDED:
+                    self.client.mark_recommendation(item.url, "revealed")
             self.show(self._last, status_line(self._last))
 
     def hide_again(self) -> None:
@@ -174,6 +177,8 @@ class SuggestionsController:
     def open_link(self, id: str) -> None:
         item = self.items.get(id)
         if item is not None:
+            if item.kind is SuggestionKind.RECOMMENDED:
+                self.client.mark_recommendation(item.url, "opened")
             self.main.dialogs.open_link(item.url)
 
     def copy_link(self, id: str) -> None:
@@ -203,6 +208,8 @@ class SuggestionsController:
         def created(result: CreateResult) -> None:
             self.main._created(result)
             self.view.mark_queued(id)
+            if item.kind is SuggestionKind.RECOMMENDED:
+                self.client.mark_recommendation(item.url, "downloaded")
             self.main.window.toasts.show(strings.UI_TOAST_SUGGEST_QUEUED)
 
         self.client.create([spec], created, self.main._failed)

@@ -231,3 +231,32 @@ def test_main_pc_keeps_all_three_recommendations_and_picks_best_thumb(
     items = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
     sent = [i.url for i in items if i.kind is SuggestionKind.RECOMMENDED]
     assert sent == ["https://a.test/3", "https://a.test/2", "https://a.test/1"]
+
+
+def test_main_pc_sees_when_others_reveal_watch_download_or_dismiss(
+    parts: tuple[TestClient, FakeSearch, Paths],  # noqa: F811
+    tmp_path: Path,
+) -> None:
+    client = parts[0]
+    sync = tmp_path / "sync"
+    sync.mkdir()
+    put(client, sync_dir=str(sync), sync_main=True, device_name="Principal")
+    item = recommend(client, "https://a.test/vip").items[-1]
+    before = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
+    assert before[0].reason == "Aún sin ver"
+
+    put(client, sync_main=False, device_name="Portatil")
+    for action in ("revealed", "opened", "downloaded"):
+        res = client.post(
+            f"{V1}/recommendations/status",
+            json={"url": "https://a.test/vip", "action": action},
+        )
+        assert res.status_code == 204
+    assert client.delete(f"{V1}/recommendations/{item.id}").status_code == 200
+
+    put(client, sync_main=True, device_name="Principal")
+    after = SuggestionList.model_validate(client.get(f"{V1}/suggestions").json()).items
+    reason = after[0].reason
+    assert "Portatil:" in reason
+    assert "destapó" in reason and "vio" in reason
+    assert "descargó" in reason and "eliminó" in reason

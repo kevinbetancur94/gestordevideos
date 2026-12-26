@@ -33,6 +33,7 @@ from core.api_schema import (
     Health,
     ReactionList,
     ReactionSet,
+    RecoEventIn,
     Recommend,
     RecommendationList,
     RetryChanges,
@@ -231,6 +232,10 @@ def _routes(backend: Backend) -> APIRouter:
     @api.post("/recommendations")
     def recommend(request: Recommend) -> RecommendationList:
         return backend.recommend(request)
+
+    @api.post("/recommendations/status", status_code=204)
+    def mark_recommendation(request: RecoEventIn) -> None:
+        backend.mark_recommendation(request)
 
     @api.delete("/recommendations/{id}")
     def dismiss_recommendation(id: str) -> RecommendationList:
