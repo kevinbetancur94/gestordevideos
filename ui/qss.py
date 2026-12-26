@@ -192,6 +192,25 @@ QFrame#statCard QLabel[role="stat"] {{
     color: {theme.accent};
     background: transparent;
 }}
+QFrame#teaserCard {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {theme.bg_elevated}, stop:1 {theme.bg_surface});
+    border: 1.5px solid {theme.accent};
+    border-left: 5px solid {theme.accent};
+    border-radius: {Metrics.RADIUS_CARD}px;
+}}
+QFrame#teaserCard QLabel {{ background: transparent; }}
+QFrame#featuredShelf {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 {theme.bg_elevated}, stop:1 {theme.bg_surface});
+    border: 1.5px solid {theme.accent};
+    border-top: 3px solid {theme.accent};
+    border-radius: {Metrics.RADIUS_CARD}px;
+}}
+QFrame#featuredShelf QLabel[role="featured-title"] {{
+    color: {theme.accent};
+    background: transparent;
+}}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{
     background: {theme.border_strong};

@@ -122,7 +122,7 @@ class SuggestionsView(QWidget):
         self._pool: list[Card] = []
         self._hero_at = 0
         self.results = Shelf(strings.UI_SHELF_SEARCH)
-        self.recommended = Shelf(strings.UI_SHELF_RECOMMENDED)
+        self.recommended = Shelf(strings.UI_SHELF_RECOMMENDED, featured=True)
         self.related = Shelf(strings.UI_SHELF_RELATED, hideable=True)
         self.tips = Shelf(strings.UI_SHELF_TIPS, hideable=True)
         self.recent = Shelf(strings.UI_SHELF_RECENT)
@@ -313,12 +313,17 @@ class SuggestionsView(QWidget):
             if clock:
                 second = f"{second} · {clock}"
             sent = item.kind is SuggestionKind.RECOMMENDED
+            reco_badge = (
+                strings.UI_SPICY_BADGE_RECOMMENDED
+                if self.spicy
+                else strings.UI_SHELF_BADGE_RECOMMENDED
+            )
             card = Card(
                 id=item.id,
                 title=item.title,
                 meta=second,
                 thumb=item.thumbnail_url,
-                badge=strings.UI_SHELF_BADGE_RECOMMENDED if sent else "",
+                badge=reco_badge if sent else "",
                 duration=clock,
                 tooltip=item.url,
             )

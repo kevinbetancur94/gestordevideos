@@ -6,6 +6,7 @@ from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QResizeEvent, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QListView,
@@ -42,7 +43,7 @@ class Card:
     missing: bool = False
 
 
-class Shelf(QWidget):
+class Shelf(QFrame):
     """Título y tarjetas; se oculta sola cuando no hay ninguna."""
 
     activated = Signal(str)  # id de la tarjeta (doble clic o Enter)
@@ -50,15 +51,25 @@ class Shelf(QWidget):
     hide_requested = Signal()  # la persona pidió ocultar esta fila
 
     def __init__(
-        self, title: str, parent: QWidget | None = None, *, hideable: bool = False
+        self,
+        title: str,
+        parent: QWidget | None = None,
+        *,
+        hideable: bool = False,
+        featured: bool = False,
     ) -> None:
         super().__init__(parent)
         self.model = QStandardItemModel(self)
         self._allowed = True
         self.entries: list[tuple[str, str]] = []  # (acción, texto) del menú
         self.heading = QLabel(title)
-        self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
-        self.heading.setProperty("role", "shelf-title")
+        if featured:
+            self.setObjectName("featuredShelf")
+            self.heading.setFont(text(Metrics.FONT_H2, QFont.Weight.Bold))
+            self.heading.setProperty("role", "featured-title")
+        else:
+            self.heading.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
+            self.heading.setProperty("role", "shelf-title")
         self.hide_button = pill(strings.UI_SHELF_HIDE) if hideable else None
         if self.hide_button is not None:
             self.hide_button.clicked.connect(self.hide_requested)
@@ -87,8 +98,12 @@ class Shelf(QWidget):
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(Metrics.XS)
+        if featured:
+            layout.setContentsMargins(Metrics.L, Metrics.M, Metrics.L, Metrics.M)
+            layout.setSpacing(Metrics.S)
+        else:
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(Metrics.XS)
         if self.hide_button is not None:
             header = QHBoxLayout()
             header.setContentsMargins(0, 0, 0, 0)

@@ -6,6 +6,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtGui import QFont, QResizeEvent
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -96,19 +97,30 @@ class ForYouPanel(QWidget):
         self._columns = 0
         self._place(PER_ROW)
 
+        self.teaser_kicker = QLabel(strings.UI_TEASER_KICKER)
+        self.teaser_kicker.setProperty("role", "kicker")
+        self.teaser_kicker.setFont(text(Metrics.FONT_CAPTION, QFont.Weight.Bold))
         self.teaser = QLabel()
+        self.teaser.setWordWrap(True)
+        self.teaser.setFont(text(Metrics.FONT_TITLE, QFont.Weight.DemiBold))
         self.reveal_button = pill(strings.UI_HOME_REVEAL, primary=True)
         self.reveal_button.clicked.connect(self.reveal)
-        self.teaser_row = QWidget()
+        self.teaser_row = QFrame()
+        self.teaser_row.setObjectName("teaserCard")
         teaser = QHBoxLayout(self.teaser_row)
-        teaser.setContentsMargins(0, 0, 0, 0)
-        teaser.addWidget(self.teaser)
-        teaser.addWidget(self.reveal_button)
+        teaser.setContentsMargins(Metrics.L, Metrics.M, Metrics.L, Metrics.M)
+        teaser.setSpacing(Metrics.M)
+        teaser_copy = QVBoxLayout()
+        teaser_copy.setContentsMargins(0, 0, 0, 0)
+        teaser_copy.setSpacing(Metrics.XS)
+        teaser_copy.addWidget(self.teaser_kicker)
+        teaser_copy.addWidget(self.teaser)
+        teaser.addLayout(teaser_copy, 1)
+        teaser.addWidget(self.reveal_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.hide_button = pill(strings.UI_HOME_HIDE)
         self.hide_button.clicked.connect(self.hide_again)
         self.hide_button.setVisible(False)
-        teaser.addWidget(self.hide_button)
-        teaser.addStretch(1)
+        teaser.addWidget(self.hide_button, 0, Qt.AlignmentFlag.AlignVCenter)
         self.teaser_row.setVisible(False)
 
         layout = QVBoxLayout(self)
@@ -168,6 +180,9 @@ class ForYouPanel(QWidget):
             text = strings.UI_SPICY_SHOWN if self.spicy else strings.UI_HOME_SHOWN
         else:
             text = strings.UI_SPICY_TEASER if self.spicy else strings.UI_HOME_TEASER
+        self.teaser_kicker.setText(
+            strings.UI_SPICY_TEASER_KICKER if self.spicy else strings.UI_TEASER_KICKER
+        )
         self.teaser.setText(text.format(count=count))
         self.reveal_button.setVisible(not shown)
         self.hide_button.setVisible(shown)
