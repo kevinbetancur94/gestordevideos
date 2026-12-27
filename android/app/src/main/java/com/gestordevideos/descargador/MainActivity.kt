@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import com.gestordevideos.descargador.engine.DownloadManager
 import com.gestordevideos.descargador.ui.Atmosphere
 import com.gestordevideos.descargador.ui.DescargadorTheme
 import com.gestordevideos.descargador.ui.DownloadsScreen
+import com.gestordevideos.descargador.ui.ForYouScreen
 import com.gestordevideos.descargador.ui.LibraryScreen
 import com.gestordevideos.descargador.ui.SettingsScreen
 
@@ -46,11 +48,24 @@ class MainActivity : ComponentActivity() {
             var atmosphere by remember {
                 mutableStateOf(Atmosphere.fromKey(prefs.getString("atmosphere", "rosa")))
             }
+            var adultConfirmed by remember {
+                mutableStateOf(prefs.getBoolean("adult_confirmed", false))
+            }
+            var deviceName by remember {
+                mutableStateOf(prefs.getString("device_name", "Celular") ?: "Celular")
+            }
+            var syncDir by remember {
+                mutableStateOf(prefs.getString("sync_dir", "") ?: "")
+            }
             val engineReady by app.engineReady.collectAsState()
             val initError by app.initError.collectAsState()
             val tasks by manager.tasks.collectAsState()
             val files by manager.library.collectAsState()
             val shared by sharedUrlState
+
+            if (!shared.isNullOrBlank() && tab != 0) {
+                tab = 0
+            }
 
             DescargadorTheme(atmosphere = atmosphere) {
                 Scaffold(
@@ -64,16 +79,22 @@ class MainActivity : ComponentActivity() {
                             )
                             NavigationBarItem(
                                 selected = tab == 1,
+                                onClick = { tab = 1 },
+                                icon = { Icon(Icons.Default.Explore, null) },
+                                label = { Text("Para ti") },
+                            )
+                            NavigationBarItem(
+                                selected = tab == 2,
                                 onClick = {
-                                    tab = 1
+                                    tab = 2
                                     manager.refreshLibrary()
                                 },
                                 icon = { Icon(Icons.Default.VideoLibrary, null) },
                                 label = { Text("Biblioteca") },
                             )
                             NavigationBarItem(
-                                selected = tab == 2,
-                                onClick = { tab = 2 },
+                                selected = tab == 3,
+                                onClick = { tab = 3 },
                                 icon = { Icon(Icons.Default.Settings, null) },
                                 label = { Text("Ajustes") },
                             )
@@ -90,13 +111,34 @@ class MainActivity : ComponentActivity() {
                                 sharedUrl = shared,
                                 onSharedUrlConsumed = { sharedUrlState.value = null },
                             )
-                            1 -> LibraryScreen(manager = manager, files = files)
+                            1 -> ForYouScreen(
+                                manager = manager,
+                                adultConfirmed = adultConfirmed,
+                                syncDir = syncDir,
+                                deviceName = deviceName,
+                            )
+                            2 -> LibraryScreen(manager = manager, files = files)
                             else -> SettingsScreen(
                                 manager = manager,
                                 atmosphere = atmosphere,
                                 onAtmosphereChange = {
                                     atmosphere = it
                                     prefs.edit().putString("atmosphere", it.key).apply()
+                                },
+                                adultConfirmed = adultConfirmed,
+                                onAdultChange = {
+                                    adultConfirmed = it
+                                    prefs.edit().putBoolean("adult_confirmed", it).apply()
+                                },
+                                deviceName = deviceName,
+                                onDeviceNameChange = {
+                                    deviceName = it
+                                    prefs.edit().putString("device_name", it).apply()
+                                },
+                                syncDir = syncDir,
+                                onSyncDirChange = {
+                                    syncDir = it
+                                    prefs.edit().putString("sync_dir", it).apply()
                                 },
                             )
                         }

@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
@@ -31,6 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,12 +44,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import coil.ImageLoader
+import coil.compose.AsyncImage
+import coil.decode.VideoFrameDecoder
+import coil.request.ImageRequest
 import com.gestordevideos.descargador.engine.DownloadManager
 import com.gestordevideos.descargador.engine.DownloadTask
 import com.gestordevideos.descargador.engine.QualityPreset
@@ -193,6 +203,11 @@ fun LibraryScreen(
     files: List<File>,
 ) {
     val context = LocalContext.current
+    val videoLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components { add(VideoFrameDecoder.Factory()) }
+            .build()
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -232,6 +247,16 @@ fun LibraryScreen(
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context).data(file).build(),
+                                imageLoader = videoLoader,
+                                contentDescription = file.nameWithoutExtension,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(width = 88.dp, height = 52.dp)
+                                    .clip(RoundedCornerShape(8.dp)),
+                            )
+                            Spacer(Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = file.nameWithoutExtension,
@@ -269,6 +294,12 @@ fun SettingsScreen(
     manager: DownloadManager,
     atmosphere: Atmosphere,
     onAtmosphereChange: (Atmosphere) -> Unit,
+    adultConfirmed: Boolean,
+    onAdultChange: (Boolean) -> Unit,
+    deviceName: String,
+    onDeviceNameChange: (String) -> Unit,
+    syncDir: String,
+    onSyncDirChange: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var updateNote by remember { mutableStateOf<String?>(null) }
@@ -299,6 +330,43 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Contenido +18 (Tentación)", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Confirma mayoría de edad para habilitar «🔥 Tentación» y sitios +18 en Para ti.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = adultConfirmed, onCheckedChange = onAdultChange)
+            }
+        }
+        item {
+            Text("Sincronización con tu PC", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            OutlinedTextField(
+                value = deviceName,
+                onValueChange = onDeviceNameChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Nombre de este celular (ej. Celular)") },
+            )
+            Spacer(Modifier.height(8.dp))
+            OutlinedTextField(
+                value = syncDir,
+                onValueChange = onSyncDirChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Carpeta sincronizada (Syncthing / Drive)") },
+                placeholder = { Text("/storage/emulated/0/Sync/Descargador") },
+            )
         }
         item {
             Text("Motor yt-dlp", style = MaterialTheme.typography.titleMedium)
