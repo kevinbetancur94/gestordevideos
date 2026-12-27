@@ -48,9 +48,39 @@ def _sort_args(spec: DownloadSpec) -> list[str]:
     return ["-S", f"lang,{resolution},fps,hdr:12,vcodec:h264,acodec:aac"]
 
 
+_SOCIAL_HOSTS = (
+    "tiktok.com",
+    "instagram.com",
+    "instagr.am",
+    "facebook.com",
+    "fb.watch",
+    "fb.com",
+    "x.com",
+    "twitter.com",
+    "t.co",
+    "threads.net",
+    "threads.com",
+    "reddit.com",
+    "redd.it",
+    "pinterest.com",
+    "pin.it",
+    "twitch.tv",
+    "bsky.app",
+    "kwai.com",
+    "snapchat.com",
+    "linkedin.com",
+)
+
+
 def _is_youtube(url: str) -> bool:
     host = (urlsplit(url).hostname or "").lower()
     return host == "youtu.be" or host == "youtube.com" or host.endswith(".youtube.com")
+
+
+def is_social(url: str) -> bool:
+    """Redes sociales cuyos CDNs suelen rechazar descargas divididas (aria2c)."""
+    host = (urlsplit(url).hostname or "").lower()
+    return any(host == d or host.endswith(f".{d}") for d in _SOCIAL_HOSTS)
 
 
 def format_args(spec: DownloadSpec) -> list[str]:

@@ -30,9 +30,13 @@ class CommandField(QLineEdit):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.matches(QKeySequence.StandardKey.Paste):
-            urls = extract_urls(QGuiApplication.clipboard().text())
+            raw = QGuiApplication.clipboard().text()
+            urls = extract_urls(raw)
             if len(urls) > 1:
                 self.many.emit(urls)
+                return
+            if len(urls) == 1 and raw.strip() != urls[0]:
+                self.setText(urls[0])
                 return
         super().keyPressEvent(event)
 

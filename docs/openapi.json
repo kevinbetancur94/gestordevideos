@@ -1534,6 +1534,19 @@
             "title": "Close To Tray",
             "type": "boolean"
           },
+          "cookies_browser": {
+            "default": "",
+            "enum": [
+              "",
+              "firefox",
+              "edge",
+              "chrome",
+              "brave",
+              "opera"
+            ],
+            "title": "Cookies Browser",
+            "type": "string"
+          },
           "device_name": {
             "default": "",
             "title": "Device Name",

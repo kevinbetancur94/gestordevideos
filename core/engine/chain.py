@@ -51,6 +51,8 @@ class ChainEngine:
                 engine.fragments = settings.fragment_concurrency
             if hasattr(engine, "retries"):
                 engine.retries = settings.segment_retries
+            if hasattr(engine, "cookies_browser"):
+                engine.cookies_browser = settings.cookies_browser
         if hasattr(self.generic, "settings"):
             self.generic.settings = settings
 

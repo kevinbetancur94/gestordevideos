@@ -26,9 +26,16 @@ from core.contracts import (
     Progress,
     ProgressCallback,
 )
-from core.engine.options import _is_youtube, download_args, parse_progress
+from core.engine.options import _is_youtube, download_args, is_social, parse_progress
 from core.engine.parse import classify_error
-from core.engine.ytdlp import YtDlpAnalyzer, context_args, needs_impersonate
+from core.engine.ytdlp import (
+    YtDlpAnalyzer,
+    browser_cookie_args,
+    browser_cookies_failed,
+    context_args,
+    needs_impersonate,
+    without_browser_cookies,
+)
 from core.tools import locate
 
 _PARTIAL = (".part", ".ytdl", ".temp")
@@ -187,8 +194,9 @@ class YtDlpEngine(YtDlpAnalyzer):
         ffmpeg: str | None = None,
         fragments: int = 4,
         retries: int = 3,
+        cookies_browser: str = "",
     ) -> None:
-        super().__init__(command, jar)
+        super().__init__(command, jar, cookies_browser=cookies_browser)
         self.ffmpeg = ffmpeg or locate("ffmpeg")
         self.aria2c = locate("aria2c")
         self.fragments = fragments
@@ -213,6 +221,7 @@ class YtDlpEngine(YtDlpAnalyzer):
             and spec.trim_start_s is None
             and spec.trim_end_s is None
             and not _is_youtube(spec.url)
+            and not is_social(spec.url)
         )
         aria2_opts = (
             [
@@ -242,6 +251,7 @@ class YtDlpEngine(YtDlpAnalyzer):
                 *download_args(spec, self.fragments, self.retries),
                 *aria2_opts,
                 *context_args(spec.context),
+                *browser_cookie_args(self.cookies_browser),
                 *cookies,
                 spec.url,
             ]
@@ -282,6 +292,10 @@ class YtDlpEngine(YtDlpAnalyzer):
                 for name in (f"media.{spec.container}", f"media.temp.{spec.container}"):
                     (work_dir / name).unlink(missing_ok=True)
                 self._follow(without_remux(args), on_progress, cancel)
+            elif browser_cookies_failed(args, error):
+                self._attempt(
+                    without_browser_cookies(args), spec, work_dir, on_progress, cancel
+                )
             elif "--downloader" in args:
                 # Si aria2c falla (p. ej. el sitio rechaza conexiones múltiples),
                 # se reintenta con el descargador nativo de yt-dlp.

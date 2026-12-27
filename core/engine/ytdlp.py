@@ -26,8 +26,55 @@ def needs_impersonate(error: EngineError) -> bool:
     return error.code in (
         ErrorCode.FORBIDDEN_REFERER,
         ErrorCode.NETWORK,
+        ErrorCode.EXTRACTOR_OUTDATED,
         ErrorCode.UNKNOWN,
-    ) and ("403" in text or "cloudflare" in text or "impersonat" in text)
+    ) and any(
+        mark in text
+        for mark in (
+            "403",
+            "cloudflare",
+            "impersonat",
+            "challenge",
+            "unable to extract webpage",
+        )
+    )
+
+
+def browser_cookie_args(browser: str) -> list[str]:
+    return ["--cookies-from-browser", browser] if browser else []
+
+
+def browser_cookies_failed(args: list[str], error: EngineError) -> bool:
+    """Chrome/Edge abierto en Windows puede bloquear su base de cookies (DPAPI)."""
+    if "--cookies-from-browser" not in args:
+        return False
+    text = error.detail.lower()
+    return any(
+        mark in text
+        for mark in (
+            "cookie database",
+            "could not copy",
+            "dpapi",
+            "failed to decrypt",
+            "keyring",
+            "could not find",
+        )
+    )
+
+
+def without_browser_cookies(args: list[str]) -> list[str]:
+    """Los mismos argumentos sin `--cookies-from-browser`."""
+    out: list[str] = []
+    skip = 0
+    for token in args:
+        if skip:
+            skip -= 1
+            continue
+        if token == "--cookies-from-browser":
+            skip = 1
+            continue
+        out.append(token)
+    return out
 
 
 def default_binary() -> Path:
@@ -76,10 +123,14 @@ class YtDlpAnalyzer:
     """Ejecuta el análisis. `command` permite sustituir el binario en pruebas."""
 
     def __init__(
-        self, command: list[str] | None = None, jar: CookieJar | None = None
+        self,
+        command: list[str] | None = None,
+        jar: CookieJar | None = None,
+        cookies_browser: str = "",
     ) -> None:
         self.command = command or [str(default_binary())]
         self.jar = jar
+        self.cookies_browser = cookies_browser
 
     @contextmanager
     def _cookie_args(self, url: str, context: RequestContext) -> Iterator[list[str]]:
@@ -113,24 +164,29 @@ class YtDlpAnalyzer:
                 "--sleep-requests",
                 "1",
                 *context_args(context),
+                *browser_cookie_args(self.cookies_browser),
                 *cookies,
                 url,
             ]
-            try:
-                output = self._run(args)
-            except EngineError as error:
-                if needs_impersonate(error) and "--impersonate" not in args:
-                    output = self._run(
-                        [*args[:-1], "--impersonate", "chrome", args[-1]]
-                    )
-                else:
-                    raise
+            output = self._run_with_fallbacks(args)
         try:
             return parse_info(json.loads(output), url)
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise EngineError(
                 ErrorCode.UNKNOWN, f"respuesta no válida: {type(error).__name__}"
             ) from None
+
+    def _run_with_fallbacks(self, args: list[str]) -> str:
+        try:
+            return self._run(args)
+        except EngineError as error:
+            if browser_cookies_failed(args, error):
+                return self._run_with_fallbacks(without_browser_cookies(args))
+            if needs_impersonate(error) and "--impersonate" not in args:
+                return self._run_with_fallbacks(
+                    [*args[:-1], "--impersonate", "chrome", args[-1]]
+                )
+            raise
 
     def _run(self, args: list[str]) -> str:
         try:

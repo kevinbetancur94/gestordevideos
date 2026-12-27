@@ -196,3 +196,24 @@ def test_impersonate_detection_and_aria2c_arg_stripping() -> None:
         ]
     )
     assert stripped == ["yt-dlp", "https://a.test/v"]
+
+
+def test_social_media_detection_and_browser_cookie_fallback() -> None:
+    from core.engine.options import is_social
+    from core.engine.parse import classify_error
+    from core.engine.ytdlp import browser_cookies_failed, without_browser_cookies
+
+    assert is_social("https://vm.tiktok.com/ZM6abc/")
+    assert is_social("https://www.instagram.com/reel/ABC123/")
+    assert is_social("https://fb.watch/xyz/")
+    assert is_social("https://x.com/user/status/123")
+    assert not is_social("https://www.eporner.com/video-1/")
+
+    args = ["yt-dlp", "--cookies-from-browser", "chrome", "https://a.test/v"]
+    err = EngineError(ErrorCode.UNKNOWN, "Could not copy Chrome cookie database")
+    assert browser_cookies_failed(args, err)
+    assert without_browser_cookies(args) == ["yt-dlp", "https://a.test/v"]
+    assert (
+        classify_error("ERROR: Instagram sent an empty media response")
+        is ErrorCode.LOGIN_REQUIRED
+    )

@@ -30,6 +30,14 @@ DUPLICATES = (
     ("rename", strings.UI_SET_DUP_RENAME),
     ("overwrite", strings.UI_SET_DUP_OVERWRITE),
 )
+BROWSERS = (
+    ("", strings.UI_SET_BROWSER_NONE),
+    ("firefox", strings.UI_SET_BROWSER_FIREFOX),
+    ("edge", strings.UI_SET_BROWSER_EDGE),
+    ("chrome", strings.UI_SET_BROWSER_CHROME),
+    ("brave", strings.UI_SET_BROWSER_BRAVE),
+    ("opera", strings.UI_SET_BROWSER_OPERA),
+)
 LEVELS = (
     ("mosaico", strings.UI_SET_LEVEL_MOSAIC),
     ("oculto", strings.UI_SET_LEVEL_HIDDEN),
@@ -81,6 +89,7 @@ class SettingsForm(QWidget):
         self.choose = QPushButton(strings.UI_SET_DIR_PICK)
         self.template = QLineEdit()
         self.duplicates = self._combo(DUPLICATES)
+        self.browser = self._combo(BROWSERS)
         self.rate = QDoubleSpinBox()
         self.rate.setRange(0, 10_000)
         self.rate.setDecimals(1)
@@ -90,7 +99,7 @@ class SettingsForm(QWidget):
 
         for box in (self.rate,):
             box.setFixedWidth(SPIN_W)
-        for combo in (self.duplicates, self.level):
+        for combo in (self.duplicates, self.browser, self.level):
             combo.setMaximumWidth(COMBO_W)
         for edit in (self.directory, self.template, self.proxy):
             edit.setMaximumWidth(EDIT_W)
@@ -113,6 +122,12 @@ class SettingsForm(QWidget):
         general.addRow("", self.preview)
         self.template.textChanged.connect(self._preview)
         general.addRow(strings.UI_SET_DUPLICATES, self.duplicates)
+        general.addRow(strings.UI_SET_BROWSER, self.browser)
+        browser_hint = QLabel(strings.UI_SET_BROWSER_HINT)
+        browser_hint.setWordWrap(True)
+        browser_hint.setProperty("role", "secondary")
+        browser_hint.setFont(text(Metrics.FONT_CAPTION))
+        general.addRow("", browser_hint)
         discreet = self._block(strings.UI_SET_DISCREET, outer)
         discreet.addRow(strings.UI_SET_DISCREET_LEVEL, self.level)
         self._flag(discreet, "cache_thumbnails")
@@ -268,6 +283,7 @@ class SettingsForm(QWidget):
         self.directory.setText(settings.download_dir)
         self.template.setText(settings.filename_template)
         self._select(self.duplicates, settings.duplicate_policy)
+        self._select(self.browser, settings.cookies_browser)
         self._select(self.level, settings.discreet_level)
         self.rate.setValue((settings.rate_limit_bps or 0) / MB)
         self.proxy.setText(settings.proxy or "")
@@ -286,6 +302,7 @@ class SettingsForm(QWidget):
             "download_dir": self.directory.text(),
             "filename_template": self.template.text().strip() or base.filename_template,
             "duplicate_policy": self.duplicates.currentData(),
+            "cookies_browser": self.browser.currentData(),
             "discreet_level": self.level.currentData(),
             "rate_limit_bps": int(self.rate.value() * MB) or None,
             "proxy": self.proxy.text().strip() or None,

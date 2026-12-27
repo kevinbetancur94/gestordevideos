@@ -79,6 +79,7 @@ class ConfigEndpoints:
         elif isinstance(self.engine, YtDlpEngine):
             self.engine.fragments = settings.fragment_concurrency
             self.engine.retries = settings.segment_retries
+            self.engine.cookies_browser = settings.cookies_browser
 
     def cookies(self) -> list[CookieDomain]:
         """Dominios, sin valores."""

@@ -362,6 +362,7 @@ class Settings(Model):
     download_dir: str
     filename_template: str = "{autor_o_estudio}/{titulo} [{id}]"
     duplicate_policy: Literal["skip", "rename", "overwrite"] = "skip"
+    cookies_browser: Literal["", "firefox", "edge", "chrome", "brave", "opera"] = ""
     max_concurrent: int = Field(default=3, ge=1, le=10)
     fragment_concurrency: int = Field(default=8, ge=1, le=16)
     segment_retries: int = Field(default=3, ge=1, le=10)

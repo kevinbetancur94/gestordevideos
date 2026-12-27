@@ -79,6 +79,7 @@ def default_engine(settings: Settings, jar: CookieJar) -> ChainEngine:
         jar=jar,
         fragments=settings.fragment_concurrency,
         retries=settings.segment_retries,
+        cookies_browser=settings.cookies_browser,
     )
     return ChainEngine(ytdlp, GenericEngine(settings, jar))
 

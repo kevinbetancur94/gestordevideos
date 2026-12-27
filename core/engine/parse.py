@@ -12,7 +12,21 @@ _DIRECT = ("http", "https")
 _ERRORS: tuple[tuple[ErrorCode, tuple[str, ...]], ...] = (
     (ErrorCode.DRM, ("drm protect", "drm-protected", "is drm")),
     (ErrorCode.GEO_BLOCKED, ("in your country", "geo restrict", "geo-restrict")),
-    (ErrorCode.LOGIN_REQUIRED, ("sign in", "log in", "login required", "--cookies")),
+    (
+        ErrorCode.LOGIN_REQUIRED,
+        (
+            "sign in",
+            "log in",
+            "login required",
+            "--cookies",
+            "registered users",
+            "must be logged in",
+            "requires authentication",
+            "empty media response",
+            "rate-limit reached",
+            "age-restricted",
+        ),
+    ),
     # Una página que no existe no es un fallo de red: reintentar no sirve.
     (
         ErrorCode.UNSUPPORTED_URL,
