@@ -25,6 +25,7 @@ _ERRORS: tuple[tuple[ErrorCode, tuple[str, ...]], ...] = (
             "empty media response",
             "rate-limit reached",
             "age-restricted",
+            "no video could be found in this tweet",
         ),
     ),
     # Una página que no existe no es un fallo de red: reintentar no sirve.

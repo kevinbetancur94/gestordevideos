@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from api.security import load_credentials
 from core.storage.paths import user_paths
+from core.suggest import sources as feeds
 from ui import app_update, fonts, shell, smoke, thumbs
 from ui.api_client import ApiClient, ApiConfig
 from ui.api_events import EventStream
@@ -64,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
             print(problem, file=sys.stderr)
         return 1 if problems else 0
     paths = user_paths()
+    feeds.seed_defaults(paths.base / feeds.FILE)
     config = paths.settings.parent
     token, port = load_credentials(paths.api)
     url = (options.api or f"http://127.0.0.1:{port}").rstrip("/")

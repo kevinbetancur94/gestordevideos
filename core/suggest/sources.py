@@ -71,6 +71,37 @@ ADULT_HOSTS = (
     "fpo.",
 )
 
+# Fuentes verificadas que se precargan en una instalación nueva de la app.
+DEFAULT_SOURCES: tuple[tuple[str, str, bool], ...] = (
+    ("MyAnimeList", "https://myanimelist.net/anime.php?q={q}", False),
+    ("Bilibili", "https://www.bilibili.tv/en/search-result?q={q}", False),
+    ("XVideos", "https://www.xvideos.com/?k={q}", True),
+    ("XNXX", "https://www.xnxx.com/search/{q}", True),
+    ("Pornhub", "https://www.pornhub.com/video/search?search={q}", True),
+    ("Eporner", "https://www.eporner.com/search/{q}/", True),
+    ("YouPorn", "https://www.youporn.com/search/?query={q}", True),
+    ("TNAFlix", "https://www.tnaflix.com/search.php?what={q}", True),
+    ("Nuvid", "https://www.nuvid.com/search/videos/{q}", True),
+    ("PornTrex", "https://www.porntrex.com/search/{q}/", True),
+    ("FPO", "https://www.fpo.xxx/search/{q}/", True),
+    ("PornOne", "https://pornone.com/search?q={q}", True),
+    ("4Tube", "https://www.4tube.com/search?q={q}", True),
+    ("FamilyPornTV", "https://familyporn.tv/search/{q}/", True),
+    ("TabooDude", "https://taboodude.com/?s={q}", True),
+)
+
+
+def seed_defaults(path: Path) -> bool:
+    """Si aún no existe `fuentes.json`, crea la lista inicial verificada."""
+    if path.exists():
+        return False
+    items = [
+        Source(name=name, template=template, adult=adult, enabled=True)
+        for name, template, adult in DEFAULT_SOURCES
+    ]
+    SourceStore(path).write(items)
+    return True
+
 
 def valid(template: str) -> bool:
     parts = urlsplit(template)

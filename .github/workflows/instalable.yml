@@ -9,7 +9,7 @@ on:
   push:
     tags: ["v*"]
     branches: [main]
-    paths-ignore: ["docs/**", "**.md"]
+    paths-ignore: ["docs/**", "**.md", "android/**", ".github/workflows/android.yml"]
 
 jobs:
   version:

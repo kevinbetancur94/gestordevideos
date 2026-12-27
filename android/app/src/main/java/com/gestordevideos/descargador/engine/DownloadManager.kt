@@ -1,0 +1,204 @@
+package com.gestordevideos.descargador.engine
+
+import android.content.Context
+import android.media.MediaScannerConnection
+import android.os.Environment
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.URI
+import java.util.UUID
+
+enum class QualityPreset(val label: String) {
+    BEST("Mejor"),
+    P1080("1080p"),
+    P720("720p"),
+    AUDIO("Audio MP3"),
+}
+
+enum class TaskStatus { RUNNING, DONE, ERROR }
+
+data class DownloadTask(
+    val id: String = UUID.randomUUID().toString(),
+    val url: String,
+    val title: String,
+    val preset: QualityPreset,
+    val progress: Float = 0f,
+    val etaSeconds: Long = 0L,
+    val status: TaskStatus = TaskStatus.RUNNING,
+    val message: String = "Iniciando…",
+    val filePath: String? = null,
+)
+
+class DownloadManager(private val context: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _tasks = MutableStateFlow<List<DownloadTask>>(emptyList())
+    val tasks: StateFlow<List<DownloadTask>> = _tasks
+
+    private val _library = MutableStateFlow<List<File>>(emptyList())
+    val library: StateFlow<List<File>> = _library
+
+    private val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+    private val socialHosts = listOf(
+        "youtube.com", "youtu.be", "tiktok.com", "instagram.com", "instagr.am",
+        "facebook.com", "fb.watch", "fb.com", "x.com", "twitter.com", "t.co",
+        "threads.net", "threads.com", "reddit.com", "redd.it", "pinterest.com",
+        "pin.it", "twitch.tv", "bsky.app", "kwai.com", "snapchat.com", "linkedin.com"
+    )
+
+    init {
+        refreshLibrary()
+    }
+
+    fun extractUrl(raw: String): String? {
+        val match = urlRegex.find(raw) ?: return null
+        return match.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}')
+    }
+
+    fun outputDir(): File {
+        val publicDir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "Descargador"
+        )
+        if (publicDir.exists() || publicDir.mkdirs()) {
+            if (publicDir.canWrite()) return publicDir
+        }
+        val fallback = File(context.getExternalFilesDir(null), "Descargador")
+        fallback.mkdirs()
+        return fallback
+    }
+
+    private fun isSocialOrYouTube(url: String): Boolean {
+        val host = runCatching { URI(url).host?.lowercase() ?: "" }.getOrDefault("")
+        return socialHosts.any { host == it || host.endsWith(".$it") }
+    }
+
+    fun enqueue(rawInput: String, preset: QualityPreset) {
+        val url = extractUrl(rawInput) ?: return
+        val task = DownloadTask(url = url, title = url, preset = preset)
+        _tasks.update { listOf(task) + it }
+        scope.launch { runDownload(task) }
+    }
+
+    private suspend fun runDownload(task: DownloadTask) {
+        val dir = outputDir()
+        val before = dir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
+        try {
+            val request = YoutubeDLRequest(task.url).apply {
+                addOption("-o", "${dir.absolutePath}/%(title).80s [%(id)s].%(ext)s")
+                addOption("--no-playlist")
+                addOption("--no-mtime")
+                when (task.preset) {
+                    QualityPreset.AUDIO -> {
+                        addOption("-x")
+                        addOption("--audio-format", "mp3")
+                        addOption("-f", "ba/b")
+                    }
+                    QualityPreset.P720 -> {
+                        addOption("-f", "bv*[height<=720]+ba/b[height<=720]/b")
+                        addOption("--merge-output-format", "mp4")
+                    }
+                    QualityPreset.P1080 -> {
+                        addOption("-f", "bv*[height<=1080]+ba/b[height<=1080]/b")
+                        addOption("--merge-output-format", "mp4")
+                    }
+                    QualityPreset.BEST -> {
+                        addOption("-f", "bv*+ba/b")
+                        addOption("--merge-output-format", "mp4")
+                    }
+                }
+                if (!isSocialOrYouTube(task.url)) {
+                    addOption("--downloader", "libaria2c.so")
+                    addOption("--downloader", "dash,m3u8:native")
+                    addOption("--external-downloader-args", "aria2c:-x 8 -s 8 -k 1M")
+                }
+            }
+
+            YoutubeDL.getInstance().execute(request, task.id) { progress, eta, line ->
+                val pct = if (progress >= 0f) (progress / 100f).coerceIn(0f, 1f) else 0f
+                val msg = if (progress >= 0f) {
+                    "${progress.toInt()}%" + if (eta > 0) " · ${eta}s" else ""
+                } else {
+                    line.take(60)
+                }
+                updateTask(task.id) {
+                    it.copy(progress = pct, etaSeconds = eta, message = msg)
+                }
+            }
+
+            val created = dir.listFiles()
+                ?.filter { it.isFile && it.name !in before && !it.name.endsWith(".part") }
+                ?.maxByOrNull { it.lastModified() }
+            if (created != null) {
+                MediaScannerConnection.scanFile(context, arrayOf(created.absolutePath), null, null)
+            }
+            updateTask(task.id) {
+                it.copy(
+                    title = created?.nameWithoutExtension ?: it.title,
+                    progress = 1f,
+                    status = TaskStatus.DONE,
+                    message = "Listo en Descargas/Descargador",
+                    filePath = created?.absolutePath,
+                )
+            }
+            refreshLibrary()
+        } catch (e: Exception) {
+            val rawErr = (e.localizedMessage ?: "Error al descargar").trim()
+            val friendly = when {
+                "no video could be found in this tweet" in rawErr.lowercase() ->
+                    "X/Twitter oculta videos sensibles sin sesión iniciada."
+                "login" in rawErr.lowercase() || "sign in" in rawErr.lowercase() ->
+                    "Este enlace pide iniciar sesión en la red social."
+                else -> rawErr.lines().lastOrNull()?.take(140) ?: "Error al descargar"
+            }
+            updateTask(task.id) {
+                it.copy(status = TaskStatus.ERROR, message = friendly)
+            }
+        }
+    }
+
+    private fun updateTask(id: String, transform: (DownloadTask) -> DownloadTask) {
+        _tasks.update { list -> list.map { if (it.id == id) transform(it) else it } }
+    }
+
+    fun clearFinished() {
+        _tasks.update { list -> list.filter { it.status == TaskStatus.RUNNING } }
+    }
+
+    fun refreshLibrary() {
+        val dir = outputDir()
+        val mediaExts = setOf("mp4", "mkv", "webm", "mov", "mp3", "m4a", "opus")
+        val files = dir.listFiles()
+            ?.filter { it.isFile && it.extension.lowercase() in mediaExts }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+        _library.value = files
+    }
+
+    fun deleteFile(file: File) {
+        if (file.delete()) {
+            refreshLibrary()
+        }
+    }
+
+    suspend fun updateYtDlp(): String = withContext(Dispatchers.IO) {
+        runCatching {
+            val status = YoutubeDL.getInstance()
+                .updateYoutubeDL(context, YoutubeDL.UpdateChannel.STABLE)
+            when (status) {
+                YoutubeDL.UpdateStatus.DONE -> "yt-dlp actualizado correctamente"
+                YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE -> "yt-dlp ya está al día"
+                else -> "Actualización finalizada"
+            }
+        }.getOrElse { "No se pudo actualizar: ${it.localizedMessage}" }
+    }
+}
