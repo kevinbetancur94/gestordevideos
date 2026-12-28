@@ -56,6 +56,7 @@ class LibraryView(QWidget):
     react = Signal(str, str)  # id y «hot» o «cold»
     copy_link = Signal(str)
     delete = Signal(str)
+    subtitles = Signal(str)
     refresh = Signal()
     view_mode_changed = Signal(str)
 
@@ -296,6 +297,8 @@ class LibraryView(QWidget):
         menu = QMenu(self)
         menu.addAction(strings.UI_MENU_PLAY, lambda: self.play.emit(id))
         menu.addAction(strings.UI_MENU_OPEN_FOLDER, lambda: self.folder.emit(id))
+        if not bool(index.data(MISSING)):
+            menu.addAction(strings.UI_LIB_SUBTITLES, lambda: self.subtitles.emit(id))
         menu.addAction(strings.UI_LIB_EDIT_TAGS, lambda: self.edit_tags.emit(id))
         menu.addAction(strings.UI_LIB_OPEN_LINK, lambda: self.open_link.emit(id))
         menu.addAction(strings.UI_LIB_COPY_LINK, lambda: self.copy_link.emit(id))

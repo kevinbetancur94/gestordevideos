@@ -532,6 +532,11 @@ UI_TRAY_QUIT = "Salir"
 # --- Notificaciones y caché (2d). Neutras: sin títulos ni sitios.
 UI_NOTIFY_DONE = "Descarga completada"
 UI_NOTIFY_FAILED = "Descarga fallida"
+UI_LIB_SUBTITLES = "💬 Generar subtítulos en español"
+UI_SUB_BUSY = "Ya se están generando subtítulos para un video. Espera a que termine."
+UI_SUB_MISSING = "El archivo de video ya no existe en disco."
+UI_SUB_DONE = "Subtítulos listos: {name}"
+UI_SUB_ERROR = "No se pudieron generar los subtítulos: {reason}"
 UI_SET_CLEAR_THUMBS = "Vaciar caché de miniaturas"
 UI_SET_SYNC = "Historial compartido"
 UI_SET_SYNC_HELP = (

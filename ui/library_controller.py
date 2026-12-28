@@ -1,6 +1,12 @@
 """Conecta la Biblioteca con la API: cargar, reproducir y etiquetar."""
 
+import threading
+from pathlib import Path
+
+from PySide6.QtCore import QObject, Signal
+
 import strings
+from core import subtitles
 from core.api_schema import (
     Download,
     DownloadList,
@@ -13,6 +19,7 @@ from core.api_schema import (
     TagSet,
 )
 from core.contracts import JobState
+from core.storage.paths import user_paths
 from core.sync import share
 from ui import home, nav
 from ui.controller import Controller
@@ -23,6 +30,12 @@ from ui.widgets.error_actions import Action
 LIMIT = 500
 
 
+class _SubtitleSignals(QObject):
+    status = Signal(str)
+    done = Signal(str)
+    failed = Signal(str)
+
+
 class LibraryController:
     """Al entrar en la pestaña pide lo completado y sus etiquetas."""
 
@@ -30,8 +43,14 @@ class LibraryController:
         self.view, self.main = view, main
         self._ticket = 0
         self._devices: list[str] = []
+        self._sub_busy = False
+        self._sub_signals = _SubtitleSignals(main.window)
+        self._sub_signals.status.connect(main.window.toasts.show)
+        self._sub_signals.done.connect(self._sub_done)
+        self._sub_signals.failed.connect(self._sub_failed)
         view.play.connect(lambda id: self._open(id, Action.PLAY))
         view.folder.connect(lambda id: self._open(id, Action.OPEN_FOLDER))
+        view.subtitles.connect(self._generate_subtitles)
         view.edit_tags.connect(self._edit_tags)
         view.recommend.connect(self._recommend)
         view.open_link.connect(self._open_link)
@@ -174,3 +193,35 @@ class LibraryController:
             self.main.window.toasts.show(strings.UI_LIB_DELETED)
 
         self.main.client.delete_history(id, done, self.main._failed, delete_file=True)
+
+    def _generate_subtitles(self, id: str) -> None:
+        if self._sub_busy:
+            self.main.window.toasts.show(strings.UI_SUB_BUSY)
+            return
+        download = self._find(id)
+        if download is None or not download.path or not Path(download.path).is_file():
+            self.main.window.toasts.show(strings.UI_SUB_MISSING)
+            return
+        self._sub_busy = True
+        video = Path(download.path)
+        data_dir = user_paths().base
+        self.main.window.toasts.show("Preparando subtítulos en español…")
+
+        def run() -> None:
+            try:
+                out = subtitles.generate_spanish_srt(
+                    video, data_dir, on_status=self._sub_signals.status.emit
+                )
+                self._sub_signals.done.emit(out.name)
+            except Exception as exc:
+                self._sub_signals.failed.emit(str(exc))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def _sub_done(self, filename: str) -> None:
+        self._sub_busy = False
+        self.main.window.toasts.show(strings.UI_SUB_DONE.format(name=filename))
+
+    def _sub_failed(self, reason: str) -> None:
+        self._sub_busy = False
+        self.main.window.toasts.show(strings.UI_SUB_ERROR.format(reason=reason))
