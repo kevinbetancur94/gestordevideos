@@ -69,7 +69,6 @@ import com.gestordevideos.descargador.engine.DownloadManager
 import com.gestordevideos.descargador.engine.DownloadTask
 import com.gestordevideos.descargador.engine.QualityPreset
 import com.gestordevideos.descargador.engine.TaskStatus
-import com.gestordevideos.descargador.model.DefaultSources
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -535,28 +534,6 @@ fun SettingsScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(it, style = MaterialTheme.typography.bodySmall)
             }
-        }
-        item {
-            Text(
-                text = "Fuentes precargadas (${DefaultSources.ALL.size})",
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = "Incluye redes sociales (YouTube, TikTok, Instagram, Facebook, X, Reddit, Threads, Pinterest, Twitch) y las fuentes verificadas de tu PC principal.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        items(DefaultSources.ALL) { src ->
-            val tag = when {
-                src.adult -> "+18"
-                src.social -> "Red social"
-                else -> "General"
-            }
-            Text(
-                text = "• ${src.name} ($tag)",
-                style = MaterialTheme.typography.bodyMedium,
-            )
         }
     }
 }
