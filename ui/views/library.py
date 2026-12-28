@@ -12,11 +12,14 @@ from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListView,
     QMenu,
+    QProgressBar,
+    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -57,6 +60,7 @@ class LibraryView(QWidget):
     copy_link = Signal(str)
     delete = Signal(str)
     subtitles = Signal(str)
+    cancel_subtitles = Signal()
     refresh = Signal()
     view_mode_changed = Signal(str)
 
@@ -127,6 +131,28 @@ class LibraryView(QWidget):
         self.body.addWidget(self.empty)
         self.body.setCurrentIndex(EMPTY)
 
+        self.sub_panel = QFrame()
+        self.sub_panel.setObjectName("card")
+        self.sub_panel.setVisible(False)
+        self.sub_title = QLabel()
+        self.sub_title.setFont(text(Metrics.FONT_BODY, QFont.Weight.DemiBold))
+        self.sub_status = QLabel()
+        self.sub_status.setProperty("role", "secondary")
+        self.sub_bar = QProgressBar()
+        self.sub_bar.setRange(0, 100)
+        self.sub_bar.setTextVisible(True)
+        self.sub_cancel = QPushButton(strings.UI_ACTION_CANCEL)
+        self.sub_cancel.clicked.connect(self.cancel_subtitles.emit)
+        sub_head = QHBoxLayout()
+        sub_head.addWidget(self.sub_title, 1)
+        sub_head.addWidget(self.sub_cancel)
+        sub_layout = QVBoxLayout(self.sub_panel)
+        sub_layout.setContentsMargins(Metrics.M, Metrics.S, Metrics.M, Metrics.S)
+        sub_layout.setSpacing(Metrics.XS)
+        sub_layout.addLayout(sub_head)
+        sub_layout.addWidget(self.sub_status)
+        sub_layout.addWidget(self.sub_bar)
+
         tools = QHBoxLayout()
         tools.addWidget(self.search, 1)
         tools.addWidget(self.site_filter)
@@ -139,6 +165,7 @@ class LibraryView(QWidget):
         layout.addWidget(title)
         layout.addLayout(tools)
         layout.addWidget(self.chips)
+        layout.addWidget(self.sub_panel)
         layout.addWidget(self.body, 1)
 
         self.search.textChanged.connect(self._rebuild)
@@ -172,6 +199,20 @@ class LibraryView(QWidget):
         mode = str(self.view_box.currentData() or "grid")
         self.set_view_mode(mode)
         self.view_mode_changed.emit(mode)
+
+    def show_subtitle_progress(self, title: str, percent: int, message: str) -> None:
+        """Muestra o actualiza la barra de progreso del subtitulador."""
+        self.sub_title.setText(strings.UI_SUB_BANNER_TITLE.format(title=title))
+        self.sub_status.setText(message)
+        if percent < 0:
+            self.sub_bar.setRange(0, 0)
+        else:
+            self.sub_bar.setRange(0, 100)
+            self.sub_bar.setValue(max(0, min(100, percent)))
+        self.sub_panel.setVisible(True)
+
+    def hide_subtitle_progress(self) -> None:
+        self.sub_panel.setVisible(False)
 
     # --- datos
 

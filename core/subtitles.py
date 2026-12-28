@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import urllib.parse
 import urllib.request
 import zipfile
@@ -15,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from core.tools import locate
+
+ProgressCallback = Callable[[int, str], None]  # percent (-1 = indeterminado), texto
 
 WHISPER_CUDA_URL = (
     "https://github.com/ggml-org/whisper.cpp/releases/download/"
@@ -31,6 +34,7 @@ WHISPER_MODEL_NAME = "ggml-small.bin"
 
 _CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _LANG_RE = re.compile(r"auto-detected language:\s*([a-z]{2})", re.IGNORECASE)
+_PROG_RE = re.compile(r"progress\s*=\s*(\d+)\s*%", re.IGNORECASE)
 _MARKER = " ||| "
 _BATCH_CHARS = 1400
 
@@ -63,11 +67,21 @@ def has_nvidia_gpu() -> bool:
         return False
 
 
+class SubtitleCanceled(SubtitleError):
+    """La persona canceló la generación de subtítulos."""
+
+
+def _check_cancel(cancel: threading.Event | None) -> None:
+    if cancel is not None and cancel.is_set():
+        raise SubtitleCanceled("Generación de subtítulos cancelada.")
+
+
 def _download_file(
     url: str,
     dest: Path,
-    on_status: Callable[[str], None] | None = None,
+    on_progress: ProgressCallback | None = None,
     label: str = "",
+    cancel: threading.Event | None = None,
 ) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
@@ -80,17 +94,26 @@ def _download_file(
             done = 0
             last_pct = -1
             while True:
+                _check_cancel(cancel)
                 chunk = resp.read(256 * 1024)
                 if not chunk:
                     break
                 out.write(chunk)
                 done += len(chunk)
-                if total > 0 and on_status is not None and label:
+                if total > 0 and on_progress is not None and label:
                     pct = int(done * 100 / total)
-                    if pct >= last_pct + 10:
+                    if pct != last_pct:
                         last_pct = pct
-                        on_status(f"{label} ({pct}%)")
+                        mb_done = done / 1_048_576
+                        mb_total = total / 1_048_576
+                        on_progress(
+                            pct,
+                            f"{label}: {pct}% ({mb_done:.0f}/{mb_total:.0f} MB)",
+                        )
         part.replace(dest)
+    except SubtitleCanceled:
+        part.unlink(missing_ok=True)
+        raise
     except Exception as exc:
         part.unlink(missing_ok=True)
         raise SubtitleError(
@@ -108,7 +131,8 @@ def _find_whisper_exe(bin_dir: Path) -> Path | None:
 
 def ensure_whisper(
     base_dir: Path,
-    on_status: Callable[[str], None] | None = None,
+    on_progress: ProgressCallback | None = None,
+    cancel: threading.Event | None = None,
 ) -> tuple[Path, Path, bool]:
     """Asegura whisper.cpp y el modelo `small`; devuelve (exe, model, gpu)."""
     whisper_dir = base_dir / "whisper"
@@ -122,10 +146,12 @@ def ensure_whisper(
             if gpu
             else "Descargando motor de voz (CPU)"
         )
-        if on_status:
-            on_status(f"{label}…")
+        if on_progress:
+            on_progress(0, f"{label}…")
         zip_path = whisper_dir / ("whisper-cuda.zip" if gpu else "whisper-cpu.zip")
-        _download_file(url, zip_path, on_status, label)
+        _download_file(url, zip_path, on_progress, label, cancel)
+        if on_progress:
+            on_progress(-1, "Descomprimiendo motor de voz…")
         bin_dir.mkdir(parents=True, exist_ok=True)
         try:
             with zipfile.ZipFile(zip_path) as archive:
@@ -140,13 +166,14 @@ def ensure_whisper(
 
     model = whisper_dir / WHISPER_MODEL_NAME
     if not model.is_file() or model.stat().st_size < 10_000_000:
-        if on_status:
-            on_status("Descargando modelo de voz (solo la primera vez)…")
+        if on_progress:
+            on_progress(0, "Descargando modelo de voz (solo la primera vez)…")
         _download_file(
             WHISPER_MODEL_URL,
             model,
-            on_status,
+            on_progress,
             "Descargando modelo de voz",
+            cancel,
         )
     return exe, model, gpu
 
@@ -196,15 +223,22 @@ def _translate_request(text: str, target: str = "es") -> str:
     )
 
 
-def translate_lines(lines: list[str], target: str = "es") -> list[str]:
+def translate_lines(
+    lines: list[str],
+    target: str = "es",
+    on_progress: ProgressCallback | None = None,
+    cancel: threading.Event | None = None,
+) -> list[str]:
     """Traduce una lista de frases preservando exactamente el número de elementos."""
     if not lines:
         return []
+    total = len(lines)
     result: list[str] = []
     batch: list[str] = []
     size = 0
 
     def flush(chunk: list[str]) -> list[str]:
+        _check_cancel(cancel)
         if not chunk:
             return []
         joined = _MARKER.join(item.replace("\n", " ").strip() for item in chunk)
@@ -218,6 +252,7 @@ def translate_lines(lines: list[str], target: str = "es") -> list[str]:
         # Respaldo línea por línea si el lote se desalineó
         out: list[str] = []
         for item in chunk:
+            _check_cancel(cancel)
             try:
                 out.append(_translate_request(item, target).strip() or item)
             except Exception:
@@ -228,11 +263,19 @@ def translate_lines(lines: list[str], target: str = "es") -> list[str]:
         clean = line.replace("\n", " ").strip()
         if batch and size + len(clean) + len(_MARKER) > _BATCH_CHARS:
             result.extend(flush(batch))
+            if on_progress:
+                pct = int(len(result) * 100 / total)
+                on_progress(
+                    pct,
+                    f"Traduciendo al español: {len(result)}/{total} líneas ({pct}%)",
+                )
             batch, size = [], 0
         batch.append(clean)
         size += len(clean) + len(_MARKER)
     if batch:
         result.extend(flush(batch))
+        if on_progress:
+            on_progress(100, f"Traduciendo al español: {len(result)}/{total} líneas")
     return result
 
 
@@ -272,8 +315,16 @@ def _extract_wav(video_path: Path, wav_path: Path) -> None:
 
 
 def _run_whisper(
-    exe: Path, model: Path, wav_path: Path, out_base: Path, *, no_gpu: bool = False
-) -> subprocess.CompletedProcess[str]:
+    exe: Path,
+    model: Path,
+    wav_path: Path,
+    out_base: Path,
+    *,
+    no_gpu: bool = False,
+    on_progress: ProgressCallback | None = None,
+    label: str = "Transcribiendo audio",
+    cancel: threading.Event | None = None,
+) -> tuple[int, str]:
     cmd = [
         str(exe),
         "-m",
@@ -282,6 +333,7 @@ def _run_whisper(
         str(wav_path),
         "-l",
         "auto",
+        "-pp",
         "-osrt",
         "-of",
         str(out_base),
@@ -290,51 +342,90 @@ def _run_whisper(
     ]
     if no_gpu:
         cmd.append("-ng")
-    return subprocess.run(
+    proc = subprocess.Popen(
         cmd,
         cwd=str(exe.parent),
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
         encoding="utf-8",
         errors="replace",
         creationflags=_CREATE_NO_WINDOW,
     )
+    lines: list[str] = []
+    assert proc.stdout is not None
+    try:
+        for line in proc.stdout:
+            if cancel is not None and cancel.is_set():
+                proc.terminate()
+                try:
+                    proc.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                raise SubtitleCanceled("Generación de subtítulos cancelada.")
+            lines.append(line)
+            match = _PROG_RE.search(line)
+            if match and on_progress is not None:
+                pct = max(0, min(100, int(match.group(1))))
+                on_progress(pct, f"{label}: {pct}%")
+    finally:
+        proc.stdout.close()
+    code = proc.wait()
+    return code, "".join(lines)
 
 
 def generate_spanish_srt(
     video_path: Path,
     data_dir: Path,
-    on_status: Callable[[str], None] | None = None,
+    on_progress: ProgressCallback | None = None,
+    cancel: threading.Event | None = None,
 ) -> Path:
     """Genera `<video>.es.srt` junto al video usando Whisper local y traducción."""
     if not video_path.is_file():
         raise SubtitleError("El archivo de video ya no existe en disco.")
 
-    exe, model, gpu = ensure_whisper(data_dir, on_status)
+    exe, model, gpu = ensure_whisper(data_dir, on_progress, cancel)
 
     with tempfile.TemporaryDirectory(prefix="descargador-sub-") as tmp:
         tmp_dir = Path(tmp)
         wav = tmp_dir / "audio.wav"
         out_base = tmp_dir / "subs"
-        if on_status:
-            on_status("Extrayendo audio del video…")
+        _check_cancel(cancel)
+        if on_progress:
+            on_progress(-1, "Extrayendo audio del video…")
         _extract_wav(video_path, wav)
+        _check_cancel(cancel)
 
-        if on_status:
-            on_status(
-                "Transcribiendo audio con GPU NVIDIA…"
-                if gpu
-                else "Transcribiendo audio…"
-            )
-        proc = _run_whisper(exe, model, wav, out_base, no_gpu=False)
+        label = "Transcribiendo con GPU NVIDIA" if gpu else "Transcribiendo audio (CPU)"
+        if on_progress:
+            on_progress(0, f"{label}…")
+        code, output = _run_whisper(
+            exe,
+            model,
+            wav,
+            out_base,
+            no_gpu=False,
+            on_progress=on_progress,
+            label=label,
+            cancel=cancel,
+        )
         srt_tmp = out_base.with_suffix(".srt")
-        if (proc.returncode != 0 or not srt_tmp.is_file()) and gpu:
-            if on_status:
-                on_status("Reintentando transcripción en CPU…")
-            proc = _run_whisper(exe, model, wav, out_base, no_gpu=True)
+        if (code != 0 or not srt_tmp.is_file()) and gpu:
+            if on_progress:
+                on_progress(0, "Reintentando transcripción en CPU…")
+            code, output = _run_whisper(
+                exe,
+                model,
+                wav,
+                out_base,
+                no_gpu=True,
+                on_progress=on_progress,
+                label="Transcribiendo audio (CPU)",
+                cancel=cancel,
+            )
 
-        if proc.returncode != 0 or not srt_tmp.is_file():
-            detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        if code != 0 or not srt_tmp.is_file():
+            detail = output.strip().splitlines()
             reason = detail[-1][:140] if detail else "error de Whisper"
             raise SubtitleError(f"No se pudo transcribir el audio: {reason}")
 
@@ -343,11 +434,16 @@ def generate_spanish_srt(
         if not cues:
             raise SubtitleError("No se detectó voz suficiente para generar subtítulos.")
 
-        lang = detect_language((proc.stderr or "") + "\n" + (proc.stdout or ""))
+        lang = detect_language(output)
         if lang != "es":
-            if on_status:
-                on_status(f"Traduciendo {len(cues)} líneas al español…")
-            translated = translate_lines([c.text for c in cues], target="es")
+            if on_progress:
+                on_progress(0, f"Traduciendo {len(cues)} líneas al español…")
+            translated = translate_lines(
+                [c.text for c in cues],
+                target="es",
+                on_progress=on_progress,
+                cancel=cancel,
+            )
             cues = [
                 Cue(index=c.index, timing=c.timing, text=t)
                 for c, t in zip(cues, translated, strict=True)

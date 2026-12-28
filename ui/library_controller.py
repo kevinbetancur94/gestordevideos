@@ -31,8 +31,9 @@ LIMIT = 500
 
 
 class _SubtitleSignals(QObject):
-    status = Signal(str)
+    progress = Signal(int, str)
     done = Signal(str)
+    canceled = Signal()
     failed = Signal(str)
 
 
@@ -44,13 +45,17 @@ class LibraryController:
         self._ticket = 0
         self._devices: list[str] = []
         self._sub_busy = False
+        self._sub_title = ""
+        self._sub_cancel: threading.Event | None = None
         self._sub_signals = _SubtitleSignals(main.window)
-        self._sub_signals.status.connect(main.window.toasts.show)
+        self._sub_signals.progress.connect(self._sub_progress)
         self._sub_signals.done.connect(self._sub_done)
+        self._sub_signals.canceled.connect(self._sub_canceled)
         self._sub_signals.failed.connect(self._sub_failed)
         view.play.connect(lambda id: self._open(id, Action.PLAY))
         view.folder.connect(lambda id: self._open(id, Action.OPEN_FOLDER))
         view.subtitles.connect(self._generate_subtitles)
+        view.cancel_subtitles.connect(self._cancel_subtitles)
         view.edit_tags.connect(self._edit_tags)
         view.recommend.connect(self._recommend)
         view.open_link.connect(self._open_link)
@@ -203,25 +208,50 @@ class LibraryController:
             self.main.window.toasts.show(strings.UI_SUB_MISSING)
             return
         self._sub_busy = True
+        self._sub_title = (download.title or Path(download.path).stem)[:80]
+        cancel = threading.Event()
+        self._sub_cancel = cancel
         video = Path(download.path)
         data_dir = user_paths().base
-        self.main.window.toasts.show(strings.UI_SUB_START)
+        self.view.show_subtitle_progress(self._sub_title, -1, strings.UI_SUB_START)
 
         def run() -> None:
             try:
                 out = subtitles.generate_spanish_srt(
-                    video, data_dir, on_status=self._sub_signals.status.emit
+                    video,
+                    data_dir,
+                    on_progress=self._sub_signals.progress.emit,
+                    cancel=cancel,
                 )
                 self._sub_signals.done.emit(out.name)
+            except subtitles.SubtitleCanceled:
+                self._sub_signals.canceled.emit()
             except Exception as exc:
                 self._sub_signals.failed.emit(str(exc))
 
         threading.Thread(target=run, daemon=True).start()
 
+    def _cancel_subtitles(self) -> None:
+        if self._sub_cancel is not None:
+            self._sub_cancel.set()
+
+    def _sub_progress(self, percent: int, message: str) -> None:
+        self.view.show_subtitle_progress(self._sub_title, percent, message)
+
     def _sub_done(self, filename: str) -> None:
         self._sub_busy = False
+        self._sub_cancel = None
+        self.view.hide_subtitle_progress()
         self.main.window.toasts.show(strings.UI_SUB_DONE.format(name=filename))
+
+    def _sub_canceled(self) -> None:
+        self._sub_busy = False
+        self._sub_cancel = None
+        self.view.hide_subtitle_progress()
+        self.main.window.toasts.show(strings.UI_SUB_CANCELED)
 
     def _sub_failed(self, reason: str) -> None:
         self._sub_busy = False
+        self._sub_cancel = None
+        self.view.hide_subtitle_progress()
         self.main.window.toasts.show(strings.UI_SUB_ERROR.format(reason=reason))
