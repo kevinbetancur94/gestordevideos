@@ -128,6 +128,9 @@ def main() -> int:
     app = dist / "descargador"
     add_ffmpeg(app / "bin", work)
     add_aria2c(app / "bin", work)
+    ext_src = ROOT / "extension"
+    if ext_src.is_dir():
+        shutil.copytree(ext_src, app / "extension", dirs_exist_ok=True)
     print(ytdlp.update(app / "bin" / f"yt-dlp{SUFFIX}"))
     if not options.sin_prueba:
         problems = smoke.check(app)

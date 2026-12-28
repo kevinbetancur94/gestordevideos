@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Descargador — Conector Chrome",
+  "version": "1.0.0",
+  "description": "Detecta videos HLS (.m3u8) y MP4 en cualquier página y los envía a tu app Descargador (o los baja directo en Chrome).",
+  "permissions": [
+    "webRequest",
+    "declarativeNetRequest",
+    "storage",
+    "tabs",
+    "downloads"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Descargador"
+  }
+}

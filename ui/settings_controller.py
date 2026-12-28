@@ -1,9 +1,14 @@
 """Conecta la vista Ajustes con la API: cargar, guardar, restablecer y cookies."""
 
+import sys
+from pathlib import Path
+
 from pydantic import ValidationError
 
 import strings
+from api.security import load_credentials
 from core.api_schema import CookieDomain, Settings, SyncCheck
+from core.storage.paths import user_paths
 from ui import app_update, nav, ytdlp_actions
 from ui.controller import Controller
 from ui.thumbs import loader
@@ -29,6 +34,8 @@ class SettingsController:
         view.update_app.connect(lambda: app_update.check(main, silent=False))
         view.update_ytdlp.connect(lambda: ytdlp_actions.update(main))
         view.restore_ytdlp.connect(lambda: ytdlp_actions.restore(main))
+        view.copy_ext_key.connect(self.copy_ext_key)
+        view.open_ext_folder.connect(self.open_ext_folder)
         main.events.connected.connect(self.load)
         main.window.sidebar.selected.connect(self._entered)
 
@@ -109,6 +116,22 @@ class SettingsController:
     def clear_thumbnails(self) -> None:
         loader.clear()
         self.main.window.toasts.show(strings.UI_TOAST_THUMBS_CLEARED)
+
+    def copy_ext_key(self) -> None:
+        token, port = load_credentials(user_paths().api)
+        self.dialogs.copy_text(f"{port}|{token}")
+        self.main.window.toasts.show(strings.UI_EXT_KEY_COPIED)
+
+    def open_ext_folder(self) -> None:
+        candidates = [
+            Path(sys.executable).resolve().parent / "extension",
+            Path(__file__).resolve().parent.parent / "extension",
+        ]
+        folder = next((p for p in candidates if p.is_dir()), None)
+        if folder is None:
+            self.main.window.toasts.show(strings.UI_EXT_FOLDER_MISSING)
+            return
+        self.dialogs.open_local(folder)
 
     def delete_domain(self, domain: str) -> None:
         def done(_: object) -> None:

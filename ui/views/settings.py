@@ -58,6 +58,8 @@ class SettingsView(QWidget):
     tips_changed = Signal(bool)
     edit_sources = Signal()
     check_sources = Signal()
+    copy_ext_key = Signal()
+    open_ext_folder = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -114,6 +116,13 @@ class SettingsView(QWidget):
             self.sources_button,
             self.check_sources_button,
         )
+        self.ext_key_button = _button(strings.UI_EXT_COPY_KEY)
+        self.ext_folder_button = _button(strings.UI_EXT_OPEN_FOLDER)
+        self.form.append(
+            strings.UI_EXT_SECTION,
+            self.ext_key_button,
+            self.ext_folder_button,
+        )
         self.form.append(
             strings.UI_SET_ABOUT,
             self.about,
@@ -169,6 +178,8 @@ class SettingsView(QWidget):
         self.clear_button.clicked.connect(self.clear_thumbnails)
         self.sources_button.clicked.connect(self.edit_sources)
         self.check_sources_button.clicked.connect(self.check_sources)
+        self.ext_key_button.clicked.connect(self.copy_ext_key)
+        self.ext_folder_button.clicked.connect(self.open_ext_folder)
         self.app_button.clicked.connect(self.update_app)
         self.update_button.clicked.connect(self.update_ytdlp)
         self.restore_button.clicked.connect(self.restore_ytdlp)

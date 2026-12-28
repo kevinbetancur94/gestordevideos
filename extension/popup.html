@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Descargador</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 380px;
+      min-height: 220px;
+      max-height: 540px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #121016;
+      color: #F4F1F8;
+      padding: 12px;
+      overflow-y: auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    h1 { font-size: 15px; font-weight: 700; color: #F9A8D4; }
+    .pill {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #231D2B;
+      border: 1px solid #382E45;
+      cursor: pointer;
+    }
+    .pill.ok { color: #6EE7B7; border-color: #065F46; }
+    .pill.err { color: #FCA5A5; border-color: #7F1D1D; }
+    .config {
+      display: none;
+      background: #1B1722;
+      border: 1px solid #32283E;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+    .config.open { display: block; }
+    .config p { font-size: 11.5px; color: #B8AEC7; margin-bottom: 6px; line-height: 1.35; }
+    .row { display: flex; gap: 6px; }
+    input[type="text"] {
+      flex: 1;
+      background: #121016;
+      border: 1px solid #3D314C;
+      color: #FFF;
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    button {
+      border: none;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: #2A2235;
+      color: #F4F1F8;
+    }
+    button:hover { background: #382E45; }
+    button.primary { background: #E11D48; color: #FFF; }
+    button.primary:hover { background: #BE123C; }
+    button.alt { background: #7C3AED; color: #FFF; }
+    button.alt:hover { background: #6D28D9; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    .page-bar {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .page-bar button { flex: 1; }
+    .empty {
+      text-align: center;
+      color: #9E93AE;
+      font-size: 12.5px;
+      padding: 24px 10px;
+      line-height: 1.45;
+    }
+    .card {
+      background: #1B1722;
+      border: 1px solid #2E2639;
+      border-radius: 10px;
+      padding: 9px;
+      margin-bottom: 8px;
+    }
+    .meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #3B1D36;
+      color: #F472B6;
+    }
+    .name {
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+    .sub {
+      font-size: 11px;
+      color: #9E93AE;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 7px;
+    }
+    .actions { display: flex; gap: 6px; }
+    .actions button { flex: 1; font-size: 11.5px; padding: 6px 8px; }
+    .status {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #A7F3D0;
+    }
+    .status.err { color: #FCA5A5; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⬇ Descargador</h1>
+    <span id="connPill" class="pill">Comprobando…</span>
+  </header>
+
+  <div id="configBox" class="config">
+    <p>En tu app de PC ve a <b>Ajustes → Extensión de Chrome → Copiar clave de conexión</b> y pégala aquí:</p>
+    <div class="row">
+      <input id="keyInput" type="text" placeholder="8787|tu-token-aqui" />
+      <button id="saveKey" class="primary">Guardar</button>
+    </div>
+  </div>
+
+  <div class="page-bar">
+    <button id="sendPage" class="primary">⬇ Enviar esta página</button>
+    <button id="clearList" title="Limpiar lista">Limpiar</button>
+  </div>
+
+  <div id="list"></div>
+  <script src="popup.js"></script>
+</body>
+</html>
