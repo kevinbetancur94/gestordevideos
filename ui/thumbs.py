@@ -1,8 +1,10 @@
 """Descarga y caché de miniaturas, siempre fuera del hilo de la interfaz."""
 
+import hashlib
 import ipaddress
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections import OrderedDict
@@ -95,18 +97,22 @@ def _http_client() -> tuple[httpx.Client, bool]:
 
 
 def _decode_avif(data: bytes) -> bytes:
-    """Convierte AVIF/HEIF a JPEG en memoria con ffmpeg (Qt no lee AVIF)."""
+    """Convierte AVIF/HEIF a JPEG con ffmpeg (archivo temporal para soportar seek)."""
     ffmpeg = locate("ffmpeg")
     if not ffmpeg:
         return data
+    tmp_path: Path | None = None
     try:
+        with tempfile.NamedTemporaryFile(suffix=".avif", delete=False) as tmp:
+            tmp.write(data)
+            tmp_path = Path(tmp.name)
         done = subprocess.run(
             [
                 ffmpeg,
                 "-v",
                 "error",
                 "-i",
-                "pipe:0",
+                str(tmp_path),
                 "-frames:v",
                 "1",
                 "-f",
@@ -115,13 +121,15 @@ def _decode_avif(data: bytes) -> bytes:
                 "mjpeg",
                 "pipe:1",
             ],
-            input=data,
             capture_output=True,
             timeout=5,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except (OSError, subprocess.TimeoutExpired):
         return data
+    finally:
+        if tmp_path is not None:
+            tmp_path.unlink(missing_ok=True)
     return done.stdout if done.returncode == 0 and done.stdout else data
 
 
@@ -241,7 +249,14 @@ class _Job(QRunnable):
 
     @Slot()
     def run(self) -> None:
-        self.loader.fetched.emit(self.url, self.loader.fetch(self.url) or b"")
+        cached = self.loader._read_disk(self.url)
+        if cached is not None:
+            self.loader.fetched.emit(self.url, cached)
+            return
+        data = self.loader.fetch(self.url) or b""
+        if data:
+            self.loader._write_disk(self.url, data)
+        self.loader.fetched.emit(self.url, data)
 
 
 class ThumbLoader(QObject):
@@ -259,6 +274,8 @@ class ThumbLoader(QObject):
         self._failed: set[str] = set()
         self._tries: dict[str, int] = {}
         self.log_path: Path | None = None  # registro de fallos; lo fija la aplicación
+        self.cache_dir: Path | None = None  # caché en disco opcional
+        self.disk_cache_enabled: bool = True
         self._pool = QThreadPool(self)
         self._pool.setMaxThreadCount(THREADS)
         self.fetched.connect(self._store)
@@ -296,12 +313,50 @@ class ThumbLoader(QObject):
         except OSError:
             pass  # el registro es una ayuda: sin él todo sigue igual
 
+    def _disk_path(self, url: str) -> Path | None:
+        if self.cache_dir is None or not self.disk_cache_enabled:
+            return None
+        digest = hashlib.sha1(url.encode("utf-8", "ignore")).hexdigest()
+        return self.cache_dir / f"{digest}.img"
+
+    def set_disk_cache(self, enabled: bool) -> None:
+        """Activa o desactiva la caché en disco; al apagarla borra los archivos."""
+        self.disk_cache_enabled = enabled
+        if not enabled and self.cache_dir is not None and self.cache_dir.is_dir():
+            for file in self.cache_dir.glob("*.img"):
+                file.unlink(missing_ok=True)
+
+    def _read_disk(self, url: str) -> bytes | None:
+        path = self._disk_path(url)
+        if path is None or not path.is_file():
+            return None
+        try:
+            return path.read_bytes()
+        except OSError:
+            return None
+
+    def _write_disk(self, url: str, data: bytes) -> None:
+        path = self._disk_path(url)
+        if path is None or len(data) > MAX_BYTES:
+            return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            files = sorted(path.parent.glob("*.img"), key=lambda p: p.stat().st_mtime)
+            for old in files[:-250]:
+                old.unlink(missing_ok=True)
+        except OSError:
+            pass
+
     def clear(self) -> None:
         """Olvida todo lo descargado; se volverá a pedir al mostrarlo."""
         self.images.clear()
         self._asked.clear()
         self._failed.clear()
         self._tries.clear()
+        if self.cache_dir is not None and self.cache_dir.is_dir():
+            for file in self.cache_dir.glob("*.img"):
+                file.unlink(missing_ok=True)
         self.cleared.emit()
 
     @Slot(str, bytes)

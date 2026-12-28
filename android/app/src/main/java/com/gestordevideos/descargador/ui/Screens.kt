@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -97,11 +98,25 @@ fun DownloadsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = "Descargas",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Descargas",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            val freeGb = remember(tasks.size) { manager.freeSpaceGb() }
+            if (freeGb > 0.0) {
+                Text(
+                    text = String.format("Libre: %.1f GB", freeGb),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
 
         if (!engineReady) {
             Text(
@@ -167,25 +182,48 @@ fun DownloadsScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(tasks, key = { it.id }) { task ->
-                TaskCard(task)
+                TaskCard(
+                    task = task,
+                    onCancel = { manager.cancel(task.id) },
+                    onRetry = { manager.retry(task) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun TaskCard(task: DownloadTask) {
+private fun TaskCard(
+    task: DownloadTask,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = task.title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (task.status == TaskStatus.RUNNING) {
+                    IconButton(onClick = onCancel) {
+                        Icon(Icons.Default.Close, contentDescription = "Cancelar")
+                    }
+                } else if (task.status == TaskStatus.ERROR) {
+                    IconButton(onClick = onRetry) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Reintentar")
+                    }
+                }
+            }
             if (task.status == TaskStatus.RUNNING) {
                 LinearProgressIndicator(
                     progress = { task.progress },

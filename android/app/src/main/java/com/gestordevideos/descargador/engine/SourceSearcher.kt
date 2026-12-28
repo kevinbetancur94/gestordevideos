@@ -61,6 +61,9 @@ object SourceSearcher {
     private val notVideoRegex = Regex("""/categor(?:y|ies)/|/video\?c=|/tags?/|/channels?/|/pornstars?/|/gif/|/sites/""", RegexOption.IGNORE_CASE)
     private val placeholderRegex = Regex("""blank\.|spacer\.|pixel\.|transparent|1x1""", RegexOption.IGNORE_CASE)
 
+    private const val CACHE_TTL_MS = 300_000L
+    private val searchCache = LinkedHashMap<String, Pair<Long, List<VideoResult>>>()
+
     suspend fun search(
         query: String,
         adult: Boolean,
@@ -69,7 +72,16 @@ object SourceSearcher {
     ): List<VideoResult> = withContext(Dispatchers.IO) {
         val clean = query.trim().take(100)
         if (clean.isBlank()) return@withContext emptyList()
-        val results = mutableListOf<VideoResult>()
+        val cacheKey = "${clean.lowercase()}|$adult|${onlySource.orEmpty()}"
+        if (excludeUrls.isEmpty()) {
+            synchronized(searchCache) {
+                val hit = searchCache[cacheKey]
+                if (hit != null && System.currentTimeMillis() - hit.first < CACHE_TTL_MS) {
+                    return@withContext hit.second
+                }
+            }
+        }
+        val batches = mutableListOf<List<VideoResult>>()
 
         coroutineScope {
             val jobs = mutableListOf<kotlinx.coroutines.Deferred<List<VideoResult>>>()
@@ -94,11 +106,29 @@ object SourceSearcher {
                 }
             }
 
-            jobs.awaitAll().forEach { results.addAll(it) }
+            jobs.awaitAll().filter { it.isNotEmpty() }.forEach { batches.add(it) }
         }
 
         val seen = excludeUrls.toMutableSet()
-        results.filter { seen.add(it.url) }.take(24)
+        val merged = mutableListOf<VideoResult>()
+        val maxLen = batches.maxOfOrNull { it.size } ?: 0
+        for (i in 0 until maxLen) {
+            for (b in batches) {
+                if (i < b.size && seen.add(b[i].url)) {
+                    merged += b[i]
+                }
+            }
+        }
+        val final = merged.take(24)
+        if (excludeUrls.isEmpty() && final.isNotEmpty()) {
+            synchronized(searchCache) {
+                searchCache[cacheKey] = System.currentTimeMillis() to final
+                if (searchCache.size > 30) {
+                    searchCache.remove(searchCache.keys.first())
+                }
+            }
+        }
+        final
     }
 
     suspend fun searchCategory(

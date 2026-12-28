@@ -12,7 +12,7 @@ from core.api_schema import (
     Settings,
 )
 from core.contracts import DownloadSpec, JobState, MediaInfo, RequestContext
-from ui import batch_actions, retry_actions, ytdlp_actions
+from ui import batch_actions, retry_actions, thumbs, ytdlp_actions
 from ui.api_client import ApiClient, ApiFailure
 from ui.api_events import EventStream
 from ui.dialogs import Dialogs
@@ -136,6 +136,7 @@ class Controller(QObject):
     def _got_settings(self, settings: Settings) -> None:
         self.settings = settings
         discreet.set_level(settings.discreet_level)
+        thumbs.loader.set_disk_cache(settings.cache_thumbnails)
         self.window.close_to_tray = settings.close_to_tray
         self.settings_changed.emit(settings)
         self.window.status.low_space_bytes = int(settings.low_disk_gb * 10**9)

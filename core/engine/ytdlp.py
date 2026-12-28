@@ -7,6 +7,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -138,6 +140,10 @@ class YtDlpAnalyzer:
         self.command = command or [str(default_binary())]
         self.jar = jar
         self.cookies_browser = cookies_browser
+        self._analyze_cache: dict[
+            tuple[str, str | None, str | None, str], tuple[float, MediaInfo]
+        ] = {}
+        self._cache_lock = threading.Lock()
 
     @contextmanager
     def _cookie_args(self, url: str, context: RequestContext) -> Iterator[list[str]]:
@@ -182,6 +188,12 @@ class YtDlpAnalyzer:
             )
         if context.cookie and not self.jar:
             raise ValueError("una cookie manual necesita la jarra")
+        cache_key = (url, context.proxy, context.referer, self.cookies_browser)
+        if context.cookie is None:
+            with self._cache_lock:
+                hit = self._analyze_cache.get(cache_key)
+                if hit is not None and time.monotonic() - hit[0] < 300.0:
+                    return hit[1]
         with self._cookie_args(url, context) as cookies:
             args = [
                 *self.command,
@@ -200,11 +212,17 @@ class YtDlpAnalyzer:
             ]
             output = self._run_with_fallbacks(args)
         try:
-            return parse_info(json.loads(output), url)
+            info = parse_info(json.loads(output), url)
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise EngineError(
                 ErrorCode.UNKNOWN, f"respuesta no válida: {type(error).__name__}"
             ) from None
+        if context.cookie is None:
+            with self._cache_lock:
+                self._analyze_cache[cache_key] = (time.monotonic(), info)
+                if len(self._analyze_cache) > 50:
+                    self._analyze_cache.pop(next(iter(self._analyze_cache)))
+        return info
 
     def _run_with_fallbacks(self, args: list[str]) -> str:
         try:

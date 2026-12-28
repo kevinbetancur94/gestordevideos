@@ -258,6 +258,22 @@ class DownloadManager(private val context: Context) {
         _tasks.update { list -> list.filter { it.status == TaskStatus.RUNNING } }
     }
 
+    fun cancel(taskId: String) {
+        runCatching { YoutubeDL.getInstance().destroyProcessById(taskId) }
+        updateTask(taskId) {
+            it.copy(status = TaskStatus.ERROR, message = "Cancelada")
+        }
+    }
+
+    fun retry(task: DownloadTask) {
+        _tasks.update { list -> list.filterNot { it.id == task.id } }
+        enqueue(task.url, task.preset)
+    }
+
+    fun freeSpaceGb(): Double = runCatching {
+        outputDir().usableSpace / 1_073_741_824.0
+    }.getOrDefault(0.0)
+
     fun refreshLibrary() {
         val dir = outputDir()
         val mediaExts = setOf("mp4", "mkv", "webm", "mov", "mp3", "m4a", "opus")

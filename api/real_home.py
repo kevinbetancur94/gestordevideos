@@ -1,9 +1,12 @@
 """«Para ti»: resumen semanal y búsquedas por ánimo."""
 
+import itertools
 import re
+import threading
 import time
 import urllib.error
 import urllib.request
+from collections import OrderedDict
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from datetime import UTC, datetime
@@ -98,7 +101,11 @@ class HomeEndpoints(ReactionEndpoints):
 
     def set_sources(self, items: list[Source]) -> SourceList:
         store = feeds.SourceStore(self.paths.base / feeds.FILE)
-        return SourceList(items=store.write(items), limit=feeds.MAX_SOURCES)
+        saved = store.write(items)
+        cache = self.__dict__.get("_search_cache")
+        if cache is not None:
+            cache.clear()
+        return SourceList(items=saved, limit=feeds.MAX_SOURCES)
 
     def check_sources(self) -> SourceCheckList:
         """Prueba cada fuente activa con una palabra de prueba y cuenta sus videos."""
@@ -368,8 +375,19 @@ class HomeEndpoints(ReactionEndpoints):
         self._health().record(outcome)
         items: list[Suggestion] = []
         seen = set(known)
-        for batch in results:
-            for f in batch or []:
+        batches = [
+            sorted(
+                batch,
+                key=lambda f: (bool(f.thumbnail), bool(f.duration_s)),
+                reverse=True,
+            )
+            for batch in results
+            if batch
+        ]
+        for slot in itertools.zip_longest(*batches):
+            for f in slot:
+                if f is None:
+                    continue
                 key = normalize(f.url)
                 if key in seen:
                     continue
@@ -446,6 +464,18 @@ class HomeEndpoints(ReactionEndpoints):
         explicit = adult and mine.adult
         only_yt = source == "youtube" and not explicit
         only_feed = source if source and source != "youtube" else None
+        cache = self.__dict__.setdefault("_search_cache", OrderedDict())
+        lock = self.__dict__.setdefault("_search_lock", threading.Lock())
+        cache_key = (word.casefold(), adult, mine.adult, source or "")
+        with lock:
+            hit = cache.get(cache_key)
+            if hit is not None and time.monotonic() - hit[0] < 300.0:
+                cached_items = [i for i in hit[1] if normalize(i.url) not in known]
+                return SuggestionList(
+                    items=cached_items[:MAX_SEARCH],
+                    refreshed_at=datetime.now(UTC),
+                    related_error=None,
+                )
         error = None
         found: list[Found] = []
         try:
@@ -470,9 +500,15 @@ class HomeEndpoints(ReactionEndpoints):
             *extra,
             *(_suggestion(f, reason, SuggestionKind.SEARCH) for f in found),
         ]
-        unique = {i.id: i for i in items}
+        unique = list({i.id: i for i in items}.values())[:MAX_SEARCH]
+        if unique and error is None:
+            with lock:
+                cache[cache_key] = (time.monotonic(), unique)
+                cache.move_to_end(cache_key)
+                while len(cache) > 40:
+                    cache.popitem(last=False)
         return SuggestionList(
-            items=list(unique.values())[:MAX_SEARCH],
+            items=unique,
             refreshed_at=datetime.now(UTC),
             related_error=error,
         )

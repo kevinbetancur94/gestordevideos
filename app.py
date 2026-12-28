@@ -71,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     url = (options.api or f"http://127.0.0.1:{port}").rstrip("/")
     server = ApiProcess(config / "api.log")
     thumbs.loader.log_path = config / "miniaturas-fallos.log"
+    thumbs.loader.cache_dir = config / "miniaturas-cache"
     if not options.api and not answers(url, token):
         server.start()
     window = shell.Shell(QSettings(str(config / "ventana.ini"), ini))

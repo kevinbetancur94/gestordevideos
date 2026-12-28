@@ -3,6 +3,7 @@
 import logging
 import shutil
 import threading
+import time
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -73,6 +74,27 @@ VERSION_RETRY_S = 5.0
 EngineFactory = Callable[[Settings, CookieJar], DownloadEngine]
 
 
+def _prune_old_partials(
+    partials_dir: Path, keep_ids: set[str], max_age_s: float = 7 * 86400
+) -> None:
+    """Borra subcarpetas huérfanas de `.parciales` con más de `max_age_s` segundos."""
+    if not partials_dir.is_dir():
+        return
+    cutoff = time.time() - max_age_s
+    try:
+        entries = list(partials_dir.iterdir())
+    except OSError:
+        return
+    for entry in entries:
+        if entry.name in keep_ids or not entry.is_dir():
+            continue
+        try:
+            if entry.stat().st_mtime < cutoff:
+                shutil.rmtree(entry, ignore_errors=True)
+        except OSError:
+            pass
+
+
 def default_engine(settings: Settings, jar: CookieJar) -> ChainEngine:
     """yt-dlp y, si no resuelve, el motor genérico; con lo configurado."""
     ytdlp = YtDlpEngine(
@@ -140,6 +162,17 @@ class RealBackend(
         )
         self.queue = QueueManager(self.worker, on_progress=self._advanced)
         seed_ytdlp()
+        active_ids = {
+            j.id
+            for j in self.db.search(limit=2000)[0]
+            if j.state in (*ACTIVE, JobState.QUEUED)
+        }
+        partials_dir = Path(settings.download_dir) / ".parciales"
+        threading.Thread(
+            target=_prune_old_partials,
+            args=(partials_dir, active_ids),
+            daemon=True,
+        ).start()
         self._versions = self._probe_versions()
         threading.Thread(target=self._retry_versions, daemon=True).start()
         self.registry = self.make_registry()
