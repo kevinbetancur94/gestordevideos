@@ -26,6 +26,7 @@ DIRECT = re.compile(r"\.(m3u8|mpd|mp4|webm|mkv|mov|mp3|m4a)$", re.IGNORECASE)
 RETRY_WITH_OTHER = {
     ErrorCode.UNSUPPORTED_URL,
     ErrorCode.EXTRACTOR_OUTDATED,
+    ErrorCode.FORBIDDEN_REFERER,
     ErrorCode.UNKNOWN,
 }
 
