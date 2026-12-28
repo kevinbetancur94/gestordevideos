@@ -1,6 +1,7 @@
 package com.gestordevideos.descargador
 
 import android.app.Application
+import com.gestordevideos.descargador.engine.DownloadManager
 import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -13,6 +14,8 @@ import kotlinx.coroutines.launch
 
 class DescargadorApp : Application() {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    val downloadManager: DownloadManager by lazy { DownloadManager(this) }
 
     private val _engineReady = MutableStateFlow(false)
     val engineReady: StateFlow<Boolean> = _engineReady

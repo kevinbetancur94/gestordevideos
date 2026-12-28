@@ -2,6 +2,7 @@ package com.gestordevideos.descargador.engine
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Environment
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -47,6 +48,22 @@ class DownloadManager(private val context: Context) {
     private val _library = MutableStateFlow<List<File>>(emptyList())
     val library: StateFlow<List<File>> = _library
 
+    private val cookiesFile: File
+        get() = File(context.filesDir, "cookies.txt")
+
+    fun hasCookies(): Boolean = cookiesFile.isFile && cookiesFile.length() > 0L
+
+    fun importCookies(uri: Uri): Boolean = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            cookiesFile.outputStream().use { output -> input.copyTo(output) }
+        } ?: return false
+        hasCookies()
+    }.getOrDefault(false)
+
+    fun clearCookies() {
+        cookiesFile.delete()
+    }
+
     private val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
     private val socialHosts = listOf(
         "youtube.com", "youtu.be", "tiktok.com", "instagram.com", "instagr.am",
@@ -86,6 +103,7 @@ class DownloadManager(private val context: Context) {
         val url = extractUrl(rawInput) ?: return
         val task = DownloadTask(url = url, title = url, preset = preset)
         _tasks.update { listOf(task) + it }
+        DownloadService.start(context)
         scope.launch { runDownload(task) }
     }
 
@@ -97,6 +115,9 @@ class DownloadManager(private val context: Context) {
                 addOption("-o", "${dir.absolutePath}/%(title).80s [%(id)s].%(ext)s")
                 addOption("--no-playlist")
                 addOption("--no-mtime")
+                if (hasCookies()) {
+                    addOption("--cookies", cookiesFile.absolutePath)
+                }
                 when (task.preset) {
                     QualityPreset.AUDIO -> {
                         addOption("-x")

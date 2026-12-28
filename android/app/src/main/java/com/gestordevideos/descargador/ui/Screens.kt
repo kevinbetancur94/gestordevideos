@@ -2,6 +2,13 @@ package com.gestordevideos.descargador.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -56,6 +63,8 @@ import coil.ImageLoader
 import coil.compose.AsyncImage
 import coil.decode.VideoFrameDecoder
 import coil.request.ImageRequest
+import com.gestordevideos.descargador.engine.AppUpdateCheck
+import com.gestordevideos.descargador.engine.AppUpdater
 import com.gestordevideos.descargador.engine.DownloadManager
 import com.gestordevideos.descargador.engine.DownloadTask
 import com.gestordevideos.descargador.engine.QualityPreset
@@ -197,22 +206,38 @@ private fun TaskCard(task: DownloadTask) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
     manager: DownloadManager,
     files: List<File>,
 ) {
     val context = LocalContext.current
+    var search by remember { mutableStateOf("") }
+    var sortBy by remember { mutableStateOf("recent") }
     val videoLoader = remember(context) {
         ImageLoader.Builder(context)
             .components { add(VideoFrameDecoder.Factory()) }
             .build()
     }
+    val shown = remember(files, search, sortBy) {
+        val needle = search.trim().lowercase()
+        val filtered = if (needle.isEmpty()) {
+            files
+        } else {
+            files.filter { it.nameWithoutExtension.lowercase().contains(needle) }
+        }
+        when (sortBy) {
+            "size" -> filtered.sortedByDescending { it.length() }
+            "name" -> filtered.sortedBy { it.nameWithoutExtension.lowercase() }
+            else -> filtered.sortedByDescending { it.lastModified() }
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -220,7 +245,7 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "Biblioteca (${files.size})",
+                text = "Biblioteca (${shown.size}/${files.size})",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
@@ -229,14 +254,37 @@ fun LibraryScreen(
             }
         }
 
-        if (files.isEmpty()) {
+        if (files.isNotEmpty()) {
+            OutlinedTextField(
+                value = search,
+                onValueChange = { search = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Buscar en Biblioteca…") },
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("recent" to "Recientes", "size" to "Más pesados", "name" to "A–Z").forEach { (k, label) ->
+                    FilterChip(
+                        selected = sortBy == k,
+                        onClick = { sortBy = k },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+
+        if (shown.isEmpty()) {
             Text(
-                text = "Aún no tienes videos descargados aquí. Comparte un enlace desde TikTok, Instagram, X o YouTube para empezar.",
+                text = if (files.isEmpty()) {
+                    "Aún no tienes videos descargados aquí. Comparte un enlace desde TikTok, Instagram, X o YouTube para empezar."
+                } else {
+                    "Ningún video coincide con «$search»."
+                },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(files, key = { it.absolutePath }) { file ->
+                items(shown, key = { it.absolutePath }) { file ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -301,9 +349,37 @@ fun SettingsScreen(
     syncDir: String,
     onSyncDirChange: (String) -> Unit,
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var updateNote by remember { mutableStateOf<String?>(null) }
     var updating by remember { mutableStateOf(false) }
+    var appCheck by remember { mutableStateOf<AppUpdateCheck?>(null) }
+    var checkingApp by remember { mutableStateOf(false) }
+    var hasCookies by remember { mutableStateOf(manager.hasCookies()) }
+    val hasAllFilesAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+
+    val pickCookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val ok = manager.importCookies(uri)
+            hasCookies = ok
+            Toast.makeText(
+                context,
+                if (ok) "Cookies importadas" else "No se pudo leer el archivo",
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
+
+    val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            val resolved = treeUriToPath(uri)
+            if (resolved != null) {
+                onSyncDirChange(resolved)
+            } else {
+                Toast.makeText(context, "Usa almacenamiento interno para la carpeta", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -367,6 +443,78 @@ fun SettingsScreen(
                 label = { Text("Carpeta sincronizada (Syncthing / Drive)") },
                 placeholder = { Text("/storage/emulated/0/Sync/Descargador") },
             )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickFolder.launch(null) }) {
+                    Text("Elegir carpeta")
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !hasAllFilesAccess) {
+                    Button(onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                            Uri.parse("package:${context.packageName}"),
+                        )
+                        runCatching { context.startActivity(intent) }
+                    }) {
+                        Text("Conceder permiso de archivos")
+                    }
+                }
+            }
+        }
+        item {
+            Text("Cookies (redes sociales)", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = if (hasCookies) {
+                    "cookies.txt cargado: se usará para X +18, Instagram y Facebook."
+                } else {
+                    "Opcional: importa el mismo cookies.txt de Chrome para videos privados o +18 en redes."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { pickCookies.launch(arrayOf("text/plain", "*/*")) }) {
+                    Text("Importar cookies.txt")
+                }
+                if (hasCookies) {
+                    OutlinedButton(onClick = {
+                        manager.clearCookies()
+                        hasCookies = false
+                    }) {
+                        Text("Quitar cookies")
+                    }
+                }
+            }
+        }
+        item {
+            Text("Actualizaciones", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        checkingApp = true
+                        scope.launch {
+                            appCheck = AppUpdater.check(context)
+                            checkingApp = false
+                        }
+                    },
+                    enabled = !checkingApp,
+                ) {
+                    Text(if (checkingApp) "Comprobando…" else "Buscar actualización")
+                }
+                appCheck?.downloadUrl?.let { apkUrl ->
+                    OutlinedButton(onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))) }
+                    }) {
+                        Text("Descargar APK")
+                    }
+                }
+            }
+            appCheck?.message?.let {
+                Spacer(Modifier.height(4.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall)
+            }
         }
         item {
             Text("Motor yt-dlp", style = MaterialTheme.typography.titleMedium)
@@ -411,6 +559,16 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+private fun treeUriToPath(uri: Uri): String? {
+    val docId = uri.lastPathSegment ?: return null
+    val parts = docId.split(":")
+    if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
+        val base = Environment.getExternalStorageDirectory().absolutePath
+        return if (parts[1].isBlank()) base else "$base/${parts[1]}"
+    }
+    return null
 }
 
 private fun openMedia(context: Context, file: File) {

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -62,6 +63,7 @@ import com.gestordevideos.descargador.engine.RecoSync
 import com.gestordevideos.descargador.engine.SourceSearcher
 import com.gestordevideos.descargador.engine.SyncedReco
 import com.gestordevideos.descargador.engine.VideoResult
+import com.gestordevideos.descargador.model.DefaultSources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,6 +81,7 @@ fun ForYouScreen(
 
     var query by remember { mutableStateOf("") }
     var adultMode by remember { mutableStateOf(false) }
+    var selectedSource by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var statusLine by remember { mutableStateOf("Elige una categoría o busca lo que quieras.") }
     var results by remember { mutableStateOf<List<VideoResult>>(emptyList()) }
@@ -98,7 +101,7 @@ fun ForYouScreen(
         adultMode = false
     }
 
-    fun runSearch(text: String, adult: Boolean) {
+    fun runSearch(text: String, adult: Boolean, source: String? = selectedSource) {
         val clean = text.trim()
         if (clean.isBlank()) return
         activeCategory = null
@@ -106,7 +109,11 @@ fun ForYouScreen(
         busy = true
         statusLine = "Buscando «$clean»…"
         scope.launch {
-            val found = SourceSearcher.search(clean, adult = adult && adultConfirmed)
+            val found = SourceSearcher.search(
+                clean,
+                adult = adult && adultConfirmed,
+                onlySource = source,
+            )
             results = found
             busy = false
             statusLine = if (found.isEmpty()) "Sin resultados para «$clean»." else "${found.size} videos encontrados"
@@ -115,7 +122,11 @@ fun ForYouScreen(
 
     fun runCategory(cat: Category, exclude: Set<String> = emptySet()) {
         activeCategory = cat
-        adultMode = cat.isAdult && adultConfirmed
+        val nextAdult = cat.isAdult && adultConfirmed
+        if (adultMode != nextAdult) {
+            adultMode = nextAdult
+            selectedSource = null
+        }
         busy = true
         statusLine = "Buscando ${cat.label}…"
         scope.launch {
@@ -246,13 +257,37 @@ fun ForYouScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = !adultMode,
-                        onClick = { adultMode = false },
+                        onClick = {
+                            adultMode = false
+                            selectedSource = null
+                        },
                         label = { Text("🌐 General") },
                     )
                     FilterChip(
                         selected = adultMode,
-                        onClick = { adultMode = true },
+                        onClick = {
+                            adultMode = true
+                            selectedSource = null
+                        },
                         label = { Text("🔞 Sitios +18") },
+                    )
+                }
+            }
+        }
+
+        item {
+            val sourceOptions: List<Pair<String?, String>> = if (adultMode && adultConfirmed) {
+                listOf(null to "Todos (+18)") + DefaultSources.ADULT_SOURCES.map { it.name to it.name }
+            } else {
+                listOf(null to "Todos", "youtube" to "YouTube") +
+                    DefaultSources.GENERAL_SOURCES.map { it.name to it.name }
+            }
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(sourceOptions, key = { it.first ?: "all:$adultMode" }) { (key, label) ->
+                    FilterChip(
+                        selected = selectedSource == key,
+                        onClick = { selectedSource = key },
+                        label = { Text(label) },
                     )
                 }
             }
