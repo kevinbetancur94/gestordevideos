@@ -56,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.gestordevideos.descargador.engine.Category
 import com.gestordevideos.descargador.engine.DownloadManager
 import com.gestordevideos.descargador.engine.QualityPreset
@@ -380,8 +381,25 @@ private fun VideoCard(
                     .background(Color(0xFF121016)),
             ) {
                 if (!thumbUrl.isNullOrBlank()) {
+                    val context = LocalContext.current
+                    val req = remember(thumbUrl) {
+                        val origin = runCatching {
+                            val u = Uri.parse(thumbUrl)
+                            "${u.scheme}://${u.host}/"
+                        }.getOrNull()
+                        ImageRequest.Builder(context)
+                            .data(thumbUrl)
+                            .addHeader(
+                                "User-Agent",
+                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+                            )
+                            .addHeader("Accept", "image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.5")
+                            .apply { if (origin != null) addHeader("Referer", origin) }
+                            .crossfade(true)
+                            .build()
+                    }
                     AsyncImage(
-                        model = thumbUrl,
+                        model = req,
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
