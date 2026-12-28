@@ -26,6 +26,7 @@ from core.contracts import (
     Progress,
     ProgressCallback,
 )
+from core.engine import threads
 from core.engine.options import _is_youtube, download_args, is_social, parse_progress
 from core.engine.parse import classify_error
 from core.engine.ytdlp import (
@@ -216,6 +217,16 @@ class YtDlpEngine(YtDlpAnalyzer):
             raise ValueError("una cookie manual necesita la jarra")
         work_dir.mkdir(parents=True, exist_ok=True)
         drop_half_fragments(work_dir)
+        target_url = spec.url
+        if threads.is_threads(spec.url):
+            found = threads.resolve(spec.url, proxy=spec.context.proxy)
+            if found is None:
+                raise EngineError(
+                    ErrorCode.UNSUPPORTED_URL,
+                    "no se encontró video en esa publicación de Threads",
+                )
+            target_url = found.mp4_url
+            spec = spec.model_copy(update={"variant_id": None})
         use_aria2 = (
             bool(self.aria2c)
             and spec.trim_start_s is None
@@ -235,7 +246,10 @@ class YtDlpEngine(YtDlpAnalyzer):
             if use_aria2
             else []
         )
-        with self._cookie_args(spec.url, spec.context) as cookies:
+        with self._cookie_args(target_url, spec.context) as cookies:
+            base_opts = download_args(spec, self.fragments, self.retries)
+            if target_url != spec.url:
+                base_opts = without_thumbnails(base_opts)
             args = [
                 *self.command,
                 "--ignore-config",
@@ -248,12 +262,12 @@ class YtDlpEngine(YtDlpAnalyzer):
                 str(work_dir.resolve()),
                 "--output",
                 "media.%(ext)s",
-                *download_args(spec, self.fragments, self.retries),
+                *base_opts,
                 *aria2_opts,
                 *context_args(spec.context),
                 *browser_cookie_args(self.cookies_browser),
                 *cookies,
-                spec.url,
+                target_url,
             ]
             self._attempt(args, spec, work_dir, on_progress, cancel)
             files = result_files(work_dir)

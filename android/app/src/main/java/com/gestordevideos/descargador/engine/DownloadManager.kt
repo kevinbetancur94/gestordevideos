@@ -14,8 +14,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URL
 import java.util.UUID
 
 enum class QualityPreset(val label: String) {
@@ -99,6 +102,53 @@ class DownloadManager(private val context: Context) {
         return socialHosts.any { host == it || host.endsWith(".$it") }
     }
 
+    private fun isThreads(url: String): Boolean {
+        val host = runCatching { URI(url).host?.lowercase() ?: "" }.getOrDefault("")
+        return host == "threads.com" || host == "threads.net" ||
+            host.endsWith(".threads.com") || host.endsWith(".threads.net")
+    }
+
+    private fun resolveThreads(url: String): Pair<String, String>? {
+        return runCatching {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 12_000
+                instanceFollowRedirects = true
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                )
+                setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                setRequestProperty("Sec-Fetch-Mode", "navigate")
+            }
+            val html = try {
+                if (conn.responseCode != 200) return null
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+            val vv = Regex(""""video_versions"\s*:\s*(\[[^\]]+\])""").findAll(html)
+            var mp4: String? = null
+            for (m in vv) {
+                val arr = runCatching { JSONArray(m.groupValues[1]) }.getOrNull() ?: continue
+                for (i in 0 until arr.length()) {
+                    val u = arr.optJSONObject(i)?.optString("url") ?: ""
+                    if (u.startsWith("http")) {
+                        mp4 = u
+                        break
+                    }
+                }
+                if (mp4 != null) break
+            }
+            val finalUrl = mp4 ?: return null
+            val titleMatch = Regex("""property=["']og:title["'][^>]+content=["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(html)
+            val safeTitle = (titleMatch?.groupValues?.get(1) ?: "Threads_${System.currentTimeMillis() / 1000}")
+                .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                .take(70)
+            finalUrl to safeTitle
+        }.getOrNull()
+    }
+
     fun enqueue(rawInput: String, preset: QualityPreset) {
         val url = extractUrl(rawInput) ?: return
         val task = DownloadTask(url = url, title = url, preset = preset)
@@ -111,8 +161,21 @@ class DownloadManager(private val context: Context) {
         val dir = outputDir()
         val before = dir.listFiles()?.map { it.name }?.toSet() ?: emptySet()
         try {
-            val request = YoutubeDLRequest(task.url).apply {
-                addOption("-o", "${dir.absolutePath}/%(title).80s [%(id)s].%(ext)s")
+            var targetUrl = task.url
+            var forcedName: String? = null
+            if (isThreads(task.url)) {
+                val resolved = resolveThreads(task.url)
+                    ?: throw IllegalStateException("No se encontró video en esa publicación de Threads")
+                targetUrl = resolved.first
+                forcedName = resolved.second
+            }
+            val outputPattern = if (forcedName != null) {
+                "${dir.absolutePath}/$forcedName.%(ext)s"
+            } else {
+                "${dir.absolutePath}/%(title).80s [%(id)s].%(ext)s"
+            }
+            val request = YoutubeDLRequest(targetUrl).apply {
+                addOption("-o", outputPattern)
                 addOption("--no-playlist")
                 addOption("--no-mtime")
                 if (hasCookies()) {

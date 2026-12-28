@@ -14,7 +14,14 @@ from urllib.parse import urlsplit
 
 from core.auth.cookies import Cookie, CookieJar, dump_netscape, parse_netscape
 from core.auth.redact import redact
-from core.contracts import EngineError, ErrorCode, MediaInfo, RequestContext
+from core.contracts import (
+    EngineError,
+    ErrorCode,
+    MediaInfo,
+    RequestContext,
+    Variant,
+)
+from core.engine import threads
 from core.engine.parse import classify_error, parse_info
 
 ANALYZE_TIMEOUT_S = 180
@@ -150,6 +157,29 @@ class YtDlpAnalyzer:
         context = context or RequestContext()
         if urlsplit(url).scheme not in ("http", "https"):
             raise EngineError(ErrorCode.UNSUPPORTED_URL, "solo http o https")
+        if threads.is_threads(url):
+            found = threads.resolve(url, proxy=context.proxy)
+            if found is None:
+                raise EngineError(
+                    ErrorCode.UNSUPPORTED_URL,
+                    "no se encontró video en esa publicación de Threads",
+                )
+            return MediaInfo(
+                url=url,
+                engine="yt-dlp",
+                extractor="Threads",
+                title=found.title,
+                thumbnails=[found.thumbnail] if found.thumbnail else [],
+                variants=[
+                    Variant(
+                        id="mp4",
+                        has_video=True,
+                        has_audio=True,
+                        video_codec="h264",
+                        audio_codec="aac",
+                    )
+                ],
+            )
         if context.cookie and not self.jar:
             raise ValueError("una cookie manual necesita la jarra")
         with self._cookie_args(url, context) as cookies:

@@ -217,3 +217,21 @@ def test_social_media_detection_and_browser_cookie_fallback() -> None:
         classify_error("ERROR: Instagram sent an empty media response")
         is ErrorCode.LOGIN_REQUIRED
     )
+
+
+def test_threads_html_parser_extracts_mp4_title_and_thumb() -> None:
+    from core.engine import threads
+
+    assert threads.is_threads("https://www.threads.com/share/DszYHeLBD")
+    assert threads.is_threads("https://www.threads.net/@u/post/123")
+    assert not threads.is_threads("https://www.instagram.com/reel/123")
+    html = (
+        '<meta property="og:title" content="Usuario en Threads" />'
+        '<meta property="og:image" content="https://cdn.test/t.jpg" />'
+        '"video_versions":[{"type":101,"url":"https:\\/\\/cdn.test\\/v.mp4?a=1"}]'
+    )
+    found = threads.parse_html(html)
+    assert found is not None
+    assert found.mp4_url == "https://cdn.test/v.mp4?a=1"
+    assert found.title == "Usuario en Threads"
+    assert found.thumbnail == "https://cdn.test/t.jpg"
