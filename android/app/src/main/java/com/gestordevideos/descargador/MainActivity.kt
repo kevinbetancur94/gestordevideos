@@ -34,6 +34,7 @@ import com.gestordevideos.descargador.ui.DescargadorTheme
 import com.gestordevideos.descargador.ui.DownloadsScreen
 import com.gestordevideos.descargador.ui.ForYouScreen
 import com.gestordevideos.descargador.ui.LibraryScreen
+import com.gestordevideos.descargador.ui.LibraryViewMode
 import com.gestordevideos.descargador.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
@@ -66,6 +67,9 @@ class MainActivity : ComponentActivity() {
             }
             var syncDir by remember {
                 mutableStateOf(prefs.getString("sync_dir", "") ?: "")
+            }
+            var libraryView by remember {
+                mutableStateOf(LibraryViewMode.fromKey(prefs.getString("library_view", "grid")))
             }
             val engineReady by app.engineReady.collectAsState()
             val initError by app.initError.collectAsState()
@@ -127,7 +131,15 @@ class MainActivity : ComponentActivity() {
                                 syncDir = syncDir,
                                 deviceName = deviceName,
                             )
-                            2 -> LibraryScreen(manager = manager, files = files)
+                            2 -> LibraryScreen(
+                                manager = manager,
+                                files = files,
+                                viewMode = libraryView,
+                                onViewModeChange = {
+                                    libraryView = it
+                                    prefs.edit().putString("library_view", it.key).apply()
+                                },
+                            )
                             else -> SettingsScreen(
                                 manager = manager,
                                 atmosphere = atmosphere,

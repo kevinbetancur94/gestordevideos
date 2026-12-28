@@ -9,6 +9,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -77,6 +78,7 @@ class DownloadManager(private val context: Context) {
 
     init {
         refreshLibrary()
+        scope.launch { cleanupTempFiles(24L * 3_600_000L) }
     }
 
     fun extractUrl(raw: String): String? {
@@ -263,6 +265,30 @@ class DownloadManager(private val context: Context) {
         updateTask(taskId) {
             it.copy(status = TaskStatus.ERROR, message = "Cancelada")
         }
+        scope.launch {
+            delay(350)
+            if (_tasks.value.none { it.status == TaskStatus.RUNNING }) {
+                cleanupTempFiles(0L)
+            }
+        }
+    }
+
+    fun cleanupTempFiles(maxAgeMs: Long = 0L): Int {
+        val dir = outputDir()
+        val cutoff = System.currentTimeMillis() - maxAgeMs
+        var removed = 0
+        dir.listFiles()?.forEach { file ->
+            if (!file.isFile) return@forEach
+            val lower = file.name.lowercase()
+            val isTemp = lower.endsWith(".part") ||
+                lower.endsWith(".ytdl") ||
+                lower.endsWith(".tmp") ||
+                lower.contains(".part-frag")
+            if (isTemp && (maxAgeMs <= 0L || file.lastModified() < cutoff)) {
+                if (file.delete()) removed++
+            }
+        }
+        return removed
     }
 
     fun retry(task: DownloadTask) {

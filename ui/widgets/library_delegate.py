@@ -16,9 +16,15 @@ from ui.metrics import Metrics
 from ui.thumbs import loader
 
 THUMB = QSize(232, 130)
+THUMB_LARGE = QSize(336, 189)
+THUMB_LIST = QSize(112, 63)
 PAD = 10
 TEXT_H = 84
 CARD = QSize(THUMB.width() + 2 * PAD, THUMB.height() + TEXT_H + 2 * PAD)
+CARD_LARGE = QSize(
+    THUMB_LARGE.width() + 2 * PAD, THUMB_LARGE.height() + TEXT_H + 2 * PAD
+)
+ROW_LIST_H = 80
 ICON = 28
 
 # Roles del modelo de la vista.
@@ -32,7 +38,8 @@ class LibraryDelegate(QStyledItemDelegate):
 
     def __init__(self, parent: object = None) -> None:
         super().__init__(parent)  # type: ignore[arg-type]
-        self._cache: dict[tuple[str, str, bool], QImage] = {}
+        self.mode = "grid"  # "grid", "large" o "list"
+        self._cache: dict[tuple[str, str, bool, str], QImage] = {}
         loader.cleared.connect(self._cache.clear)
         self._view = parent if isinstance(parent, QAbstractItemView) else None
         loader.ready.connect(self._arrived)
@@ -48,6 +55,11 @@ class LibraryDelegate(QStyledItemDelegate):
         option: QStyleOptionViewItem,
         index: QModelIndex | QPersistentModelIndex,
     ) -> QSize:
+        if self.mode == "large":
+            return CARD_LARGE
+        if self.mode == "list":
+            width = self._view.viewport().width() if self._view is not None else 600
+            return QSize(max(width - 8, 320), ROW_LIST_H)
         return CARD
 
     def paint(
@@ -80,12 +92,21 @@ class LibraryDelegate(QStyledItemDelegate):
         if missing:
             painter.setOpacity(0.45)
 
+        if self.mode == "list":
+            self._paint_list(painter, card, index, selected, hover)
+            painter.restore()
+            return
+
+        thumb_size = THUMB_LARGE if self.mode == "large" else THUMB
         target = QRectF(
-            card.left() + PAD - 4, card.top() + PAD - 4, THUMB.width(), THUMB.height()
+            card.left() + PAD - 4,
+            card.top() + PAD - 4,
+            thumb_size.width(),
+            thumb_size.height(),
         )
         url = index.data(THUMB_URL)
         image = loader.get(url) if url else None
-        made = self._made(url, image, selected or hover)
+        made = self._made(url, image, selected or hover, thumb_size)
         shape = QPainterPath()
         shape.addRoundedRect(target, Metrics.RADIUS_CONTROL, Metrics.RADIUS_CONTROL)
         painter.save()
@@ -175,13 +196,86 @@ class LibraryDelegate(QStyledItemDelegate):
         painter.drawText(box, int(Qt.AlignmentFlag.AlignCenter), clock)
         painter.restore()
 
+    def _paint_list(
+        self,
+        painter: QPainter,
+        card: QRectF,
+        index: QModelIndex | QPersistentModelIndex,
+        selected: bool,
+        hover: bool,
+    ) -> None:
+        palette = theme.active
+        thumb_y = card.top() + (card.height() - THUMB_LIST.height()) / 2
+        target = QRectF(
+            card.left() + 8, thumb_y, THUMB_LIST.width(), THUMB_LIST.height()
+        )
+        url = index.data(THUMB_URL)
+        image = loader.get(url) if url else None
+        made = self._made(url, image, selected or hover, THUMB_LIST)
+        shape = QPainterPath()
+        shape.addRoundedRect(target, Metrics.RADIUS_CONTROL, Metrics.RADIUS_CONTROL)
+        painter.save()
+        if made is not None:
+            painter.setClipPath(shape)
+            painter.drawImage(target.toRect(), made)
+        else:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(palette.bg_elevated))
+            painter.drawPath(shape)
+            painter.drawPixmap(
+                int(target.center().x() - 10),
+                int(target.center().y() - 10),
+                icons.pixmap("film", palette.text_muted, 20),
+            )
+        painter.restore()
+        duration = index.data(DURATION)
+        if duration:
+            self._duration_pill(painter, target, str(duration))
+
+        left = target.right() + 12
+        width = max(card.right() - left - 12, 80.0)
+        painter.setPen(QColor(palette.text_primary))
+        painter.setFont(text(Metrics.FONT_BODY, QFont.Weight.DemiBold))
+        title = index.data(Qt.ItemDataRole.DisplayRole) or ""
+        painter.drawText(
+            QRectF(left, card.top() + 8, width, 22),
+            int(Qt.AlignmentFlag.AlignVCenter),
+            painter.fontMetrics().elidedText(
+                title, Qt.TextElideMode.ElideRight, int(width)
+            ),
+        )
+        painter.setFont(text(Metrics.FONT_CAPTION))
+        painter.setPen(QColor(palette.text_secondary))
+        meta = index.data(META) or ""
+        painter.drawText(
+            QRectF(left, card.top() + 31, width, 18),
+            int(Qt.AlignmentFlag.AlignVCenter),
+            painter.fontMetrics().elidedText(
+                meta, Qt.TextElideMode.ElideRight, int(width)
+            ),
+        )
+        tags = " ".join(f"#{t}" for t in (index.data(TAGS) or []))
+        if tags:
+            painter.setPen(QColor(palette.accent))
+            painter.drawText(
+                QRectF(left, card.top() + 50, width, 18),
+                int(Qt.AlignmentFlag.AlignVCenter),
+                painter.fontMetrics().elidedText(
+                    tags, Qt.TextElideMode.ElideRight, int(width)
+                ),
+            )
+
     def _made(
-        self, url: str | None, image: QImage | None, revealed: bool
+        self,
+        url: str | None,
+        image: QImage | None,
+        revealed: bool,
+        size: QSize = THUMB,
     ) -> QImage | None:
         level = discreet.level
-        key = (url or "", level, revealed)
+        key = (url or "", level, revealed, self.mode)
         if key not in self._cache:
-            made = render(image, level, revealed, THUMB)
+            made = render(image, level, revealed, size)
             if made is None:
                 return None
             self._cache[key] = made

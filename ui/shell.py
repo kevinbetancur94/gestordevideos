@@ -44,6 +44,7 @@ RELATED_KEY = "paraTi/parecido"
 TIPS_KEY = "paraTi/retomar"
 FAVS_KEY = "paraTi/favoritas"
 FAVS_ADULT_KEY = "paraTi/favoritas18"
+LIBRARY_VIEW_KEY = "biblioteca/vista"
 
 
 def apply_theme() -> None:
@@ -129,6 +130,11 @@ class Shell(QMainWindow):
             lambda on: app_update.remember_auto(store, on)
         )
         self.downloads.open_suggestions.connect(self._go_suggestions)
+        saved_lib_view = str(store.value(LIBRARY_VIEW_KEY, "grid") or "grid")
+        self.library.set_view_mode(saved_lib_view)
+        self.library.view_mode_changed.connect(
+            lambda mode: store.setValue(LIBRARY_VIEW_KEY, mode)
+        )
         hero_on = bool(store.value(HERO_KEY, True, type=bool))
         self.suggestions.set_hero_enabled(hero_on)
         self.settings.show_hero(hero_on)

@@ -7,7 +7,7 @@ Solo muestra; qué hacen «Reproducir», «Mostrar carpeta» y «Etiquetas» lo 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QPoint, Qt, Signal
+from PySide6.QtCore import QModelIndex, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QFont, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -31,6 +31,7 @@ from ui.widgets.chips import ChipBar
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.library_delegate import (
     CARD,
+    CARD_LARGE,
     DURATION,
     ID,
     META,
@@ -56,6 +57,7 @@ class LibraryView(QWidget):
     copy_link = Signal(str)
     delete = Signal(str)
     refresh = Signal()
+    view_mode_changed = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -84,6 +86,14 @@ class LibraryView(QWidget):
             (strings.UI_LIB_SORT_BIG, "big"),
         ):
             self.sort_box.addItem(label, key)
+        self.view_box = QComboBox()
+        self.view_box.setAccessibleName("Vista de biblioteca")
+        for label, key in (
+            ("⊞ Cuadrícula", "grid"),
+            ("🖼 Iconos grandes", "large"),
+            ("☰ Lista", "list"),
+        ):
+            self.view_box.addItem(label, key)
         self.chips = ChipBar()
         self.count = QLabel()
         self.count.setProperty("role", "secondary")
@@ -101,7 +111,8 @@ class LibraryView(QWidget):
         self.list.setMouseTracking(True)
         self.list.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.list.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.list.setItemDelegate(LibraryDelegate(self.list))
+        self.delegate = LibraryDelegate(self.list)
+        self.list.setItemDelegate(self.delegate)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._menu)
         self.list.activated.connect(self._play)
@@ -119,6 +130,7 @@ class LibraryView(QWidget):
         tools.addWidget(self.search, 1)
         tools.addWidget(self.site_filter)
         tools.addWidget(self.sort_box)
+        tools.addWidget(self.view_box)
         tools.addWidget(self.count)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(Metrics.L, Metrics.L, Metrics.L, Metrics.M)
@@ -131,7 +143,34 @@ class LibraryView(QWidget):
         self.search.textChanged.connect(self._rebuild)
         self.site_filter.currentIndexChanged.connect(self._rebuild)
         self.sort_box.currentIndexChanged.connect(self._rebuild)
+        self.view_box.currentIndexChanged.connect(self._view_box_changed)
         self.chips.changed.connect(self._rebuild)
+
+    def set_view_mode(self, mode: str) -> None:
+        """Cambia entre cuadrícula, iconos grandes y lista compacta."""
+        if mode not in ("grid", "large", "list"):
+            mode = "grid"
+        idx = self.view_box.findData(mode)
+        if idx >= 0 and self.view_box.currentIndex() != idx:
+            self.view_box.blockSignals(True)
+            self.view_box.setCurrentIndex(idx)
+            self.view_box.blockSignals(False)
+        self.delegate.mode = mode
+        if mode == "list":
+            self.list.setViewMode(QListView.ViewMode.ListMode)
+            self.list.setGridSize(QSize())
+            self.list.setSpacing(2)
+        else:
+            self.list.setViewMode(QListView.ViewMode.IconMode)
+            self.list.setGridSize(CARD_LARGE if mode == "large" else CARD)
+            self.list.setSpacing(0)
+        self.list.doItemsLayout()
+        self.list.viewport().update()
+
+    def _view_box_changed(self) -> None:
+        mode = str(self.view_box.currentData() or "grid")
+        self.set_view_mode(mode)
+        self.view_mode_changed.emit(mode)
 
     # --- datos
 

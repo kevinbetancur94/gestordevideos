@@ -9,12 +9,14 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -243,11 +248,24 @@ private fun TaskCard(
     }
 }
 
+enum class LibraryViewMode(val key: String, val label: String) {
+    GRID("grid", "⊞ Cuadrícula"),
+    LARGE("large", "🖼 Grandes"),
+    LIST("list", "☰ Lista");
+
+    companion object {
+        fun fromKey(key: String?): LibraryViewMode =
+            entries.firstOrNull { it.key == key } ?: GRID
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LibraryScreen(
     manager: DownloadManager,
     files: List<File>,
+    viewMode: LibraryViewMode = LibraryViewMode.GRID,
+    onViewModeChange: (LibraryViewMode) -> Unit = {},
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -308,6 +326,15 @@ fun LibraryScreen(
                     )
                 }
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LibraryViewMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = viewMode == mode,
+                        onClick = { onViewModeChange(mode) },
+                        label = { Text(mode.label) },
+                    )
+                }
+            }
         }
 
         if (shown.isEmpty()) {
@@ -320,50 +347,172 @@ fun LibraryScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(shown, key = { it.absolutePath }) { file ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            when (viewMode) {
+                LibraryViewMode.GRID -> {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            AsyncImage(
-                                model = ImageRequest.Builder(context).data(file).build(),
-                                imageLoader = videoLoader,
-                                contentDescription = file.nameWithoutExtension,
-                                contentScale = ContentScale.Crop,
+                        gridItems(shown, key = { it.absolutePath }) { file ->
+                            val mb = String.format("%.1f MB", file.length() / 1_048_576.0)
+                            Card(
                                 modifier = Modifier
-                                    .size(width = 88.dp, height = 52.dp)
-                                    .clip(RoundedCornerShape(8.dp)),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = file.nameWithoutExtension,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                val mb = String.format("%.1f MB", file.length() / 1_048_576.0)
-                                Text(
-                                    text = "${file.extension.uppercase()} · $mb",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                    .fillMaxWidth()
+                                    .clickable { openMedia(context, file) },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            ) {
+                                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context).data(file).build(),
+                                        imageLoader = videoLoader,
+                                        contentDescription = file.nameWithoutExtension,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(16f / 9f)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                    )
+                                    Text(
+                                        text = file.nameWithoutExtension,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = "${file.extension.uppercase()} · $mb",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        IconButton(onClick = { openMedia(context, file) }, modifier = Modifier.size(34.dp)) {
+                                            Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                                        }
+                                        IconButton(onClick = { shareMedia(context, file) }, modifier = Modifier.size(34.dp)) {
+                                            Icon(Icons.Default.Share, contentDescription = "Compartir")
+                                        }
+                                        IconButton(onClick = { manager.deleteFile(file) }, modifier = Modifier.size(34.dp)) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                                        }
+                                    }
+                                }
                             }
-                            IconButton(onClick = { openMedia(context, file) }) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                        }
+                    }
+                }
+                LibraryViewMode.LARGE -> {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(shown, key = { it.absolutePath }) { file ->
+                            val mb = String.format("%.1f MB", file.length() / 1_048_576.0)
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { openMedia(context, file) },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context).data(file).build(),
+                                        imageLoader = videoLoader,
+                                        contentDescription = file.nameWithoutExtension,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(16f / 9f)
+                                            .clip(RoundedCornerShape(10.dp)),
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = file.nameWithoutExtension,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "${file.extension.uppercase()} · $mb",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        IconButton(onClick = { openMedia(context, file) }) {
+                                            Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                                        }
+                                        IconButton(onClick = { shareMedia(context, file) }) {
+                                            Icon(Icons.Default.Share, contentDescription = "Compartir")
+                                        }
+                                        IconButton(onClick = { manager.deleteFile(file) }) {
+                                            Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                                        }
+                                    }
+                                }
                             }
-                            IconButton(onClick = { shareMedia(context, file) }) {
-                                Icon(Icons.Default.Share, contentDescription = "Compartir")
-                            }
-                            IconButton(onClick = { manager.deleteFile(file) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                        }
+                    }
+                }
+                LibraryViewMode.LIST -> {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(shown, key = { it.absolutePath }) { file ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { openMedia(context, file) },
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context).data(file).build(),
+                                        imageLoader = videoLoader,
+                                        contentDescription = file.nameWithoutExtension,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier
+                                            .size(width = 88.dp, height = 52.dp)
+                                            .clip(RoundedCornerShape(8.dp)),
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = file.nameWithoutExtension,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        val mb = String.format("%.1f MB", file.length() / 1_048_576.0)
+                                        Text(
+                                            text = "${file.extension.uppercase()} · $mb",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    IconButton(onClick = { openMedia(context, file) }) {
+                                        Icon(Icons.Default.PlayArrow, contentDescription = "Reproducir")
+                                    }
+                                    IconButton(onClick = { shareMedia(context, file) }) {
+                                        Icon(Icons.Default.Share, contentDescription = "Compartir")
+                                    }
+                                    IconButton(onClick = { manager.deleteFile(file) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                                    }
+                                }
                             }
                         }
                     }
