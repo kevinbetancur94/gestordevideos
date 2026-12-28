@@ -242,6 +242,7 @@ class LibraryController:
         self._sub_busy = False
         self._sub_cancel = None
         self.view.hide_subtitle_progress()
+        self.view.refresh_badges()
         self.main.window.toasts.show(strings.UI_SUB_DONE.format(name=filename))
 
     def _sub_canceled(self) -> None:

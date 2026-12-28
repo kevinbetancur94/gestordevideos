@@ -228,6 +228,9 @@ class LibraryDelegate(QStyledItemDelegate):
                 icons.pixmap("film", palette.text_muted, 20),
             )
         painter.restore()
+        badge = index.data(BADGE)
+        if badge:
+            self._badge(painter, target, str(badge))
         duration = index.data(DURATION)
         if duration:
             self._duration_pill(painter, target, str(duration))

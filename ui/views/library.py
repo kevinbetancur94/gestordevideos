@@ -33,6 +33,7 @@ from ui.metrics import Metrics
 from ui.widgets.chips import ChipBar
 from ui.widgets.empty_state import EmptyState
 from ui.widgets.library_delegate import (
+    BADGE,
     CARD,
     CARD_LARGE,
     DURATION,
@@ -300,13 +301,34 @@ class LibraryView(QWidget):
                 formatting.clock(item.duration_s) if item.duration_s else "", DURATION
             )
             cell.setData(self.tags.get(item.id, []), TAGS)
-            cell.setData(not (item.path and Path(item.path).is_file()), MISSING)
+            missing = not (item.path and Path(item.path).is_file())
+            cell.setData(missing, MISSING)
+            cell.setData(
+                strings.UI_LIB_SUB_BADGE
+                if (not missing and self._has_subtitles(item.path))
+                else "",
+                BADGE,
+            )
             cell.setToolTip(item.title or item.url)
             self.model.appendRow(cell)
         self.count.setText(
             strings.UI_LIB_COUNT.format(shown=len(shown), total=len(self.items))
         )
         self.body.setCurrentIndex(GRID if shown else EMPTY)
+
+    def refresh_badges(self) -> None:
+        """Refresca las insignias (p. ej. tras generar subtítulos)."""
+        self._rebuild()
+
+    @staticmethod
+    def _has_subtitles(path: str | None) -> bool:
+        if not path:
+            return False
+        video = Path(path)
+        return (
+            video.with_suffix(".es.srt").is_file()
+            or video.with_suffix(".srt").is_file()
+        )
 
     @staticmethod
     def _meta(item: Download) -> str:
@@ -339,7 +361,12 @@ class LibraryView(QWidget):
         menu.addAction(strings.UI_MENU_PLAY, lambda: self.play.emit(id))
         menu.addAction(strings.UI_MENU_OPEN_FOLDER, lambda: self.folder.emit(id))
         if not bool(index.data(MISSING)):
-            menu.addAction(strings.UI_LIB_SUBTITLES, lambda: self.subtitles.emit(id))
+            sub_label = (
+                strings.UI_LIB_SUBTITLES_REDO
+                if index.data(BADGE)
+                else strings.UI_LIB_SUBTITLES
+            )
+            menu.addAction(sub_label, lambda: self.subtitles.emit(id))
         menu.addAction(strings.UI_LIB_EDIT_TAGS, lambda: self.edit_tags.emit(id))
         menu.addAction(strings.UI_LIB_OPEN_LINK, lambda: self.open_link.emit(id))
         menu.addAction(strings.UI_LIB_COPY_LINK, lambda: self.copy_link.emit(id))
