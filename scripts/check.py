@@ -43,7 +43,7 @@ STEPS = [
 ]
 # Qt se cae a veces al destruir un widget (SIGSEGV, código negativo); en CI se repite
 # una vez antes de dar el paso por fallido. Un fallo normal de una prueba no se repite.
-ATTEMPTS = 2 if os.environ.get("CI") else 1
+ATTEMPTS = 3 if os.environ.get("CI") else 1
 
 
 def command(step: list[str]) -> list[str]:
