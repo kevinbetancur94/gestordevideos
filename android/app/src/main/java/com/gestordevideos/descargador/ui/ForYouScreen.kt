@@ -121,7 +121,7 @@ fun ForYouScreen(
         scope.launch {
             val found = SourceSearcher.searchCategory(cat, excludeUrls = exclude)
             results = found
-            seenUrls = (exclude + found.map { it.url }).takeLast(60).toSet()
+            seenUrls = (exclude.toList() + found.map { it.url }).takeLast(60).toSet()
             busy = false
             statusLine = if (found.isEmpty()) "Sin más resultados en ${cat.label}." else "${cat.icon} ${cat.label} · ${found.size} videos"
         }
