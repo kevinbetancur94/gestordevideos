@@ -25,6 +25,10 @@ TIMEOUT_S = 20.0
 BACKOFF_S = 0.5
 CHUNK = 64 * 1024
 RETRYABLE = (429, 500, 502, 503, 504)
+DEFAULT_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
 
 
 class HttpStatus(Exception):
@@ -103,7 +107,11 @@ class Fetcher:
 
     def headers_for(self, url: str) -> dict[str, str]:
         c = self.context
-        found = {"Referer": c.referer, "Origin": c.origin, "User-Agent": c.user_agent}
+        found = {
+            "Referer": c.referer,
+            "Origin": c.origin,
+            "User-Agent": c.user_agent or DEFAULT_USER_AGENT,
+        }
         host = urlsplit(url).hostname or ""
         if c.cookie and family(host) == self._family:
             found["Cookie"] = c.cookie.get_secret_value()
