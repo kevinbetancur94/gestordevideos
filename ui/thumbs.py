@@ -253,7 +253,8 @@ class _Job(QRunnable):
         if cached is not None:
             self.loader.fetched.emit(self.url, cached)
             return
-        data = self.loader.fetch(self.url) or b""
+        fetch = self.loader.fetch or download
+        data = fetch(self.url) or b""
         if data:
             self.loader._write_disk(self.url, data)
         self.loader.fetched.emit(self.url, data)
@@ -266,7 +267,7 @@ class ThumbLoader(QObject):
     ready = Signal(str)
     cleared = Signal()
 
-    def __init__(self, fetch: Fetch = download) -> None:
+    def __init__(self, fetch: Fetch | None = None) -> None:
         super().__init__()
         self.fetch = fetch
         self.images: OrderedDict[str, QImage] = OrderedDict()

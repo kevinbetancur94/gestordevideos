@@ -205,7 +205,7 @@ class LibraryController:
         self._sub_busy = True
         video = Path(download.path)
         data_dir = user_paths().base
-        self.main.window.toasts.show("Preparando subtítulos en español…")
+        self.main.window.toasts.show(strings.UI_SUB_START)
 
         def run() -> None:
             try:

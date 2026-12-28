@@ -88,11 +88,11 @@ class LibraryView(QWidget):
         ):
             self.sort_box.addItem(label, key)
         self.view_box = QComboBox()
-        self.view_box.setAccessibleName("Vista de biblioteca")
+        self.view_box.setAccessibleName(strings.UI_LIB_VIEW)
         for label, key in (
-            ("⊞ Cuadrícula", "grid"),
-            ("🖼 Iconos grandes", "large"),
-            ("☰ Lista", "list"),
+            (strings.UI_LIB_VIEW_GRID, "grid"),
+            (strings.UI_LIB_VIEW_LARGE, "large"),
+            (strings.UI_LIB_VIEW_LIST, "list"),
         ):
             self.view_box.addItem(label, key)
         self.chips = ChipBar()
