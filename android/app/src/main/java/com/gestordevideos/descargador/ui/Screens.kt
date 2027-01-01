@@ -542,6 +542,7 @@ fun SettingsScreen(
     var appCheck by remember { mutableStateOf<AppUpdateCheck?>(null) }
     var checkingApp by remember { mutableStateOf(false) }
     var hasCookies by remember { mutableStateOf(manager.hasCookies()) }
+    var loginSite by remember { mutableStateOf<SocialSite?>(null) }
     val hasAllFilesAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
 
     val pickCookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -651,16 +652,26 @@ fun SettingsScreen(
             Text("Cookies (redes sociales)", style = MaterialTheme.typography.titleMedium)
             Text(
                 text = if (hasCookies) {
-                    "cookies.txt cargado: se usará para X +18, Instagram y Facebook."
+                    "Sesión guardada: se usará para X +18, Instagram, TikTok y Facebook."
                 } else {
-                    "Opcional: importa el mismo cookies.txt de Chrome para videos privados o +18 en redes."
+                    "Inicia sesión directo desde el celular (sin PC) o importa un cookies.txt."
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { pickCookies.launch(arrayOf("text/plain", "*/*")) }) {
+                SocialSite.entries.forEach { site ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { loginSite = site },
+                        label = { Text(site.label) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { pickCookies.launch(arrayOf("text/plain", "*/*")) }) {
                     Text("Importar cookies.txt")
                 }
                 if (hasCookies) {
@@ -733,6 +744,22 @@ private fun treeUriToPath(uri: Uri): String? {
         return if (parts[1].isBlank()) base else "$base/${parts[1]}"
     }
     return null
+    loginSite?.let { site ->
+        SocialLoginDialog(
+            site = site,
+            onDismiss = { loginSite = null },
+            onSaveCookies = { map ->
+                val count = manager.mergeNetscapeCookies(map)
+                hasCookies = manager.hasCookies()
+                loginSite = null
+                Toast.makeText(
+                    context,
+                    if (count > 0) "✔ $count cookies guardadas (${site.label})" else "No se detectaron cookies; inicia sesión primero.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            },
+        )
+    }
 }
 
 private fun openMedia(context: Context, file: File) {

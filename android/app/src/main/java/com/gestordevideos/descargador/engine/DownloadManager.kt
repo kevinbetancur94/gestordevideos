@@ -68,6 +68,44 @@ class DownloadManager(private val context: Context) {
         cookiesFile.delete()
     }
 
+    fun mergeNetscapeCookies(domainCookies: Map<String, String>): Int {
+        if (domainCookies.isEmpty()) return 0
+        val newDomains = domainCookies.keys.map { it.lowercase() }.toSet()
+        val kept = if (cookiesFile.isFile) {
+            runCatching {
+                cookiesFile.readLines().filter { line ->
+                    val trimmed = line.trim()
+                    if (trimmed.isEmpty() || trimmed.startsWith("#")) return@filter false
+                    val dom = trimmed.substringBefore('\t').lowercase()
+                    dom !in newDomains
+                }
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        val expiry = (System.currentTimeMillis() / 1000L) + 31_536_000L
+        val added = mutableListOf<String>()
+        for ((domain, rawHeader) in domainCookies) {
+            val seen = mutableSetOf<String>()
+            for (pair in rawHeader.split(';')) {
+                val idx = pair.indexOf('=')
+                if (idx <= 0) continue
+                val name = pair.substring(0, idx).trim()
+                val value = pair.substring(idx + 1).trim()
+                if (name.isEmpty() || !seen.add(name)) continue
+                added += "$domain\tTRUE\t/\tTRUE\t$expiry\t$name\t$value"
+            }
+        }
+        if (added.isEmpty()) return 0
+        val content = buildString {
+            appendLine("# Netscape HTTP Cookie File")
+            for (line in kept) appendLine(line)
+            for (line in added) appendLine(line)
+        }
+        cookiesFile.writeText(content)
+        return added.size
+    }
+
     private val urlRegex = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
     private val socialHosts = listOf(
         "youtube.com", "youtu.be", "tiktok.com", "instagram.com", "instagr.am",
