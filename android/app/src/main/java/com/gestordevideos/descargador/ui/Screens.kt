@@ -734,16 +734,7 @@ fun SettingsScreen(
             }
         }
     }
-}
 
-private fun treeUriToPath(uri: Uri): String? {
-    val docId = uri.lastPathSegment ?: return null
-    val parts = docId.split(":")
-    if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
-        val base = Environment.getExternalStorageDirectory().absolutePath
-        return if (parts[1].isBlank()) base else "$base/${parts[1]}"
-    }
-    return null
     loginSite?.let { site ->
         SocialLoginDialog(
             site = site,
@@ -760,6 +751,16 @@ private fun treeUriToPath(uri: Uri): String? {
             },
         )
     }
+}
+
+private fun treeUriToPath(uri: Uri): String? {
+    val docId = uri.lastPathSegment ?: return null
+    val parts = docId.split(":")
+    if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
+        val base = Environment.getExternalStorageDirectory().absolutePath
+        return if (parts[1].isBlank()) base else "$base/${parts[1]}"
+    }
+    return null
 }
 
 private fun openMedia(context: Context, file: File) {
