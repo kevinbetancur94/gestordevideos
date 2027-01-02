@@ -198,6 +198,14 @@ def needs_referer_retry(args: list[str], error: EngineError) -> bool:
     return "http error 410" in low or "410: gone" in low
 
 
+def unusual_extension_refused(args: list[str], error: EngineError) -> bool:
+    """Algunos URLs (p. ej. xHamster) terminan en `.v1700...` y yt-dlp los salta."""
+    return (
+        "allow-unsafe-ext" not in args
+        and "is unusual and will be skipped for safety reasons" in error.detail.lower()
+    )
+
+
 def remux_refused(args: list[str], error: EngineError) -> bool:
     """El contenedor pedido no admite los códecs descargados."""
     return (
@@ -354,6 +362,14 @@ class YtDlpEngine(YtDlpAnalyzer):
             ):
                 self._attempt(
                     [*args[:-1], "--referer", ref, args[-1]],
+                    spec,
+                    work_dir,
+                    on_progress,
+                    cancel,
+                )
+            elif unusual_extension_refused(args, error):
+                self._attempt(
+                    [*args[:-1], "--compat-options", "allow-unsafe-ext", args[-1]],
                     spec,
                     work_dir,
                     on_progress,
