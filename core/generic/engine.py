@@ -4,6 +4,8 @@ Reconoce por contenido, no por extensión: pide el principio de la URL con las
 cabeceras y cookies del contexto y decide si es un manifiesto o un archivo.
 """
 
+import html as html_mod
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -40,10 +42,40 @@ from core.sniffer.content import looks_like_hls, looks_like_mpd
 from core.sniffer.expiry import is_expired
 
 HEAD_BYTES = 64 * 1024
+MAX_HTML_BYTES = 512 * 1024
 EXPIRED = (401, 403, 410)
 GUEST_PROBES = 3  # cuántas de las mejores calidades se comprueban
 MAX_MANIFEST = 8_000_000
 Kind = Literal["hls", "dash", "direct"]
+
+_HTML_M3U8_RE = re.compile(
+    r"""https?://[^\s"'<>\\]+\.m3u8[^\s"'<>\\]*""", re.IGNORECASE
+)
+_HTML_SOURCE_MP4_RE = re.compile(
+    r"""<(?:source|video)\b[^>]+src=["'](https?://[^"']+\.(?:mp4|webm)[^"']*)["']""",
+    re.IGNORECASE,
+)
+_HTML_TITLE_RE = re.compile(
+    r"""<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']""",
+    re.IGNORECASE,
+)
+
+
+def extract_html_media(page: str) -> tuple[str | None, str | None]:
+    """Busca un stream `.m3u8` o `<source src=...mp4>` incrustado en HTML."""
+    unescaped = html_mod.unescape(page)
+    title_match = _HTML_TITLE_RE.search(unescaped)
+    title = title_match.group(1).strip() if title_match else None
+    m3u8s = _HTML_M3U8_RE.findall(unescaped)
+    if m3u8s:
+        m3u8s.sort(
+            key=lambda u: ("master" not in u.lower(), "playlist" not in u.lower())
+        )
+        return m3u8s[0], title
+    mp4 = _HTML_SOURCE_MP4_RE.search(unescaped)
+    if mp4:
+        return mp4.group(1), title
+    return None, title
 
 
 class Never:
@@ -63,6 +95,7 @@ class Sniffed:
     etag: str | None = None
     head: bytes = b""
     ranges: bool = False  # el servidor admite pedir rangos de bytes
+    title: str | None = None
 
 
 def status_error(error: HttpStatus) -> EngineError:
@@ -122,7 +155,7 @@ class GenericEngine:
             resolve=self.resolve,
         )
 
-    def sniff(self, fetcher: Fetcher, url: str) -> Sniffed:
+    def sniff(self, fetcher: Fetcher, url: str, *, _from_html: bool = False) -> Sniffed:
         """Pide el principio de la URL y la clasifica por contenido."""
         with fetcher.open(url) as response:
             kind_type = response.headers.get("content-type")
@@ -138,6 +171,30 @@ class GenericEngine:
                 text = (head + rest).decode("utf-8", "replace")
                 kind: Kind = "hls" if looks_like_hls(text) else "dash"
                 return Sniffed(kind, final, text, kind_type)
+            if not _from_html and kind_type and "html" in kind_type.lower():
+                buf = bytearray(head)
+                for chunk in chunks:
+                    buf.extend(chunk)
+                    if len(buf) >= MAX_HTML_BYTES:
+                        break
+                embedded, page_title = extract_html_media(
+                    buf.decode("utf-8", "replace")
+                )
+                if embedded:
+                    found = self.sniff(fetcher, embedded, _from_html=True)
+                    if page_title and not found.title:
+                        return Sniffed(
+                            found.kind,
+                            found.url,
+                            found.text,
+                            found.content_type,
+                            found.size,
+                            found.etag,
+                            found.head,
+                            found.ranges,
+                            page_title,
+                        )
+                    return found
         if not looks_like_media(kind_type, head):
             raise EngineError(
                 ErrorCode.UNSUPPORTED_URL, "no es un video ni un manifiesto"
@@ -169,7 +226,7 @@ class GenericEngine:
             url=url,
             engine=self.name,
             extractor="generic",
-            title=title_from(found.url),
+            title=found.title or title_from(found.url),
             variants=[variant],
         )
 
@@ -183,7 +240,7 @@ class GenericEngine:
             url=url,
             engine=self.name,
             extractor="generic",
-            title=title_from(found.url),
+            title=found.title or title_from(found.url),
             duration_s=None if live else duration,
             variants=variants,
             subtitles=subtitle_ids(found.text, found.url),
@@ -228,7 +285,7 @@ class GenericEngine:
             url=url,
             engine=self.name,
             extractor="generic",
-            title=title_from(found.url),
+            title=found.title or title_from(found.url),
             duration_s=duration,
             variants=variants,
             subtitles=subtitles,
