@@ -14,6 +14,7 @@ import threading
 from collections import deque
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from core.auth.cookies import CookieJar
 from core.auth.redact import redact
@@ -173,6 +174,30 @@ def without_downloader(args: list[str]) -> list[str]:
     return out
 
 
+def _origin_referer(url: str) -> str | None:
+    parts = urlsplit(url)
+    if parts.scheme in ("http", "https") and parts.netloc:
+        return f"{parts.scheme}://{parts.netloc}/"
+    return None
+
+
+def _needs_default_referer(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return host == "redtube.com" or host.endswith(".redtube.com")
+
+
+def _has_referer(args: list[str]) -> bool:
+    return "--referer" in args or any(a.lower().startswith("referer:") for a in args)
+
+
+def needs_referer_retry(args: list[str], error: EngineError) -> bool:
+    """Algunos CDNs (p. ej. RedTube) responden HTTP 410 Gone sin Referer."""
+    if _has_referer(args):
+        return False
+    low = error.detail.lower()
+    return "http error 410" in low or "410: gone" in low
+
+
 def remux_refused(args: list[str], error: EngineError) -> bool:
     """El contenedor pedido no admite los códecs descargados."""
     return (
@@ -250,6 +275,13 @@ class YtDlpEngine(YtDlpAnalyzer):
             base_opts = download_args(spec, self.fragments, self.retries)
             if target_url != spec.url:
                 base_opts = without_thumbnails(base_opts)
+            ref_opts = (
+                ["--referer", ref]
+                if not spec.context.referer
+                and _needs_default_referer(spec.url)
+                and (ref := _origin_referer(spec.url))
+                else []
+            )
             args = [
                 *self.command,
                 "--ignore-config",
@@ -264,6 +296,7 @@ class YtDlpEngine(YtDlpAnalyzer):
                 "media.%(ext)s",
                 *base_opts,
                 *aria2_opts,
+                *ref_opts,
                 *context_args(spec.context),
                 *browser_cookie_args(self.cookies_browser),
                 *cookies,
@@ -315,6 +348,16 @@ class YtDlpEngine(YtDlpAnalyzer):
                 # se reintenta con el descargador nativo de yt-dlp.
                 self._attempt(
                     without_downloader(args), spec, work_dir, on_progress, cancel
+                )
+            elif needs_referer_retry(args, error) and (
+                ref := _origin_referer(spec.url)
+            ):
+                self._attempt(
+                    [*args[:-1], "--referer", ref, args[-1]],
+                    spec,
+                    work_dir,
+                    on_progress,
+                    cancel,
                 )
             elif needs_impersonate(error) and "--impersonate" not in args:
                 self._attempt(

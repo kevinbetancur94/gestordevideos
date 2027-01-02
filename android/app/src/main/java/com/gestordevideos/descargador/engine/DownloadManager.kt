@@ -218,6 +218,10 @@ class DownloadManager(private val context: Context) {
                 addOption("-o", outputPattern)
                 addOption("--no-playlist")
                 addOption("--no-mtime")
+                val host = runCatching { URI(targetUrl).host?.lowercase() ?: "" }.getOrDefault("")
+                if (host == "redtube.com" || host.endsWith(".redtube.com")) {
+                    addOption("--referer", "https://$host/")
+                }
                 if (hasCookies()) {
                     addOption("--cookies", cookiesFile.absolutePath)
                 }
