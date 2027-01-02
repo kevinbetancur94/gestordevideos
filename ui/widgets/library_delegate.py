@@ -1,6 +1,14 @@
 """Tarjeta de la Biblioteca: miniatura 16:9, título, datos y etiquetas."""
 
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRectF, QSize, Qt, Slot
+from PySide6.QtCore import (
+    QModelIndex,
+    QPersistentModelIndex,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    Slot,
+)
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -42,12 +50,29 @@ class LibraryDelegate(QStyledItemDelegate):
         self._cache: dict[tuple[str, str, bool, str], QImage] = {}
         loader.cleared.connect(self._cache.clear)
         self._view = parent if isinstance(parent, QAbstractItemView) else None
+        self._repaint_pending = False
+        self._repaint_timer = QTimer(self)
+        self._repaint_timer.setSingleShot(True)
+        self._repaint_timer.setInterval(40)
+        self._repaint_timer.timeout.connect(self._flush_repaint)
         loader.ready.connect(self._arrived)
 
     @Slot(str)
     def _arrived(self, _url: str) -> None:
-        """Llegó una imagen: se repinta, si no la tarjeta seguía vacía."""
-        if self._view is not None:
+        """Repinta enseguida y agrupa llegadas en ráfaga para no trabar el scroll."""
+        if self._view is None:
+            return
+        if not self._repaint_timer.isActive():
+            self._view.viewport().update()
+            self._repaint_pending = False
+            self._repaint_timer.start()
+        else:
+            self._repaint_pending = True
+
+    @Slot()
+    def _flush_repaint(self) -> None:
+        if self._view is not None and self._repaint_pending:
+            self._repaint_pending = False
             self._view.viewport().update()
 
     def sizeHint(
@@ -281,5 +306,7 @@ class LibraryDelegate(QStyledItemDelegate):
             made = render(image, level, revealed, size)
             if made is None:
                 return None
+            if len(self._cache) >= 400:
+                self._cache.pop(next(iter(self._cache)))
             self._cache[key] = made
         return self._cache[key]

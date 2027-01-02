@@ -112,6 +112,9 @@ class LibraryView(QWidget):
         self.list.setResizeMode(QListView.ResizeMode.Adjust)
         self.list.setMovement(QListView.Movement.Static)
         self.list.setUniformItemSizes(True)
+        self.list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.verticalScrollBar().setSingleStep(36)
         self.list.setGridSize(CARD)
         self.list.setSpacing(0)
         self.list.setMouseTracking(True)
@@ -193,6 +196,8 @@ class LibraryView(QWidget):
             self.list.setViewMode(QListView.ViewMode.IconMode)
             self.list.setGridSize(CARD_LARGE if mode == "large" else CARD)
             self.list.setSpacing(0)
+        self.list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.list.verticalScrollBar().setSingleStep(36)
         self.list.doItemsLayout()
         self.list.viewport().update()
 

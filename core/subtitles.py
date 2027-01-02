@@ -8,6 +8,8 @@ import re
 import subprocess
 import tempfile
 import threading
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
@@ -85,40 +87,53 @@ def _download_file(
 ) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(
-        url, headers={"User-Agent": "gestordevideos/subtitles"}
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=60) as resp, part.open("wb") as out:
-            total = int(resp.headers.get("Content-Length") or 0)
-            done = 0
-            last_pct = -1
-            while True:
-                _check_cancel(cancel)
-                chunk = resp.read(256 * 1024)
-                if not chunk:
-                    break
-                out.write(chunk)
-                done += len(chunk)
-                if total > 0 and on_progress is not None and label:
-                    pct = int(done * 100 / total)
-                    if pct != last_pct:
-                        last_pct = pct
-                        mb_done = done / 1_048_576
-                        mb_total = total / 1_048_576
-                        on_progress(
-                            pct,
-                            f"{label}: {pct}% ({mb_done:.0f}/{mb_total:.0f} MB)",
-                        )
-        part.replace(dest)
-    except SubtitleCanceled:
-        part.unlink(missing_ok=True)
-        raise
-    except Exception as exc:
-        part.unlink(missing_ok=True)
-        raise SubtitleError(
-            f"No se pudo descargar {label or dest.name}: {exc}"
-        ) from exc
+    last_error: Exception | None = None
+    for attempt in range(3):
+        _check_cancel(cancel)
+        offset = part.stat().st_size if part.is_file() else 0
+        headers = {"User-Agent": "gestordevideos/subtitles"}
+        if offset > 0:
+            headers["Range"] = f"bytes={offset}-"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                status = getattr(resp, "status", 200)
+                if status != 206:
+                    offset = 0
+                remaining = int(resp.headers.get("Content-Length") or 0)
+                total = (offset + remaining) if remaining > 0 else 0
+                done = offset
+                last_pct = -1
+                mode = "ab" if offset > 0 else "wb"
+                with part.open(mode) as out:
+                    while True:
+                        _check_cancel(cancel)
+                        chunk = resp.read(256 * 1024)
+                        if not chunk:
+                            break
+                        out.write(chunk)
+                        done += len(chunk)
+                        if total > 0 and on_progress is not None and label:
+                            pct = int(done * 100 / total)
+                            if pct != last_pct:
+                                last_pct = pct
+                                mb_done = done / 1_048_576
+                                mb_total = total / 1_048_576
+                                mb = f"{mb_done:.0f}/{mb_total:.0f} MB"
+                                on_progress(pct, f"{label}: {pct}% ({mb})")
+            part.replace(dest)
+            return
+        except SubtitleCanceled:
+            part.unlink(missing_ok=True)
+            raise
+        except Exception as exc:
+            last_error = exc
+            if attempt < 2:
+                time.sleep(1.5 * (attempt + 1))
+    part.unlink(missing_ok=True)
+    raise SubtitleError(
+        f"No se pudo descargar {label or dest.name}: {last_error}"
+    ) from last_error
 
 
 def _find_whisper_exe(bin_dir: Path) -> Path | None:
@@ -129,40 +144,52 @@ def _find_whisper_exe(bin_dir: Path) -> Path | None:
     return None
 
 
+def _ensure_binary(
+    whisper_dir: Path,
+    *,
+    gpu: bool,
+    on_progress: ProgressCallback | None = None,
+    cancel: threading.Event | None = None,
+) -> Path:
+    bin_dir = whisper_dir / ("bin-cuda" if gpu else "bin-cpu")
+    exe = _find_whisper_exe(bin_dir) if bin_dir.is_dir() else None
+    if exe is not None:
+        return exe
+    url = WHISPER_CUDA_URL if gpu else WHISPER_CPU_URL
+    label = (
+        "Descargando motor de voz (GPU NVIDIA)"
+        if gpu
+        else "Descargando motor de voz (CPU)"
+    )
+    if on_progress:
+        on_progress(0, f"{label}…")
+    zip_path = whisper_dir / ("whisper-cuda.zip" if gpu else "whisper-cpu.zip")
+    _download_file(url, zip_path, on_progress, label, cancel)
+    if on_progress:
+        on_progress(-1, "Descomprimiendo motor de voz…")
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        with zipfile.ZipFile(zip_path) as archive:
+            archive.extractall(bin_dir)
+    finally:
+        zip_path.unlink(missing_ok=True)
+    exe = _find_whisper_exe(bin_dir)
+    if exe is None:
+        raise SubtitleError("No se encontró el ejecutable de Whisper en el paquete.")
+    return exe
+
+
 def ensure_whisper(
     base_dir: Path,
     on_progress: ProgressCallback | None = None,
     cancel: threading.Event | None = None,
+    *,
+    force_cpu: bool = False,
 ) -> tuple[Path, Path, bool]:
     """Asegura whisper.cpp y el modelo `small`; devuelve (exe, model, gpu)."""
     whisper_dir = base_dir / "whisper"
-    gpu = has_nvidia_gpu()
-    bin_dir = whisper_dir / ("bin-cuda" if gpu else "bin-cpu")
-    exe = _find_whisper_exe(bin_dir) if bin_dir.is_dir() else None
-    if exe is None:
-        url = WHISPER_CUDA_URL if gpu else WHISPER_CPU_URL
-        label = (
-            "Descargando motor de voz (GPU NVIDIA)"
-            if gpu
-            else "Descargando motor de voz (CPU)"
-        )
-        if on_progress:
-            on_progress(0, f"{label}…")
-        zip_path = whisper_dir / ("whisper-cuda.zip" if gpu else "whisper-cpu.zip")
-        _download_file(url, zip_path, on_progress, label, cancel)
-        if on_progress:
-            on_progress(-1, "Descomprimiendo motor de voz…")
-        bin_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            with zipfile.ZipFile(zip_path) as archive:
-                archive.extractall(bin_dir)
-        finally:
-            zip_path.unlink(missing_ok=True)
-        exe = _find_whisper_exe(bin_dir)
-        if exe is None:
-            raise SubtitleError(
-                "No se encontró el ejecutable de Whisper en el paquete."
-            )
+    gpu = False if force_cpu else has_nvidia_gpu()
+    exe = _ensure_binary(whisper_dir, gpu=gpu, on_progress=on_progress, cancel=cancel)
 
     model = whisper_dir / WHISPER_MODEL_NAME
     if not model.is_file() or model.stat().st_size < 10_000_000:
@@ -200,9 +227,9 @@ def format_srt(cues: list[Cue]) -> str:
     return "\n\n".join(out) + ("\n" if out else "")
 
 
-def _translate_request(text: str, target: str = "es") -> str:
+def _translate_request(text: str, target: str = "es", source: str = "auto") -> str:
     params = urllib.parse.urlencode(
-        {"client": "gtx", "sl": "auto", "tl": target, "dt": "t", "q": text}
+        {"client": "gtx", "sl": source or "auto", "tl": target, "dt": "t", "q": text}
     )
     url = f"https://translate.googleapis.com/translate_a/single?{params}"
     req = urllib.request.Request(
@@ -210,17 +237,25 @@ def _translate_request(text: str, target: str = "es") -> str:
         headers={
             "User-Agent": (
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
             )
         },
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        data = json.loads(resp.read().decode("utf-8", "replace"))
-    if not isinstance(data, list) or not data or not isinstance(data[0], list):
-        return text
-    return "".join(
-        part[0] for part in data[0] if isinstance(part, list) and part and part[0]
-    )
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            if not isinstance(data, list) or not data or not isinstance(data[0], list):
+                return text
+            return "".join(
+                part[0]
+                for part in data[0]
+                if isinstance(part, list) and part and part[0]
+            )
+        except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+            if attempt < 2:
+                time.sleep(1.0 * (attempt + 1))
+    return text
 
 
 def translate_lines(
@@ -228,6 +263,7 @@ def translate_lines(
     target: str = "es",
     on_progress: ProgressCallback | None = None,
     cancel: threading.Event | None = None,
+    source: str = "auto",
 ) -> list[str]:
     """Traduce una lista de frases preservando exactamente el número de elementos."""
     if not lines:
@@ -241,20 +277,34 @@ def translate_lines(
         _check_cancel(cancel)
         if not chunk:
             return []
-        joined = _MARKER.join(item.replace("\n", " ").strip() for item in chunk)
+        cleaned = [
+            item.replace("\n", " ").replace("|||", "/").strip() for item in chunk
+        ]
+        joined = _MARKER.join(cleaned)
         try:
-            translated = _translate_request(joined, target)
+            translated = (
+                _translate_request(joined, target, source)
+                if source != "auto"
+                else _translate_request(joined, target)
+            )
             parts = [p.strip() for p in translated.split("|||")]
             if len(parts) == len(chunk):
                 return parts
         except Exception:
             pass
-        # Respaldo línea por línea si el lote se desalineó
+        if len(chunk) > 2:
+            mid = len(chunk) // 2
+            return flush(chunk[:mid]) + flush(chunk[mid:])
         out: list[str] = []
-        for item in chunk:
+        for item in cleaned:
             _check_cancel(cancel)
             try:
-                out.append(_translate_request(item, target).strip() or item)
+                res = (
+                    _translate_request(item, target, source)
+                    if source != "auto"
+                    else _translate_request(item, target)
+                )
+                out.append(res.strip() or item)
             except Exception:
                 out.append(item)
         return out
@@ -269,6 +319,7 @@ def translate_lines(
                     pct,
                     f"Traduciendo al español: {len(result)}/{total} líneas ({pct}%)",
                 )
+            time.sleep(0.15)
             batch, size = [], 0
         batch.append(clean)
         size += len(clean) + len(_MARKER)
@@ -423,10 +474,26 @@ def generate_spanish_srt(
                 label="Transcribiendo audio (CPU)",
                 cancel=cancel,
             )
+        if (code != 0 or not srt_tmp.is_file()) and gpu:
+            cpu_exe, _, _ = ensure_whisper(
+                data_dir, on_progress, cancel, force_cpu=True
+            )
+            if on_progress:
+                on_progress(0, "Transcribiendo con motor CPU de respaldo…")
+            code, output = _run_whisper(
+                cpu_exe,
+                model,
+                wav,
+                out_base,
+                no_gpu=True,
+                on_progress=on_progress,
+                label="Transcribiendo audio (CPU)",
+                cancel=cancel,
+            )
 
         if code != 0 or not srt_tmp.is_file():
             detail = output.strip().splitlines()
-            reason = detail[-1][:140] if detail else "error de Whisper"
+            reason = detail[-1][:140] if detail else f"error de Whisper (código {code})"
             raise SubtitleError(f"No se pudo transcribir el audio: {reason}")
 
         raw_srt = srt_tmp.read_text(encoding="utf-8", errors="replace")
@@ -443,6 +510,7 @@ def generate_spanish_srt(
                 target="es",
                 on_progress=on_progress,
                 cancel=cancel,
+                source=lang or "auto",
             )
             cues = [
                 Cue(index=c.index, timing=c.timing, text=t)
